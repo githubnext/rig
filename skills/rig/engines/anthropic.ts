@@ -99,14 +99,14 @@ function supportsStructuredSchema(value: unknown): boolean {
     return false;
   }
   const schema = value as Record<string, unknown>;
+  if (schema["anyOf"] !== undefined) {
+    return Array.isArray(schema["anyOf"]) && schema["anyOf"].length > 0
+      && schema["anyOf"].every(supportsStructuredSchema);
+  }
   if (Array.isArray(schema["enum"]) && schema["enum"].length > 0
     && schema["enum"].every((entry: unknown) => entry === null
       || ["string", "number", "boolean"].includes(typeof entry))) {
     return true;
-  }
-  if (schema["anyOf"] !== undefined) {
-    return Array.isArray(schema["anyOf"]) && schema["anyOf"].length > 0
-      && schema["anyOf"].every(supportsStructuredSchema);
   }
   if (schema["type"] === "object") {
     if (schema["additionalProperties"] !== undefined && schema["additionalProperties"] !== false) {

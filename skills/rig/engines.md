@@ -118,7 +118,9 @@ output requires an object root and every property listed in `required`; optional
 fields are not automatically rewritten as nullable required fields because that
 would change Rig's schema semantics. Provider rejection is surfaced to the caller.
 
-Anthropic's native output helper closes object schemas and transforms unsupported
+Anthropic's native `output_config.format` is generally available and needs no
+structured-output beta header; only the SDK tool runner remains beta.
+Its native output helper closes object schemas and transforms unsupported
 constraints into descriptions. Rig still validates the original schema.
 Primitive enums (including mixed string, numeric, boolean, and null values) do
 not require a declared type. Empty enums and object-valued enums are not promoted.

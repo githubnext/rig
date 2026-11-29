@@ -155,6 +155,7 @@ it.each([
   { type: "object", properties: { values: { type: "object", additionalProperties: { type: "number" } } } },
   { type: "object", properties: { value: { enum: [] } } },
   { type: "object", properties: { value: { enum: [{ nested: true }] } } },
+  { type: "object", properties: { value: { enum: [1, 2], anyOf: [{}] } } },
 ])(
   "keeps schemas unsupported by Anthropic structured output prompt-driven: %j",
   async (outputSchema) => {
