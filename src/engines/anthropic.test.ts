@@ -153,7 +153,9 @@ it.each([
   { type: "object", additionalProperties: { type: "string" } },
   { type: "object", properties: { value: {} } },
   { type: "object", properties: { values: { type: "object", additionalProperties: { type: "number" } } } },
-  { type: "object", properties: { value: { enum: [1, 2] } } },
+  { type: "object", properties: { value: { enum: [] } } },
+  { type: "object", properties: { value: { enum: [{ nested: true }] } } },
+  { type: "object", properties: { value: { enum: [1, 2], anyOf: [{}] } } },
 ])(
   "keeps schemas unsupported by Anthropic structured output prompt-driven: %j",
   async (outputSchema) => {
@@ -164,6 +166,38 @@ it.each([
     expect(mocks.toolRunner.mock.calls[0]![0]).not.toHaveProperty("output_config");
   },
 );
+
+it("uses native structured output for primitive enums without a declared type", async () => {
+  const runtimeAgent = await anthropicEngine()({ model: "small" });
+  const outputSchema = {
+    type: "object",
+    properties: { value: { enum: ["ok", 1, true, null] } },
+    required: ["value"],
+  };
+  const original = structuredClone(outputSchema);
+
+  await runtimeAgent.ask("hello", { outputSchema });
+
+  expect(mocks.toolRunner.mock.calls[0]![0].output_config.format.schema).toEqual({
+    ...original,
+    additionalProperties: false,
+  });
+  expect(outputSchema).toEqual(original);
+});
+
+it("does not retry rejected native output requests without schema enforcement", async () => {
+  mocks.toolRunner.mockImplementationOnce(() => ({
+    runUntilDone: vi.fn().mockRejectedValue(new Error("unsupported response format")),
+  }));
+  const runtimeAgent = await anthropicEngine()({ model: "small" });
+
+  await expect(runtimeAgent.ask("hello", {
+    outputSchema: { type: "object", properties: { answer: { type: "string" } } },
+  })).rejects.toThrow("unsupported response format");
+
+  expect(mocks.toolRunner).toHaveBeenCalledOnce();
+  expect(mocks.toolRunner.mock.calls[0]![0]).toHaveProperty("output_config.format.type", "json_schema");
+});
 
 it("supports nested typed properties, arrays, enums, and nullable fields", async () => {
   const runtimeAgent = await anthropicEngine()({ model: "small" });

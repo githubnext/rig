@@ -15,7 +15,7 @@ const mocks = vi.hoisted(() => {
 
 vi.mock("@earendil-works/pi-agent-core", () => ({ Agent: mocks.Agent }));
 
-import { defineTool, s } from "rig";
+import { agent, configureAgent, defineTool, repair, s } from "rig";
 import { piEngine } from "rig/engines/pi";
 
 beforeEach(() => {
@@ -76,6 +76,33 @@ it("aborts and waits for the pi-agent when closed", async () => {
   expect(mocks.abort).not.toHaveBeenCalled();
   expect(mocks.waitForIdle).toHaveBeenCalledOnce();
   await expect(runtimeAgent.ask("after close")).rejects.toThrow("Agent closed");
+});
+
+it("uses prompt schemas and Rig repair without injecting a structured-output tool", async () => {
+  const models = { getModel: vi.fn(() => ({ id: "test-model" })), streamSimple: vi.fn() };
+  mocks.prompt
+    .mockImplementationOnce(async () => {
+      mocks.state.messages = [{ role: "assistant", content: [{ type: "text", text: "not JSON" }] }];
+    })
+    .mockImplementationOnce(async () => {
+      mocks.state.messages = [{ role: "assistant", content: [{ type: "text", text: '{"count":2}' }] }];
+    });
+  configureAgent(piEngine({ provider: "test", models: models as any }));
+  const count = agent({
+    model: "small",
+    instructions: "Count.",
+    output: s.object({ count: s.int }),
+    addons: [repair()],
+  });
+
+  await expect(count("")).resolves.toEqual({ count: 2 });
+
+  expect(mocks.constructor).toHaveBeenCalledOnce();
+  expect(mocks.constructor.mock.calls[0]![0].initialState.tools).toEqual([]);
+  expect(mocks.prompt).toHaveBeenCalledTimes(2);
+  expect(mocks.prompt.mock.calls[0]![0]).toContain("<output_schema>");
+  expect(mocks.prompt.mock.calls[1]![0]).toContain("previous response");
+  expect(mocks.waitForIdle).toHaveBeenCalledOnce();
 });
 
 it("propagates pi-agent provider failures", async () => {

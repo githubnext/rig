@@ -92,6 +92,23 @@ it("forwards output schemas to Codex and stringifies structured responses", asyn
   );
 });
 
+it("sets native output schemas per turn without leaking them into later text turns", async () => {
+  const runtimeAgent = await codexEngine()({ model: "small" });
+  const first = { type: "object", properties: { answer: { type: "string" } } };
+  const second = { type: "object", properties: { count: { type: "number" } } };
+
+  await runtimeAgent.ask("first", { outputSchema: first });
+  await runtimeAgent.ask("repair", { outputSchema: second });
+  await runtimeAgent.ask("text");
+
+  expect(mocks.run.mock.calls.map(([, options]) => options.outputSchema)).toEqual([
+    { ...first, additionalProperties: false },
+    { ...second, additionalProperties: false },
+    undefined,
+  ]);
+  expect(mocks.startThread).toHaveBeenCalledOnce();
+});
+
 it("closes Rig object schemas recursively without mutating them or changing record semantics", async () => {
   const runtimeAgent = await codexEngine()({ model: "small" });
   const outputSchema = toJsonSchema(s.object({

@@ -10,7 +10,7 @@ const mocks = vi.hoisted(() => ({
 vi.mock("node:child_process", () => ({ spawn: mocks.spawn }));
 vi.mock("node:crypto", () => ({ randomUUID: mocks.randomUUID }));
 
-import { defineTool } from "rig";
+import { agent, configureAgent, defineTool, repair, s } from "rig";
 import { geminiEngine } from "rig/engines/gemini";
 
 type MockChild = EventEmitter & {
@@ -120,6 +120,37 @@ it("forwards Gemini CLI process options", async () => {
       signal: expect.any(AbortSignal),
     }),
   );
+});
+
+it("uses prompt schemas and Rig repair rather than treating JSON envelopes as schema enforcement", async () => {
+  mocks.spawn
+    .mockImplementationOnce(() => {
+      const child = childProcess();
+      respond(child, { session_id: "saved-session", response: "not JSON" });
+      return child;
+    })
+    .mockImplementationOnce(() => {
+      const child = childProcess();
+      respond(child, { session_id: "saved-session", response: '{"count":2}' });
+      return child;
+    });
+  configureAgent(geminiEngine());
+  const count = agent({
+    model: "small",
+    instructions: "Count.",
+    output: s.object({ count: s.int }),
+    addons: [repair()],
+  });
+
+  await expect(count("")).resolves.toEqual({ count: 2 });
+
+  expect(mocks.spawn).toHaveBeenCalledTimes(2);
+  const firstArgs = mocks.spawn.mock.calls[0]![1] as string[];
+  const repairArgs = mocks.spawn.mock.calls[1]![1] as string[];
+  expect(firstArgs[firstArgs.indexOf("--prompt") + 1]).toContain("<output_schema>");
+  expect(repairArgs[repairArgs.indexOf("--prompt") + 1]).toContain("previous response");
+  expect(repairArgs).toContain("--resume");
+  expect(repairArgs).toContain("saved-session");
 });
 
 it("reports CLI and JSON response errors", async () => {

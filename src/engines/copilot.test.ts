@@ -217,6 +217,25 @@ it("maps structured output to the SDK responseSchema option", async () => {
   expect(outputSchema).not.toHaveProperty("additionalProperties");
 });
 
+it("sets native output schemas per send without leaking them into later text turns", async () => {
+  const sendAndWait = vi.fn().mockResolvedValue({ data: { content: "{}" } });
+  mocks.createSession.mockResolvedValue({ sendAndWait, disconnect: vi.fn() });
+  const implementation = await copilotEngine()({ model: "small" });
+  const first = { type: "object", properties: { answer: { type: "string" } } };
+  const second = { type: "object", properties: { count: { type: "number" } } };
+
+  await implementation.ask("first", { outputSchema: first });
+  await implementation.ask("repair", { outputSchema: second });
+  await implementation.ask("text");
+
+  expect(sendAndWait.mock.calls.map(([options]) => options)).toEqual([
+    { prompt: "first", responseSchema: { ...first, additionalProperties: false } },
+    { prompt: "repair", responseSchema: { ...second, additionalProperties: false } },
+    { prompt: "text" },
+  ]);
+  expect(mocks.createSession).toHaveBeenCalledOnce();
+});
+
 it("closes nested fixed output objects while preserving record schemas", async () => {
   const sendAndWait = vi.fn().mockResolvedValue({ data: { content: "{}" } });
   mocks.createSession.mockResolvedValue({ sendAndWait, disconnect: vi.fn() });
