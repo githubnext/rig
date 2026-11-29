@@ -11,6 +11,10 @@ shows the fully idiomatic `workflow({ body })` form. Prefer the `body`
 destructuring style for new programs; use `"rig/globals"` only when porting an
 existing flat script one step at a time.
 
+This script takes no `args`. Rig has no module-scope `args`: when the original
+reads `args`, declare `input: s.object({ ... })` on the `workflow` and move the
+flat code into `body({ input })`; the `"rig/globals"` proxies still work there.
+
 See [claude-workflow-conversion.md](../claude-workflow-conversion.md)
 for the full primitive mapping.
 
