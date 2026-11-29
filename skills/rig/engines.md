@@ -55,7 +55,8 @@ Without `configureAgent(...)`, selection follows this precedence:
 | None | Copilot at `localhost:7777` |
 
 Choose a model ID supported by the provider; `"small"` is not portable.
-Auto-selection chooses an engine, not a replacement model.
+Auto-selection chooses an engine, not a replacement model. See
+[model routing and selection](./agent-api.md#model-routing-and-selection).
 
 ### Choosing an integration
 
