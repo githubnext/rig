@@ -62,7 +62,7 @@ Auto-selection chooses an engine, not a replacement model.
 | Engine | Best fit | Tool execution | Output enforcement |
 |---|---|---|---|
 | Copilot | Coding agents and GitHub Agentic Workflows | Runtime tools, Rig handlers, delegated Rig agents | SDK `responseSchema`, then Rig validation |
-| Anthropic | Direct Claude API with application-owned tools | SDK beta tool runner executes Rig handlers; no built-in shell/filesystem tools | Native compatible object schemas, then Rig validation |
+| Anthropic | Direct Claude API with application-owned tools | SDK beta tool runner executes Rig handlers; no built-in shell/filesystem tools | Native `output_config.format` for compatible object schemas, then Rig validation |
 | Codex | OpenAI coding-agent CLI inside a repository | Runtime tools; no in-process Rig handlers | SDK `outputSchema`, then Rig validation |
 | DeepSeek | DeepSeek Harness SDK with a configurable plugin profile | Profile-provided runtime tools; no in-process Rig handlers | Prompt schema and Rig validation/repair |
 | Gemini | Installed Gemini CLI in headless JSON mode | Runtime tools; no in-process Rig handlers | Prompt schema and Rig validation/repair |
@@ -73,11 +73,32 @@ Use TypeScript workflows to coordinate separate calls on those engines.
 Anthropic and Pi need supplied handlers for shell/file operations: `p.*` intents
 alone do not provide executable tools.
 
+### Structured-output support
+
+Reviewed against the current official SDK/CLI documentation on 2026-11-29.
+Native support is an adapter capability, not just a model capability:
+
+| Engine | Native request | Limits and fallback |
+|---|---|---|
+| Copilot | Per-send `responseSchema` (preview) | Requires a runtime supporting response formats and originating-message correlation. Strict provider schema restrictions still apply. |
+| Anthropic | `output_config.format` with the stable `jsonSchemaOutputFormat` helper | Compatible object roots only; primitive enums can omit `type`. Unsupported shapes stay prompt-driven. The tool runner remains beta. |
+| Codex | Per-turn `outputSchema` | The SDK supplies the schema to its CLI runtime; strict provider schema restrictions still apply. |
+| DeepSeek Harness | None in the SDK run options | Prompt schema plus Rig validation/repair; direct DeepSeek API JSON modes are not Harness SDK options. |
+| Gemini CLI | None in documented headless flags | `--output-format json` selects a response envelope, not a model output schema. Gemini API schema support is not exposed by this CLI adapter. |
+| Pi | None in the agent's `streamSimple` interface | Prompt schema plus Rig validation/repair; typed tool arguments and structured-output extensions are not native final-response schemas. |
+
+Rig always validates the original output schema, even with native enforcement,
+and `repair()` can recover parsing or validation failures. Native request errors
+propagate; adapters do not retry by silently disabling enforcement. Schemas are
+supplied for each ask, including repair turns, not stored as session defaults.
+Do not invent schema flags or replace agentic runtimes with direct text-generation
+APIs to obtain structured output: that would lose their tool loops.
+
 ## Adapter configuration
 
 - `copilotEngine(options)` accepts SDK client options (`runtime`, etc.) plus `server` and `workingDirectory`. It attaches over TCP by default; `--server` spawns a stdio runtime. String system messages append; SDK `append`, `replace`, and `customize` configs also work.
 - `piEngine({ provider, models? })` uses `@earendil-works/pi-agent-core` and requires a provider for model lookup.
-- `anthropicEngine(options)` uses `@anthropic-ai/sdk`, reads `ANTHROPIC_API_KEY`, and accepts `maxTokens` and `maxIterations`. System messages may be strings or Anthropic text-block arrays. Compatible object outputs use `output_config.format` through the SDK JSON Schema helper; other shapes remain prompt-driven.
+- `anthropicEngine(options)` uses `@anthropic-ai/sdk`, reads `ANTHROPIC_API_KEY`, and accepts `maxTokens` and `maxIterations`. System messages may be strings or Anthropic text-block arrays. Compatible object outputs use `output_config.format` through the stable SDK JSON Schema helper; other shapes remain prompt-driven.
 - `codexEngine(options)` uses `@openai/codex-sdk`, accepts thread options under `thread`, preserves its thread across repair turns, maps Rig system messages to developer instructions, and forwards structured output schemas. Like Copilot, it closes fixed-property objects with `additionalProperties: false`, including nested objects, without changing record schemas. It rejects Rig tools because its SDK does not expose custom tool registration.
 - `deepseekEngine(options)` uses `@deepseek-ai/dsh-sdk-client` and retains one `DeepSeekHarness` subprocess and session per invocation. It accepts SDK options except `model`, which comes from the Rig agent: `provider`, `profile`, `patches`, `dshHome`, `dshBin`, workspace `cwd`, subprocess `processCwd`, `env`, token limits, reasoning effort, and lifecycle timeouts. `env`, when supplied, replaces the entire child environment rather than merging it. The launcher sets both cwd fields. The SDK resolves its same-version `@deepseek-ai/dsh` dependency unless `dshBin` names a compatible CLI JavaScript module; it is not a shell command.
 - `geminiEngine(options)` accepts `command`, `cwd`, CLI `args`, environment variables, and `approvalMode`. It resumes the exact saved session, never `"latest"`, and rejects Rig tools because the CLI does not expose registration.
@@ -92,11 +113,16 @@ one process per turn and closes unused stdin.
 Copilot closes fixed-property output objects with `additionalProperties: false`
 before forwarding them to native structured output, including nested objects.
 The original schema is not mutated. Explicit record schemas remain unchanged;
-support for those schemas depends on the provider.
+support for those schemas depends on the provider. Strict OpenAI structured
+output requires an object root and every property listed in `required`; optional
+fields are not automatically rewritten as nullable required fields because that
+would change Rig's schema semantics. Provider rejection is surfaced to the caller.
 
 Anthropic's native output helper closes object schemas and transforms unsupported
 constraints into descriptions. Rig still validates the original schema.
-Records, unconstrained fields, untyped enums, and non-object roots remain
+Primitive enums (including mixed string, numeric, boolean, and null values) do
+not require a declared type. Empty enums and object-valued enums are not promoted.
+Records, unconstrained fields, and non-object roots remain
 prompt-driven rather than silently narrowed. Native output requires a supporting
 model; provider errors propagate without retrying with weakened enforcement.
 Rig sends the full transcript without creating server-side message threads.
@@ -150,30 +176,19 @@ Rig does not add an approval bypass.
 
 ## Versions and official references
 
-Reviewed on 2026-10-21. Keep stable versions instead of blindly following npm
+Structured-output review: 2026-11-29. Keep stable versions instead of blindly following npm
 `latest`, which can select alpha or nightly releases.
-The standalone skill pins Copilot SDK 1.0.24. Repository dependencies cover
-Anthropic SDK 1.8.0, Codex SDK 0.162.1, and Pi agent-core/AI 1.2.0.
-The Codex integration explicitly pins CLI 0.162.1 to match its SDK runtime.
-The Pi integration workflow pins the coding-agent CLI to 1.2.0.
-Gemini CLI is an external prerequisite, pinned to 0.68.0 in its workflow.
+Repository dependencies reviewed here are Copilot SDK 2.0.0, Anthropic SDK
+1.8.0, Codex SDK 0.169.0, and Pi agent-core/AI 1.5.2. Gemini CLI is an external
+prerequisite; its headless adapter has no SDK dependency.
 DeepSeek Harness is a developer preview: the SDK and its runtime are pinned to
 0.2.0-rc.2 rather than the older SDK `latest` tag or unreleased alpha sources.
-Anthropic calls the API directly, not Claude Code. Repository workflows pin
-Copilot CLI 1.0.101 and compile with gh-aw 0.92.6 (prerelease). The compiler
-separately installs Copilot SDK 1.0.16 for sidecar drivers; the checkout-based
-Copilot integration runs `npm ci` in a pre-agent step to restore its own SDK
-before loading the custom driver.
+Anthropic calls the API directly, not Claude Code. No dependency upgrades are
+needed for these structured-output integrations.
 
-The approved npm feeds did not expose the newer GitHub releases for Codex
-0.163.0, Pi 1.3.0, or DeepSeek 0.2.1-rc.2 during this review.
-Those upgrades remain pending package availability; Pi retains its existing
-1.2.0 pin rather than selecting an unavailable release. The Codex `latest` tag
-still selects an alpha; DeepSeek's `latest` tag selects an older RC.
-
-- [Copilot Node SDK](https://www.npmjs.com/package/@microsoft/copilot-sdk) — transport, sessions, tools, response schemas.
-- [Anthropic tool runner](https://github.com/anthropics/anthropic-sdk-typescript/blob/main/src/lib/tools/BetaToolRunner.ts) and [JSON Schema helper](https://github.com/anthropics/anthropic-sdk-typescript/blob/main/src/helpers/beta/json-schema.ts) — beta tool loop; the stable Messages API has no loop.
-- [Codex SDK](https://github.com/openai/codex/blob/rust-v0.162.1/sdk/typescript/README.md) — stable CLI guidance and thread integration.
+- [Copilot structured output](https://github.com/microsoft/copilot-sdk/blob/main/nodejs/README.md#structured-output-preview) and [message options](https://github.com/microsoft/copilot-sdk/blob/main/nodejs/src/types.ts) — per-send response schemas, runtime requirements, and provider restrictions.
+- [Anthropic structured outputs](https://platform.claude.com/docs/en/build-with-claude/structured-outputs), [stable JSON Schema helper](https://github.com/anthropics/anthropic-sdk-typescript/blob/main/src/helpers/json-schema.ts), and [tool runner](https://github.com/anthropics/anthropic-sdk-typescript/blob/main/src/lib/tools/BetaToolRunner.ts) — native format and schema transformation; the tool loop remains beta.
+- [Codex structured output](https://github.com/openai/codex/blob/main/sdk/typescript/README.md#structured-output) — per-turn schema and JSON final response.
 - [DeepSeek Harness TypeScript SDK](https://github.com/deepseek-ai/deepseek-harness/blob/dsh-v0.2.0-rc.2/packages/sdk/client/README.md), [SDK protocol](https://github.com/deepseek-ai/deepseek-harness/blob/dsh-v0.2.0-rc.2/packages/sdk/protocol/README.md), and [safety notice](https://github.com/deepseek-ai/deepseek-harness/blob/dsh-v0.2.0-rc.2/SAFETY.md) — stateful sessions, launch options, cancellation limits, runtime safety.
-- [Gemini headless mode](https://github.com/google-gemini/gemini-cli/blob/v0.68.0/docs/cli/headless.md), [CLI flags](https://github.com/google-gemini/gemini-cli/blob/v0.68.0/packages/cli/src/config/config.ts), and [system prompts](https://github.com/google-gemini/gemini-cli/blob/v0.68.0/docs/cli/system-prompt.md) — JSON output, session resume, prompt overrides.
-- [Pi agent core](https://github.com/earendil-works/pi/blob/v1.2.0/packages/agent/README.md) — models, prompting, cancellation.
+- [Gemini headless mode](https://github.com/google-gemini/gemini-cli/blob/main/docs/cli/headless.md), [CLI flags](https://github.com/google-gemini/gemini-cli/blob/main/packages/cli/src/config/config.ts), and [system prompts](https://github.com/google-gemini/gemini-cli/blob/main/docs/cli/system-prompt.md) — response envelopes, session resume, prompt overrides.
+- [Pi agent core](https://github.com/earendil-works/pi/blob/main/packages/agent/README.md) and [AI request types](https://github.com/earendil-works/pi/blob/main/packages/ai/src/types.ts) — models, prompting, cancellation, and the schema-free simple stream interface.

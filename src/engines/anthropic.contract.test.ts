@@ -4,6 +4,45 @@ import type { BetaMessage } from "@anthropic-ai/sdk/resources/beta";
 import { defineTool, s } from "rig";
 import { anthropicEngine } from "rig/engines/anthropic";
 
+it("sends untyped primitive enums through the stable structured-output helper", async () => {
+  const outputSchema = {
+    type: "object",
+    properties: { value: { enum: ["ok", 1, true, null] } },
+    required: ["value"],
+  };
+  const original = structuredClone(outputSchema);
+  const fetch: NonNullable<ClientOptions["fetch"]> = async (input, init) => {
+    const request = await new Request(input, init).json();
+    expect(request.output_config).toEqual({
+      format: { type: "json_schema", schema: { ...original, additionalProperties: false } },
+    });
+    return Response.json({
+      id: "msg_enum",
+      type: "message",
+      role: "assistant",
+      model: "small",
+      content: [{ type: "text", text: '{"value":null}', citations: null }],
+      stop_reason: "end_turn",
+      stop_sequence: null,
+      usage: { input_tokens: 10, output_tokens: 5 },
+    });
+  };
+  const runtime = await anthropicEngine({
+    apiKey: "not-a-real-key",
+    baseURL: "https://anthropic.test",
+    fetch,
+    maxRetries: 0,
+    logLevel: "off",
+  })({ model: "small" });
+
+  try {
+    await expect(runtime.ask("Choose a value.", { outputSchema })).resolves.toBe('{"value":null}');
+  } finally {
+    await runtime.close();
+  }
+  expect(outputSchema).toEqual(original);
+});
+
 it("round-trips a tool call and retains the completed turn through the real Anthropic SDK", async () => {
   const baseURL = "https://anthropic.test";
   const model = "small";

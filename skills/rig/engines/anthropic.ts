@@ -1,6 +1,7 @@
 import Anthropic from "@anthropic-ai/sdk";
 import type { ClientOptions } from "@anthropic-ai/sdk";
-import { betaJSONSchemaOutputFormat, betaTool } from "@anthropic-ai/sdk/helpers/beta/json-schema";
+import { betaTool } from "@anthropic-ai/sdk/helpers/beta/json-schema";
+import { jsonSchemaOutputFormat } from "@anthropic-ai/sdk/helpers/json-schema";
 import type { BetaMessage, BetaMessageParam, BetaTextBlock, BetaTextBlockParam } from "@anthropic-ai/sdk/resources/beta";
 import { debug } from "../rig.ts";
 import type { AgentFactory, Tool } from "../rig.ts";
@@ -34,7 +35,7 @@ export function anthropicEngine(options: AnthropicEngineOptions = {}): AgentFact
           const requestMessages: BetaMessageParam[] = [...messages, { role: "user" as const, content: prompt }];
           const outputSchema = askOptions.outputSchema;
           const outputFormat = outputSchema?.["type"] === "object" && supportsStructuredSchema(outputSchema)
-            ? betaJSONSchemaOutputFormat({ ...outputSchema, type: "object" })
+            ? jsonSchemaOutputFormat({ ...outputSchema, type: "object" })
             : undefined;
           const runner = client.beta.messages.toolRunner({
             model: agentOptions.model,
@@ -98,6 +99,11 @@ function supportsStructuredSchema(value: unknown): boolean {
     return false;
   }
   const schema = value as Record<string, unknown>;
+  if (Array.isArray(schema["enum"]) && schema["enum"].length > 0
+    && schema["enum"].every((entry: unknown) => entry === null
+      || ["string", "number", "boolean"].includes(typeof entry))) {
+    return true;
+  }
   if (schema["anyOf"] !== undefined) {
     return Array.isArray(schema["anyOf"]) && schema["anyOf"].length > 0
       && schema["anyOf"].every(supportsStructuredSchema);
