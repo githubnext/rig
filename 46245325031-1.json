@@ -1,0 +1,186 @@
+{
+ "repository": "githubnext/rig",
+ "window": {
+  "start": "2026-10-29T09:02:14.515Z",
+  "end": "2026-11-29T09:02:14.515Z"
+ },
+ "runId": "46245325031",
+ "runAttempt": "1",
+ "runUrl": "https://github.com/githubnext/rig/actions/runs/46245325031",
+ "strategy": "open-vocabulary-component-graph-label-propagation",
+ "strategyDescription": "A model extracts 1-4 open-vocabulary concrete component names per PR (batches of 6, title plus 300-char URL-stripped body excerpt). TypeScript normalizes names, builds a PR graph whose edge weights sum IDF of shared components (components on >30% of PRs ignored), runs deterministic weighted label propagation to convergence, groups of 2+ become clusters (named by one call each), isolated PRs are unclassified. 16 model calls.",
+ "nearestPriorStrategy": "closed-vocabulary-facet-extraction-area-partition (45361254701-1; never executed) and question-signature-hamming-agglomeration (46128492209-1)",
+ "noveltyRationale": "Prior strategies partitioned by a closed facet vocabulary, binary question signatures with Hamming agglomeration, exemplar seeds, bisection, chunk map-reduce, or pairwise edges. This one uses model-extracted open-vocabulary component sets only as graph evidence; membership emerges from graph community detection (label propagation) in TypeScript with IDF weighting, so cluster count and boundaries are neither model-declared nor seed-bounded.",
+ "historyConsulted": [
+  "37680026048-1",
+  "38039912415-2",
+  "38126880290-1",
+  "40477786734-1",
+  "40661045982-1",
+  "45005503491-1",
+  "45361254701-1",
+  "45553032858-1",
+  "45581461634-1",
+  "45771811713-1",
+  "45970215617-1",
+  "46128492209-1"
+ ],
+ "attempts": [
+  {
+   "attempt": 1,
+   "file": "pr-clusters-artifact-graph.ts",
+   "source": "import { agent, s, workflow } from \"rig\";\nimport { readFileSync } from \"node:fs\";\n\ntype Pr = { number: number; title: string; body?: string };\n\n// Agent role: extract the concrete components each PR touches, in open vocabulary.\nconst extractComponents = agent({\n  name: \"extractComponents\",\n  model: \"small\",\n  input: s.object({ prs: s.string }),\n  output: s.object({ items: s.array(s.object({ pr: s.int, components: s.array(s.string) })) }),\n  instructions:\n    \"Each line is 'number | title | body excerpt' of a merged PR. For every listed PR return 1 to 4 short lowercase component names (1-3 words) naming the concrete subsystem, workflow, tool, dependency or artifact the PR changes, e.g. 'copilot sdk', 'integration tests', 'sample catalog', 'npm dependencies'. Reuse the same wording for the same component across PRs. Use only listed numbers, each exactly once.\",\n});\n\n// Agent role: name a cluster from its member PRs.\nconst describeCluster = agent({\n  name: \"describeCluster\",\n  model: \"small\",\n  input: s.object({ members: s.string, shared: s.string }),\n  output: s.object({ label: s.string, summary: s.string }),\n  instructions:\n    \"Each member line is 'number | title'; 'shared' lists components the members have in common. Return a short thematic label (max 6 words) and a one-sentence summary grounded only in these titles.\",\n});\n\nconst clean = (t = \"\") => t.replace(/https?:\\S+/g, \"\").replace(/\\s+/g, \" \").trim();\nconst norm = (c: string) => c.toLowerCase().replace(/[^a-z0-9 ]+/g, \" \").replace(/\\s+/g, \" \").trim();\n\n// Workflow role: component-graph clustering: model extracts components, TypeScript runs IDF-weighted label propagation, models name clusters.\nexport default workflow({\n  meta: {\n    name: \"component-graph-label-propagation\",\n    description: \"Open-vocabulary component extraction, IDF-weighted PR graph, deterministic label propagation, cluster naming\",\n    phases: [\"Extract\", \"Propagate\", \"Describe\", \"Validate\"],\n  },\n  body: async ({ call, phase }) => {\n    const corpus = JSON.parse(readFileSync(\"/tmp/gh-aw/agent/merged-prs.json\", \"utf8\"));\n    const prs: Pr[] = [...corpus.prs].sort((a: Pr, b: Pr) => a.number - b.number);\n    const byNum = new Map(prs.map((p) => [p.number, p]));\n    if (prs.length === 0 || byNum.size !== prs.length) throw new Error(\"bad corpus\");\n\n    phase(\"Extract\");\n    const batches: Pr[][] = [];\n    for (let i = 0; i < prs.length; i += 6) batches.push(prs.slice(i, i + 6));\n    if (batches.length > 12) throw new Error(\"too many batches\");\n    const comps = new Map<number, Set<string>>();\n    for (let g = 0; g < batches.length; g += 3) {\n      const group = batches.slice(g, g + 3);\n      const res = await Promise.all(\n        group.map((b, i) =>\n          call(extractComponents, { prs: b.map((p) => `${p.number} | ${p.title} | ${clean(p.body).slice(0, 300)}`).join(\"\\n\") }, { label: `extract${g + i}` }),\n        ),\n      );\n      res.forEach((r, i) => {\n        if (!r) throw new Error(`missing extraction ${g + i}`);\n        const want = new Set(group[i].map((p) => p.number));\n        for (const it of r.items) {\n          const cs = new Set(it.components.map(norm).filter(Boolean));\n          if (!want.has(it.pr) || comps.has(it.pr) || cs.size === 0) throw new Error(`invalid extraction for PR ${it.pr}`);\n          comps.set(it.pr, cs);\n        }\n        if (group[i].some((p) => !comps.has(p.number))) throw new Error(`batch ${g + i}: incomplete coverage`);\n      });\n    }\n\n    phase(\"Propagate\");\n    const df = new Map<string, number>();\n    comps.forEach((cs) => cs.forEach((c) => df.set(c, (df.get(c) ?? 0) + 1)));\n    const maxDf = Math.floor(prs.length * 0.3);\n    const idf = (c: string) => Math.log(prs.length / (df.get(c) ?? 1));\n    const nums = prs.map((p) => p.number);\n    const nbrs = new Map<number, Map<number, number>>(nums.map((n) => [n, new Map()]));\n    for (let i = 0; i < nums.length; i++)\n      for (let j = i + 1; j < nums.length; j++) {\n        let t = 0;\n        for (const c of comps.get(nums[i])!) if (comps.get(nums[j])!.has(c) && (df.get(c) ?? 0) <= maxDf) t += idf(c);\n        if (t > 0) {\n          nbrs.get(nums[i])!.set(nums[j], t);\n          nbrs.get(nums[j])!.set(nums[i], t);\n        }\n      }\n    const label = new Map<number, number>(nums.map((n) => [n, n]));\n    for (let it = 0; it < 20; it++) {\n      let changed = false;\n      for (const n of nums) {\n        const score = new Map<number, number>();\n        for (const [m, x] of nbrs.get(n)!) score.set(label.get(m)!, (score.get(label.get(m)!) ?? 0) + x);\n        if (score.size === 0) continue;\n        let best = label.get(n)!;\n        let bs = score.get(best) ?? 0;\n        for (const [l, x] of score) if (x > bs || (x === bs && l < best)) { best = l; bs = x; }\n        if (best !== label.get(n)) { label.set(n, best); changed = true; }\n      }\n      if (!changed) break;\n    }\n    const groupsMap = new Map<number, number[]>();\n    for (const n of nums) groupsMap.set(label.get(n)!, [...(groupsMap.get(label.get(n)!) ?? []), n]);\n    const multi = [...groupsMap.values()].filter((g) => g.length >= 2).map((g) => [...g].sort((a, b) => a - b));\n    const unclassified = [...groupsMap.values()]\n      .filter((g) => g.length === 1)\n      .map((g) => ({ pr: g[0], reason: `No shared non-generic component with other PRs (${[...comps.get(g[0])!].join(\", \")})` }))\n      .sort((a, b) => a.pr - b.pr);\n    if (batches.length + multi.length > 38) throw new Error(\"call budget exceeded\");\n\n    phase(\"Describe\");\n    const described: ({ label: string; summary: string } | null)[] = [];\n    for (let g = 0; g < multi.length; g += 3) {\n      const res = await Promise.all(\n        multi.slice(g, g + 3).map((m, i) => {\n          const common = new Map<string, number>();\n          m.forEach((n) => comps.get(n)!.forEach((c) => common.set(c, (common.get(c) ?? 0) + 1)));\n          const shared = [...common].filter(([, k]) => k >= 2).map(([c]) => c).join(\", \") || \"none\";\n          return call(describeCluster, { members: m.map((n) => `${n} | ${byNum.get(n)!.title}`).join(\"\\n\"), shared }, { label: `describe${g + i}` });\n        }),\n      );\n      described.push(...res);\n    }\n    const clusters = multi\n      .map((m, i) => {\n        const d = described[i];\n        if (!d || !d.label.trim() || !d.summary.trim()) throw new Error(\"missing cluster description\");\n        return { id: `g${String(m[0]).padStart(5, \"0\")}`, label: d.label, summary: d.summary, prs: m, size: m.length };\n      })\n      .sort((x, y) => y.size - x.size || x.id.localeCompare(y.id));\n\n    phase(\"Validate\");\n    const seen = new Set<number>();\n    for (const n of [...clusters.flatMap((c) => c.prs), ...unclassified.map((u) => u.pr)]) {\n      if (!byNum.has(n) || seen.has(n)) throw new Error(`invalid or duplicate PR ${n}`);\n      seen.add(n);\n    }\n    if (seen.size !== prs.length) throw new Error(\"incomplete coverage\");\n    if (new Set(clusters.map((c) => c.id)).size !== clusters.length) throw new Error(\"duplicate cluster id\");\n\n    return {\n      repository: corpus.repository,\n      window: corpus.window,\n      strategy: \"Open-vocabulary component extraction per PR, IDF-weighted shared-component PR graph, deterministic label propagation, cluster naming\",\n      totalPrs: prs.length,\n      modelCalls: batches.length + multi.length,\n      clusters,\n      topThree: clusters.slice(0, 3).map((c) => c.id),\n      unclassified,\n    };\n  },\n});\n",
+   "sha256": "ce345d37ef09bf9c9f5dcc2e5d17f57a0ffa5f71ddc27d6e51b8a1deef955556",
+   "lint": "passed",
+   "typecheck": "passed",
+   "execution": "succeeded (run_rig, 16 model calls)",
+   "errors": [],
+   "note": "Final source differs from first draft only by removal of an unused variable before lint."
+  }
+ ],
+ "finalStatus": "success",
+ "validation": "48 PRs: 41 classified in 8 clusters, 7 unclassified; coverage, known numbers, unique ids, sizes, ranking, top three and window verified independently with node",
+ "clusters": [
+  {
+   "id": "g00734",
+   "label": "Rig samples and Claude compatibility",
+   "summary": "These PRs add batches of rig samples and update the sample catalog, tests and docs, alongside Claude dynamic-workflow compatibility improvements, Anthropic SDK contract coverage and a fix for stdin execution of a fixture generator sample.",
+   "prs": [
+    734,
+    891,
+    926,
+    945,
+    954,
+    964,
+    965,
+    973,
+    977,
+    981
+   ],
+   "size": 10
+  },
+  {
+   "id": "g00890",
+   "label": "Copilot integration CI fixes",
+   "summary": "These PRs repair and harden CI integration workflows, covering Copilot credentials and model selection, Pi integration results, Codex fixture permissions, and test timeouts.",
+   "prs": [
+    890,
+    892,
+    893,
+    910,
+    915,
+    938,
+    940,
+    950,
+    978
+   ],
+   "size": 9
+  },
+  {
+   "id": "g00765",
+   "label": "Agentic workflow and Copilot SDK maintenance",
+   "summary": "These PRs upgrade and fix gh-aw agentic workflows, the Copilot CLI and SDK integration, and the Monthly PR Clusters and Action Failure Repair workflows through dependency migrations, installation fixes, and pinning.",
+   "prs": [
+    765,
+    888,
+    905,
+    916,
+    923,
+    947,
+    948
+   ],
+   "size": 7
+  },
+  {
+   "id": "g00751",
+   "label": "npm dependency updates and installs",
+   "summary": "Three Dependabot-style bumps (undici, fast-uri, vitest with @vitest/mocker) plus a change to install task-generator dependencies before the agent firewall starts.",
+   "prs": [
+    751,
+    754,
+    770,
+    914
+   ],
+   "size": 4
+  },
+  {
+   "id": "g00744",
+   "label": "rig.ts header and lint maintenance",
+   "summary": "Two automated updates to the rig.ts agentic file-summary header across commits, plus a lint fix that parenthesizes arrow params in resolveCopilotModel.",
+   "prs": [
+    744,
+    906,
+    935
+   ],
+   "size": 3
+  },
+  {
+   "id": "g00917",
+   "label": "Decomposition benchmark reliability and setup",
+   "summary": "These items all concern the decomposition benchmark: preparing its dependencies and handling null task selection, mitigating incomplete runs, and clarifying its subprocess requirements.",
+   "prs": [
+    917,
+    924,
+    946
+   ],
+   "size": 3
+  },
+  {
+   "id": "g00941",
+   "label": "Claude workflow compatibility and guidance",
+   "summary": "These PRs improve rig's compatibility with Claude dynamic workflows and refine the schema and workflow guidance in the skill docs.",
+   "prs": [
+    941,
+    949,
+    955
+   ],
+   "size": 3
+  },
+  {
+   "id": "g00831",
+   "label": "Microsoft npm feed and 1ES runtime setup",
+   "summary": "Both items concern Microsoft-specific infrastructure setup: configuring npm to use an approved Microsoft feed (#831) and refreshing agent runtimes with Microsoft 1ES support (#886).",
+   "prs": [
+    831,
+    886
+   ],
+   "size": 2
+  }
+ ],
+ "unclassified": [
+  {
+   "pr": 894,
+   "reason": "No shared non-generic component with other PRs (gemini integration, actions secrets, cli docs)"
+  },
+  {
+   "pr": 927,
+   "reason": "No shared non-generic component with other PRs (claude port samples, skill documentation, doc links)"
+  },
+  {
+   "pr": 931,
+   "reason": "No shared non-generic component with other PRs (launcher tests, release workflow)"
+  },
+  {
+   "pr": 932,
+   "reason": "No shared non-generic component with other PRs (dockerfile audit sample, daily sampler)"
+  },
+  {
+   "pr": 933,
+   "reason": "No shared non-generic component with other PRs (integration samples, claude sonnet model)"
+  },
+  {
+   "pr": 934,
+   "reason": "No shared non-generic component with other PRs (actions repair workflow, github actions)"
+  },
+  {
+   "pr": 961,
+   "reason": "No shared non-generic component with other PRs (rig ts header)"
+  }
+ ],
+ "lessonsForNextRun": [
+  "run_rig worked first try; lint and typecheck via node on a created file worked, python/heredoc/chained commands denied.",
+  "Label propagation merged adjacent concerns (samples + Claude compat, 10 PRs; header + lint fix) because shared generic components such as sample catalog link them; consider a stricter edge threshold or modularity check.",
+  "7 PRs (e.g. 961 header, 934 repair workflow, 933) were isolated since the model's component wording differed from siblings; a canonicalization pass over the component vocabulary could fix this.",
+  "No measured comparison with other strategies was made."
+ ]
+}
