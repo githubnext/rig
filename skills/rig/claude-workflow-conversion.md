@@ -16,7 +16,7 @@ Choose the migration path that matches your script's structure:
 
 | My script looks like… | Start here |
 | --- | --- |
-| Top-level `phase` / `call` / `pipeline` at module scope (flat script) | [340-flat-workflow-port.md](./samples/340-flat-workflow-port.md) — swap injected globals for `"rig/globals"` imports with minimal changes |
+| Top-level `phase` / `call` / `pipeline` at module scope (flat script) | [340-flat-workflow-port.md](./samples/340-flat-workflow-port.md) — swap injected globals for `"rig/globals"` imports with minimal changes; if it reads `args`, move the code into `body({ input })` (see [`args` has no ambient equivalent](#primitive-mapping)) |
 | `body` function with `args` and structured output (canonical pattern) | [310-workflow-audit-verify.md](./samples/310-workflow-audit-verify.md) — direct `args`→`input` + `agent`→`call.json` port |
 | Nested `workflow(ref, args)` calls | [330-nested-workflow-composition.md](./samples/330-nested-workflow-composition.md) — `call.workflow` shares the parent's limiter and budget |
 | `log`, `budget`, open-ended `while` loop | [320-budget-aware-crawler.md](./samples/320-budget-aware-crawler.md) — `log`/`budget.remaining()` + bounded `until` loop |
@@ -77,6 +77,25 @@ log(`found ${result?.issues.length ?? 0} issues`);
 
 export default workflow({ meta: { name: "flat-port", description: "direct port" },
   body: async () => result });
+```
+
+**`args` has no ambient equivalent.** The launcher's root run carries no input,
+so a flat script that reads `args` at module scope cannot be ported with
+`"rig/globals"` alone. Declare `input: s.object({ ... })` and read
+`input` inside `workflow({ body })`; the `"rig/globals"` proxies still work
+there, so the rest of the script can stay flat inside `body`:
+
+```ts
+import { call, pipeline } from "rig/globals";
+import { s, workflow } from "rig";
+
+// Workflow role: `args.areas` becomes `input.areas`; globals remain usable in body.
+export default workflow({
+  meta: { name: "audit", description: "Audit areas", phases: ["Audit"] },
+  input: s.object({ areas: s.array(s.string) }),
+  body: async ({ input }) =>
+    pipeline(input.areas, (area: string) => call.text(`Audit ${area}.`)),
+});
 ```
 
 The `rig/globals` proxies route through whatever workflow run is active.
