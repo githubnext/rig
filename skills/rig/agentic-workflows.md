@@ -31,10 +31,9 @@ SDK v2 needs protocol 4 (Copilot CLI 1.0.113 or later). gh-aw v1.4.0
 supports SDK v2 in its built-in driver.
 
 For compatible workflows, prefer top-level `model: router` to route the outer
-agent per run. Omission already enables routing when eligible. Routing does not
-apply to custom drivers or incompatible engines, and a model pin may be required
-for an integration. Rig's Copilot SDK provider configuration can override its
-agents' model selectors; see [Engines](./engines.md#model-routing-and-selection).
+agent per run. Omission already enables routing when eligible. Custom drivers
+and incompatible engines cannot route; integrations may require a model pin.
+See [model selection](./agent-api.md#model-routing-and-selection) for SDK overrides.
 
 Without the template, configure equivalent prerequisites:
 
