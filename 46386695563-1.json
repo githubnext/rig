@@ -1,0 +1,210 @@
+{
+ "repository": "githubnext/rig",
+ "window": {
+  "start": "2026-10-30T09:02:09.425Z",
+  "end": "2026-11-30T09:02:09.425Z"
+ },
+ "runId": "46386695563",
+ "runAttempt": "1",
+ "runUrl": "https://github.com/githubnext/rig/actions/runs/46386695563",
+ "strategy": "chronological-online-registry-clustering",
+ "strategyDescription": "PRs sorted by mergedAt are streamed in batches of 5. For each batch a model sees the current cluster registry (id, size, label, summary) and places every PR into an existing cluster or opens a new one, optionally refining labels. One final model call proposes merges of same-concern clusters. TypeScript validates every response, assigns stable IDs, drops nothing, ranks, and turns single-PR clusters into unclassified. 11 model calls.",
+ "nearestPriorStrategy": "map-reduce-local-group-merge (45581461634-1); also seed-and-assign-exemplar-clustering (45970215617-1)",
+ "noveltyRationale": "Map-reduce chunked by PR number with independent chunks and a descriptor-only reduce; seed-and-assign used fixed lexical anchors. This one is sequential and stateful: each batch is placed against the evolving registry built from earlier batches, so cluster set is open-ended, later PRs see earlier members' labels, and refinement happens in-stream; no fixed seeds, vocabulary, graph, or recursion.",
+ "historyConsulted": [
+  "37680026048-1",
+  "38039912415-2",
+  "38126880290-1",
+  "40477786734-1",
+  "40661045982-1",
+  "45005503491-1",
+  "45361254701-1",
+  "45553032858-1",
+  "45581461634-1",
+  "45771811713-1",
+  "45970215617-1",
+  "46128492209-1",
+  "46245325031-1"
+ ],
+ "attempts": [
+  {
+   "attempt": 1,
+   "file": "pr-clusters-online-registry.ts",
+   "source": "import { agent, s, workflow } from \"rig\";\nimport { readFileSync } from \"node:fs\";\n\ntype Pr = { number: number; title: string; body?: string; mergedAt: string };\ntype Cl = { label: string; summary: string; prs: number[] };\n\n// Agent role: place each PR of a chronological batch into an existing cluster or open a new one.\nconst placeBatch = agent({\n  name: \"placeBatch\",\n  model: \"small\",\n  input: s.object({ registry: s.string, batch: s.string }),\n  output: s.object({\n    placements: s.array(s.object({ pr: s.int, cluster: s.string })),\n    newClusters: s.array(s.object({ key: s.string, label: s.string, summary: s.string })),\n    updates: s.array(s.object({ id: s.string, label: s.string, summary: s.string })),\n  }),\n  instructions:\n    \"REGISTRY lists current clusters as 'id | size | label | summary' (may be empty). BATCH lists PRs as 'number | title | body excerpt'. For every BATCH PR give placement cluster = an existing registry id, or 'new:<key>' for a new cluster whose key you also declare in newClusters with a specific engineering-concern label and a one-sentence summary. Several PRs may share one new key. Prefer joining an existing cluster only when the concern is genuinely the same. Optionally refine an existing cluster label/summary in updates (else empty). Every batch number exactly once; use only listed numbers and ids.\",\n});\n\n// Agent role: propose merges of near-duplicate clusters from the final registry.\nconst consolidate = agent({\n  name: \"consolidate\",\n  model: \"small\",\n  input: s.object({ registry: s.string }),\n  output: s.object({\n    merges: s.array(s.object({ ids: s.array(s.string), label: s.string, summary: s.string })),\n  }),\n  instructions:\n    \"REGISTRY lists clusters as 'id | size | label | summary'. Return merges only for clusters describing the same engineering concern; each merge lists 2+ ids, a merged label and a one-sentence summary. Each id appears in at most one merge. Return an empty list if none should merge.\",\n});\n\nconst clean = (t = \"\") => t.replace(/https?:\\S+/g, \"\").replace(/\\s+/g, \" \").trim();\nconst text = (v: string, what: string) => {\n  if (!v.trim()) throw new Error(`empty ${what}`);\n  return v.trim();\n};\n\n// Workflow role: chronological online clustering with an evolving cluster registry, then consolidation.\nexport default workflow({\n  meta: {\n    name: \"online-registry-clustering\",\n    description: \"Chronological batches placed into an evolving model-maintained cluster registry, consolidated once, validated in TypeScript\",\n    phases: [\"Place\", \"Consolidate\", \"Validate\"],\n  },\n  body: async ({ call, phase }) => {\n    const corpus = JSON.parse(readFileSync(\"/tmp/gh-aw/agent/merged-prs.json\", \"utf8\"));\n    const prs: Pr[] = [...corpus.prs].sort((a: Pr, b: Pr) => a.mergedAt.localeCompare(b.mergedAt) || a.number - b.number);\n    const byNum = new Map(prs.map((p) => [p.number, p]));\n    if (prs.length === 0 || byNum.size !== prs.length) throw new Error(\"bad corpus\");\n\n    phase(\"Place\");\n    const reg = new Map<string, Cl>();\n    let next = 1;\n    const batches: Pr[][] = [];\n    for (let i = 0; i < prs.length; i += 5) batches.push(prs.slice(i, i + 5));\n    if (batches.length + 1 > 38) throw new Error(\"call budget exceeded\");\n    const show = () => [...reg].map(([id, c]) => `${id} | ${c.prs.length} | ${c.label} | ${c.summary}`).join(\"\\n\");\n    for (const [bi, b] of batches.entries()) {\n      const r = await call(\n        placeBatch,\n        { registry: show() || \"(empty)\", batch: b.map((p) => `${p.number} | ${p.title} | ${clean(p.body).slice(0, 250)}`).join(\"\\n\") },\n        { label: `place${bi}` },\n      );\n      if (!r) throw new Error(`missing placement ${bi}`);\n      const want = new Set(b.map((p) => p.number));\n      const keys = new Map<string, string>();\n      for (const n of r.newClusters) {\n        if (keys.has(n.key)) throw new Error(`duplicate new key ${n.key}`);\n        keys.set(n.key, `c${next++}`);\n      }\n      const seen = new Set<number>();\n      const joined: [string, number][] = [];\n      for (const pl of r.placements) {\n        if (!want.has(pl.pr) || seen.has(pl.pr)) throw new Error(`invalid or duplicate PR ${pl.pr}`);\n        seen.add(pl.pr);\n        const key = pl.cluster.startsWith(\"new:\") ? pl.cluster.slice(4) : \"\";\n        const id = key ? keys.get(key) : pl.cluster;\n        if (!id || (!key && !reg.has(id))) throw new Error(`unknown cluster ${pl.cluster}`);\n        joined.push([id, pl.pr]);\n      }\n      if (seen.size !== want.size) throw new Error(`batch ${bi}: incomplete coverage`);\n      for (const u of r.updates) {\n        const c = reg.get(u.id);\n        if (!c) throw new Error(`update for unknown cluster ${u.id}`);\n        c.label = text(u.label, \"label\");\n        c.summary = text(u.summary, \"summary\");\n      }\n      for (const n of r.newClusters) reg.set(keys.get(n.key)!, { label: text(n.label, \"label\"), summary: text(n.summary, \"summary\"), prs: [] });\n      for (const [id, pr] of joined) {\n        const c = reg.get(id);\n        if (!c) throw new Error(`unknown cluster ${id}`);\n        c.prs.push(pr);\n      }\n      for (const [id, k] of keys) if (reg.get(k)?.prs.length === 0) throw new Error(`empty new cluster ${id}`);\n    }\n\n    phase(\"Consolidate\");\n    const m = await call(consolidate, { registry: show() }, { label: \"consolidate\" });\n    if (!m) throw new Error(\"missing consolidation\");\n    const used = new Set<string>();\n    for (const mg of m.merges) {\n      if (mg.ids.length < 2) throw new Error(\"merge needs 2+ ids\");\n      const head = mg.ids[0];\n      for (const id of mg.ids) {\n        if (!reg.has(id) || used.has(id)) throw new Error(`invalid or duplicate merge id ${id}`);\n        used.add(id);\n      }\n      const all = mg.ids.flatMap((id) => reg.get(id)!.prs);\n      for (const id of mg.ids.slice(1)) reg.delete(id);\n      reg.set(head, { label: text(mg.label, \"label\"), summary: text(mg.summary, \"summary\"), prs: all });\n    }\n\n    phase(\"Validate\");\n    const clusters = [...reg.values()]\n      .filter((c) => c.prs.length >= 2)\n      .map((c) => {\n        const members = [...c.prs].sort((a, b) => a - b);\n        return { id: `o${String(members[0]).padStart(5, \"0\")}`, label: c.label, summary: c.summary, prs: members, size: members.length };\n      })\n      .sort((x, y) => y.size - x.size || x.id.localeCompare(y.id));\n    const unclassified = [...reg.values()]\n      .filter((c) => c.prs.length === 1)\n      .map((c) => ({ pr: c.prs[0], reason: `Opened its own cluster and attracted no peers (${c.label})` }))\n      .sort((x, y) => x.pr - y.pr);\n    const seen = new Set<number>();\n    for (const n of [...clusters.flatMap((c) => c.prs), ...unclassified.map((u) => u.pr)]) {\n      if (!byNum.has(n) || seen.has(n)) throw new Error(`invalid or duplicate PR ${n}`);\n      seen.add(n);\n    }\n    if (seen.size !== prs.length) throw new Error(\"incomplete coverage\");\n    if (new Set(clusters.map((c) => c.id)).size !== clusters.length) throw new Error(\"duplicate cluster id\");\n\n    return {\n      repository: corpus.repository,\n      window: corpus.window,\n      strategy: \"Chronological online clustering: batches placed into an evolving model-maintained registry (join, open or refine), one consolidation merge pass, TypeScript validation\",\n      totalPrs: prs.length,\n      modelCalls: batches.length + 1,\n      clusters,\n      topThree: clusters.slice(0, 3).map((c) => c.id),\n      unclassified,\n    };\n  },\n});\n",
+   "sha256": "fe3d93a19fd9ef09e5a9773367beaa2de97013086cf0ac8555fa7b4f8e9d4bb1",
+   "lint": "passed",
+   "typecheck": "passed",
+   "execution": "succeeded (run_rig, 11 model calls)",
+   "errors": []
+  }
+ ],
+ "finalStatus": "success",
+ "validation": "50 PRs: 46 classified in 12 clusters, 4 unclassified; coverage, known numbers, unique ids, sizes, ranking, top three and window verified independently with node",
+ "clusters": [
+  {
+   "id": "o00751",
+   "label": "Dependency upgrades and npm registry configuration",
+   "summary": "Upgrades dependencies, agent runtimes and tooling, and configures npm installs to use the approved registry feed.",
+   "prs": [
+    751,
+    754,
+    765,
+    770,
+    831,
+    886,
+    888,
+    905
+   ],
+   "size": 8
+  },
+  {
+   "id": "o00927",
+   "label": "Claude dynamic-workflow compatibility docs and links",
+   "summary": "Fixes broken reference links and improves Claude-port sample guidance for dynamic-workflow conversion in rig.",
+   "prs": [
+    927,
+    941,
+    955,
+    965,
+    973,
+    981,
+    990
+   ],
+   "size": 7
+  },
+  {
+   "id": "o00890",
+   "label": "Provider integration workflow fixes and setup docs",
+   "summary": "Fixes provider-specific request settings, routing, and credential documentation so Pi, DeepSeek, and Gemini integration runs reach the Rig judges.",
+   "prs": [
+    890,
+    893,
+    894,
+    910,
+    915,
+    940
+   ],
+   "size": 6
+  },
+  {
+   "id": "o00734",
+   "label": "New rig sample programs and catalog refresh",
+   "summary": "Adds new rig sample programs from the backlog and regenerates the skills/rig/samples.md catalog.",
+   "prs": [
+    734,
+    926,
+    945,
+    954,
+    964
+   ],
+   "size": 5
+  },
+  {
+   "id": "o00934",
+   "label": "Automated GitHub Actions failure repair",
+   "summary": "Adds the agentic workflow that proposes repair PRs for failing Actions runs, and the lint fixes it produces.",
+   "prs": [
+    934,
+    935,
+    948,
+    978
+   ],
+   "size": 4
+  },
+  {
+   "id": "o00744",
+   "label": "rig.ts file-summary header refresh",
+   "summary": "Automated updates to the agentic file-summary header at the top of skills/rig/rig.ts.",
+   "prs": [
+    744,
+    906,
+    961
+   ],
+   "size": 3
+  },
+  {
+   "id": "o00916",
+   "label": "Copilot integration driver fixes",
+   "summary": "Fixes the Copilot SDK integration driver, including its tool definitions and bounded run_rig exposure, so workflows can run.",
+   "prs": [
+    916,
+    923,
+    947
+   ],
+   "size": 3
+  },
+  {
+   "id": "o00891",
+   "label": "Integration and provider contract test coverage",
+   "summary": "Strengthens CI and provider tests so integration and SDK contract tests actually run against the real behavior instead of being skipped or mocked.",
+   "prs": [
+    891,
+    892
+   ],
+   "size": 2
+  },
+  {
+   "id": "o00914",
+   "label": "Workflow dependency setup before agent firewall",
+   "summary": "Moves or prepares npm/TypeScript dependency installation in agentic workflows so it succeeds outside the firewall and proxy certificate restrictions.",
+   "prs": [
+    914,
+    917
+   ],
+   "size": 2
+  },
+  {
+   "id": "o00924",
+   "label": "Decomposition benchmark run reliability",
+   "summary": "Mitigates the daily decomposition benchmark workflow ending without a terminal safe output after an empty agent response.",
+   "prs": [
+    924,
+    946
+   ],
+   "size": 2
+  },
+  {
+   "id": "o00932",
+   "label": "Sample programs runnable in daily sampler stdin mode",
+   "summary": "Adjusts sample programs so they can run from stdin in the daily sampler without requiring structured input.",
+   "prs": [
+    932,
+    977
+   ],
+   "size": 2
+  },
+  {
+   "id": "o00933",
+   "label": "Retired model updates in integration samples",
+   "summary": "Replaces retired Sonnet model identifiers in integration samples and surfaces stderr so failures are diagnosable.",
+   "prs": [
+    933,
+    938
+   ],
+   "size": 2
+  }
+ ],
+ "unclassified": [
+  {
+   "pr": 931,
+   "reason": "Opened its own cluster and attracted no peers (Launcher test fixture flakiness in release preflight)"
+  },
+  {
+   "pr": 949,
+   "reason": "Opened its own cluster and attracted no peers (Schema helper and workflow authoring guidance)"
+  },
+  {
+   "pr": 950,
+   "reason": "Opened its own cluster and attracted no peers (Codex integration fixture environment fixes)"
+  },
+  {
+   "pr": 993,
+   "reason": "Opened its own cluster and attracted no peers (Native structured-output support and engine capability docs)"
+  }
+ ],
+ "lessonsForNextRun": [
+  "run_rig succeeded first try; lint via node eslint/lint.js and typecheck via node run.ts --typecheck work in bash; python and chained commands are denied.",
+  "Sequential registry produced 12 clusters, 4 unclassified; early-opened clusters absorb later PRs, so order effects are possible (e.g. Claude compat cluster of 7 vs earlier runs).",
+  "Provider-integration and Copilot-driver PRs were split into separate clusters; a final consolidation made no obvious over-merge. No measured comparison with other strategies was made."
+ ]
+}
