@@ -1,0 +1,211 @@
+{
+ "repository": "githubnext/rig",
+ "window": {
+  "start": "2026-11-01T09:02:51.521Z",
+  "end": "2026-12-01T09:02:51.521Z"
+ },
+ "runId": "46612481419",
+ "runAttempt": "1",
+ "runUrl": "https://github.com/githubnext/rig/actions/runs/46612481419",
+ "strategy": "co-association-consensus-clustering",
+ "strategyDescription": "Three independent whole-corpus model partitions, each seeing a different evidence view (title-only, title+body excerpt, body-only) in a different PR order. TypeScript builds a co-association matrix (fraction of partitions that put two PRs together), runs average-linkage agglomeration until mean agreement < 0.5, groups of 2+ become clusters (one describe call per cluster), singletons are unclassified. 15 model calls.",
+ "nearestPriorStrategy": "map-reduce-local-group-merge (45581461634-1) and divisive-recursive-bisection (45771811713-1), which also ask a model to partition sets directly",
+ "noveltyRationale": "Prior strategies run a single pass of model judgments whose output is final structure (chunk groups, bisections, seed assignments, registry placements) or use model output as per-PR features (facets, signatures, components). This one asks for several redundant full partitions of the same corpus from different evidence views and orderings, and TypeScript derives membership only from cross-partition agreement (ensemble/consensus clustering), so single-view model errors are voted out.",
+ "historyConsulted": [
+  "37680026048-1",
+  "38039912415-2",
+  "38126880290-1",
+  "40477786734-1",
+  "40661045982-1",
+  "45005503491-1",
+  "45361254701-1",
+  "45553032858-1",
+  "45581461634-1",
+  "45771811713-1",
+  "45970215617-1",
+  "46128492209-1",
+  "46245325031-1",
+  "46386695563-1"
+ ],
+ "attempts": [
+  {
+   "attempt": 1,
+   "file": "pr-clusters-consensus.ts",
+   "source": "import { agent, s, workflow } from \"rig\";\nimport { readFileSync } from \"node:fs\";\n\ntype Pr = { number: number; title: string; body?: string };\n\n// Agent role: partition the whole set of PRs from one evidence view into thematic groups.\nconst partitionView = agent({\n  name: \"partitionView\",\n  model: \"small\",\n  input: s.object({ view: s.string, prs: s.string }),\n  output: s.object({\n    groups: s.array(s.array(s.int)),\n    outliers: s.array(s.int),\n  }),\n  instructions:\n    \"Each line is a merged PR from one repository, shown through a single evidence VIEW. Partition ALL listed PRs into groups of 2+ PRs that share one specific engineering concern. PRs that fit no group go in outliers. Every listed number must appear exactly once across groups and outliers. Use only listed numbers.\",\n});\n\n// Agent role: name a consensus cluster from its member PRs.\nconst describeCluster = agent({\n  name: \"describeCluster\",\n  model: \"small\",\n  input: s.object({ members: s.string, agreement: s.string }),\n  output: s.object({ label: s.string, summary: s.string }),\n  instructions:\n    \"Each member line is 'number | title | excerpt'. Return a short thematic label (max 6 words) and a one-sentence summary grounded only in these members.\",\n});\n\nconst clean = (t = \"\") => t.replace(/https?:\\S+/g, \"\").replace(/[#>*|`]/g, \" \").replace(/\\s+/g, \" \").trim();\nconst VIEWS = [\n  { name: \"title-only\", line: (p: Pr) => `${p.number} | ${p.title}` },\n  { name: \"title+body\", line: (p: Pr) => `${p.number} | ${p.title} | ${clean(p.body).slice(0, 160)}` },\n  { name: \"body-only\", line: (p: Pr) => `${p.number} | ${clean(p.body).slice(0, 260) || p.title}` },\n];\n\n// Workflow role: consensus clustering over independent whole-corpus partitions from three evidence views, merged by co-association in TypeScript.\nexport default workflow({\n  meta: {\n    name: \"co-association-consensus-clustering\",\n    description: \"Three independent view-specific partitions, co-association matrix, average-linkage consensus, cluster naming\",\n    phases: [\"Partition\", \"Consensus\", \"Describe\", \"Validate\"],\n  },\n  body: async ({ call, phase, parallel }) => {\n    const corpus = JSON.parse(readFileSync(\"/tmp/gh-aw/agent/merged-prs.json\", \"utf8\"));\n    const prs: Pr[] = [...corpus.prs].sort((a: Pr, b: Pr) => a.number - b.number);\n    const byNum = new Map(prs.map((p) => [p.number, p]));\n    if (prs.length === 0 || byNum.size !== prs.length) throw new Error(\"bad corpus\");\n    const nums = prs.map((p) => p.number);\n\n    phase(\"Partition\");\n    const res = await parallel(\n      VIEWS.map((v, vi) => () => {\n        const order = vi === 0 ? prs : vi === 1 ? [...prs].reverse() : [...prs].sort((a, b) => (a.number * 7919) % 1009 - (b.number * 7919) % 1009);\n        return call(partitionView, { view: v.name, prs: order.map(v.line).join(\"\\n\") }, { label: v.name });\n      }),\n    );\n    const parts: number[][][] = res.map((r, i) => {\n      if (!r) throw new Error(`missing partition ${VIEWS[i].name}`);\n      const seen = new Set<number>();\n      for (const n of [...r.groups.flat(), ...r.outliers]) {\n        if (!byNum.has(n) || seen.has(n)) throw new Error(`view ${VIEWS[i].name}: invalid or duplicate PR ${n}`);\n        seen.add(n);\n      }\n      if (seen.size !== nums.length) throw new Error(`view ${VIEWS[i].name}: incomplete coverage`);\n      if (r.groups.some((g) => g.length < 2)) throw new Error(`view ${VIEWS[i].name}: group smaller than 2`);\n      return r.groups;\n    });\n\n    phase(\"Consensus\");\n    const co = new Map<string, number>();\n    const key = (a: number, b: number) => (a < b ? `${a}-${b}` : `${b}-${a}`);\n    for (const part of parts)\n      for (const g of part)\n        for (let i = 0; i < g.length; i++) for (let j = i + 1; j < g.length; j++) co.set(key(g[i], g[j]), (co.get(key(g[i], g[j])) ?? 0) + 1);\n    const sim = (a: number, b: number) => (co.get(key(a, b)) ?? 0) / parts.length;\n    let groups: number[][] = nums.map((n) => [n]);\n    for (;;) {\n      let best = 0;\n      let bi = -1;\n      let bj = -1;\n      for (let i = 0; i < groups.length; i++)\n        for (let j = i + 1; j < groups.length; j++) {\n          let t = 0;\n          for (const a of groups[i]) for (const b of groups[j]) t += sim(a, b);\n          const avg = t / (groups[i].length * groups[j].length);\n          if (avg > best) { best = avg; bi = i; bj = j; }\n        }\n      if (bi < 0 || best < 0.5) break;\n      groups = groups.filter((_, k) => k !== bi && k !== bj).concat([[...groups[bi], ...groups[bj]]]);\n    }\n    const multi = groups.filter((g) => g.length >= 2).map((g) => [...g].sort((a, b) => a - b));\n    const unclassified = groups\n      .filter((g) => g.length === 1)\n      .map((g) => ({ pr: g[0], reason: \"Co-grouped with any single PR in fewer than half of the 3 independent view partitions\" }))\n      .sort((a, b) => a.pr - b.pr);\n    if (parts.length + multi.length > 38) throw new Error(\"call budget exceeded\");\n\n    phase(\"Describe\");\n    const described: ({ label: string; summary: string } | null)[] = [];\n    for (let g = 0; g < multi.length; g += 3) {\n      const out = await parallel(\n        multi.slice(g, g + 3).map((m, i) => () => {\n          let t = 0;\n          let c = 0;\n          for (let x = 0; x < m.length; x++) for (let y = x + 1; y < m.length; y++) { t += sim(m[x], m[y]); c++; }\n          return call(\n            describeCluster,\n            { members: m.map((n) => `${n} | ${byNum.get(n)!.title} | ${clean(byNum.get(n)!.body).slice(0, 120)}`).join(\"\\n\"), agreement: (t / c).toFixed(2) },\n            { label: `describe${g + i}` },\n          );\n        }),\n      );\n      described.push(...out);\n    }\n    const clusters = multi\n      .map((m, i) => {\n        const d = described[i];\n        if (!d || !d.label.trim() || !d.summary.trim()) throw new Error(\"missing cluster description\");\n        return { id: `e${String(m[0]).padStart(5, \"0\")}`, label: d.label.trim(), summary: d.summary.trim(), prs: m, size: m.length };\n      })\n      .sort((x, y) => y.size - x.size || x.id.localeCompare(y.id));\n\n    phase(\"Validate\");\n    const seen = new Set<number>();\n    for (const n of [...clusters.flatMap((c) => c.prs), ...unclassified.map((u) => u.pr)]) {\n      if (!byNum.has(n) || seen.has(n)) throw new Error(`invalid or duplicate PR ${n}`);\n      seen.add(n);\n    }\n    if (seen.size !== prs.length) throw new Error(\"incomplete coverage\");\n    if (new Set(clusters.map((c) => c.id)).size !== clusters.length) throw new Error(\"duplicate cluster id\");\n\n    return {\n      repository: corpus.repository,\n      window: corpus.window,\n      strategy: \"Consensus clustering: 3 independent whole-corpus model partitions from title-only, title+body and body-only views (different orders), co-association matrix, TypeScript average-linkage merge at >=0.5 agreement, cluster naming\",\n      totalPrs: prs.length,\n      modelCalls: parts.length + multi.length,\n      viewGroupCounts: parts.map((p) => p.length),\n      clusters,\n      topThree: clusters.slice(0, 3).map((c) => c.id),\n      unclassified,\n    };\n  },\n});\n",
+   "sha256": "6acbc3da854a1a6de66a6a952ca8629485c1a95368bdd24d167ebc305f2de50e",
+   "lint": "passed",
+   "typecheck": "passed",
+   "execution": "succeeded (run_rig, 15 model calls)",
+   "errors": []
+  }
+ ],
+ "finalStatus": "success",
+ "validation": "49 PRs: 45 classified in 12 clusters, 4 unclassified; coverage, known numbers, unique ids, sizes, ranking, top three and window verified independently with node",
+ "clusters": [
+  {
+   "id": "e00888",
+   "label": "Agentic workflow failures and fixes",
+   "summary": "These PRs fix failures in automated Copilot-backed workflows (Daily Rig Task Generator, decomposition benchmark, Monthly PR Clusters) caused by installation and dependency problems, firewall-blocked installs, missing runner exposure, and runs that ended without a terminal safe output.",
+   "prs": [
+    888,
+    914,
+    917,
+    923,
+    924,
+    946,
+    947
+   ],
+   "size": 7
+  },
+  {
+   "id": "e00890",
+   "label": "Provider integration workflow fixes",
+   "summary": "These items fix or document failures in Rig's hosted provider integration runs (DeepSeek, Pi, Gemini, Codex and the Copilot SDK driver), covering model routing, reasoning-effort settings, credential setup, tool definitions, and temp-directory permissions.",
+   "prs": [
+    890,
+    893,
+    894,
+    915,
+    916,
+    940,
+    950
+   ],
+   "size": 7
+  },
+  {
+   "id": "e00927",
+   "label": "Claude dynamic-workflow compatibility improvements",
+   "summary": "These pull requests all improve rig's compatibility with Claude dynamic workflows by closing documentation and mapping gaps, such as model selection, injected globals like budget, log, phase and args, sample cross-references, and the conversion guide's \"Where to start\" table.",
+   "prs": [
+    927,
+    941,
+    955,
+    965,
+    973,
+    981,
+    990
+   ],
+   "size": 7
+  },
+  {
+   "id": "e00734",
+   "label": "Rig sample catalog additions",
+   "summary": "These PRs each add several new rig sample files to skills/rig/samples/ and refresh the sample catalog, with counts growing from 703 to 724 entries.",
+   "prs": [
+    734,
+    926,
+    945,
+    954,
+    964
+   ],
+   "size": 5
+  },
+  {
+   "id": "e00744",
+   "label": "rig.ts header refresh updates",
+   "summary": "Three automated pull requests refresh the agentic file-summary header at the top of skills/rig/rig.ts, each bumping the @last-analyzed commit reference in a comment-only change.",
+   "prs": [
+    744,
+    906,
+    961
+   ],
+   "size": 3
+  },
+  {
+   "id": "e00751",
+   "label": "Dependency version bump PRs",
+   "summary": "These pull requests bump npm dependencies (undici, fast-uri, and @vitest/mocker together with vitest) to newer versions.",
+   "prs": [
+    751,
+    754,
+    770
+   ],
+   "size": 3
+  },
+  {
+   "id": "e00831",
+   "label": "Microsoft npm feed and SDK migration",
+   "summary": "These PRs update Rig's npm registry configuration to use Microsoft's approved feed and refresh or migrate its agent runtimes and SDKs, including the move to Microsoft Copilot SDK v2 and gh-aw v1.4.0.",
+   "prs": [
+    831,
+    886,
+    905
+   ],
+   "size": 3
+  },
+  {
+   "id": "e00892",
+   "label": "Copilot integration CI enforcement and credentials",
+   "summary": "Both items concern the Rig integration workflow: making CI fail when the Copilot tests are skipped (#892), and fixing the empty COPILOT_GITHUB_TOKEN that made the mandatory live integration job fail (#910).",
+   "prs": [
+    892,
+    910
+   ],
+   "size": 2
+  },
+  {
+   "id": "e00932",
+   "label": "Samples failing under stdin execution",
+   "summary": "Both issues describe samples that the daily sampler could not run as stdin programs because the root agent required structured input, which stdin mode could not supply.",
+   "prs": [
+    932,
+    977
+   ],
+   "size": 2
+  },
+  {
+   "id": "e00933",
+   "label": "Fix retired Sonnet model in integration samples",
+   "summary": "Both items address Rig integration samples failing because they pinned a retired Sonnet 4.5 model, and propose switching to an available Sonnet model such as claude-sonnet-5.5.",
+   "prs": [
+    933,
+    938
+   ],
+   "size": 2
+  },
+  {
+   "id": "e00934",
+   "label": "Action Failure Repair workflow",
+   "summary": "Both items concern the scheduled agentic Actions repair workflow: #934 adds it to propose focused repair PRs for failing runs, and #948 addresses an unpinned Alpine image in its generated workflow that caused an incomplete result.",
+   "prs": [
+    934,
+    948
+   ],
+   "size": 2
+  },
+  {
+   "id": "e00935",
+   "label": "CI failure repair PRs",
+   "summary": "Both members are automated action-failure-repair changes that fix failed CI runs on push, one for a lint failure from unparenthesized arrow params in resolveCopilotModel and one for a timeout in the extracted markdown sample typecheck test.",
+   "prs": [
+    935,
+    978
+   ],
+   "size": 2
+  }
+ ],
+ "unclassified": [
+  {
+   "pr": 891,
+   "reason": "Co-grouped with any single PR in fewer than half of the 3 independent view partitions"
+  },
+  {
+   "pr": 931,
+   "reason": "Co-grouped with any single PR in fewer than half of the 3 independent view partitions"
+  },
+  {
+   "pr": 949,
+   "reason": "Co-grouped with any single PR in fewer than half of the 3 independent view partitions"
+  },
+  {
+   "pr": 993,
+   "reason": "Co-grouped with any single PR in fewer than half of the 3 independent view partitions"
+  }
+ ],
+ "lessonsForNextRun": [
+  "run_rig succeeded first try; lint, typecheck and sha256sum work in bash as single commands; python and chained commands are denied.",
+  "Consensus over 3 views gave 12 clusters (sizes 7,7,7,5,3,3,3,2,2,2,2,2) and 4 unclassified; the three biggest were tied at 7 so ranking depended on ID tiebreak.",
+  "The 0.5 agreement threshold means 2 of 3 views must agree; pairs matched only in one view were dropped. Provider-integration and agentic-workflow PRs were separated more finely than single-pass strategies.",
+  "No measured comparison with other strategies was made."
+ ]
+}
