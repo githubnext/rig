@@ -15,6 +15,9 @@ dynamic workflow. Per-call `{ model }` overrides still work the same way.
 | Balanced (default for most Claude workflows) | `"sonnet"` | `"claude-sonnet-4-5"` |
 | Most capable | `"opus"` | `"claude-opus-4-5"` |
 
+Unlike a dynamic workflow's `agent(prompt)`, a Rig call with no `model` uses
+`"small"`, which Anthropic rejects, so every call below names a Claude model.
+
 Set `RIG_ENGINE=anthropic` or call `configureAgent(anthropicEngine())` at the
 top of your program. Requires `ANTHROPIC_API_KEY` in the environment.
 
