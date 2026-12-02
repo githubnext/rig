@@ -1,0 +1,210 @@
+{
+ "repository": "githubnext/rig",
+ "window": {
+  "start": "2026-11-02T09:03:45.976Z",
+  "end": "2026-12-02T09:03:45.976Z"
+ },
+ "runId": "46846850047",
+ "runAttempt": "1",
+ "runUrl": "https://github.com/githubnext/rig/actions/runs/46846850047",
+ "strategy": "odd-one-out-triplet-signed-similarity-clustering",
+ "strategyDescription": "TypeScript samples 272 random triples (17 balanced shuffles of all 49 PRs, seeded LCG). A model judges each triple: which PR is the odd one out, all-same, or all-different. TypeScript turns judgments into signed pairwise votes (+1 for the pair kept together, -1 for pairs split from the odd one, +1 all pairs for all-same, -1 for none), computes similarity = votes/(observations+1), and runs average-linkage agglomeration until mean similarity < 0.1. Groups of 2+ become clusters (one describe call each), singletons are unclassified. 33 model calls.",
+ "nearestPriorStrategy": "co-association-consensus-clustering (46612481419-1) and pairwise-verified-similarity-graph-components (45553032858-1)",
+ "noveltyRationale": "Prior strategies ask models for whole partitions, per-PR labels/features/signatures, placements or per-edge same/different verdicts on lexically chosen pairs. This one asks only relative triadic comparisons (odd-one-out) on random triples, so the model never names or counts groups; similarity is a signed vote statistic with both positive and negative evidence derived in TypeScript.",
+ "historyConsulted": [
+  "37680026048-1",
+  "38039912415-2",
+  "38126880290-1",
+  "40477786734-1",
+  "40661045982-1",
+  "45005503491-1",
+  "45361254701-1",
+  "45553032858-1",
+  "45581461634-1",
+  "45771811713-1",
+  "45970215617-1",
+  "46128492209-1",
+  "46245325031-1",
+  "46386695563-1",
+  "46612481419-1"
+ ],
+ "attempts": [
+  {
+   "attempt": 1,
+   "file": "pr-clusters-triplet.ts",
+   "source": "import { agent, s, workflow } from \"rig\";\nimport { readFileSync } from \"node:fs\";\n\ntype Pr = { number: number; title: string; body?: string };\n\n// Agent role: judge which PR in each triple is the odd one out.\nconst judgeTriples = agent({\n  name: \"judgeTriples\",\n  model: \"small\",\n  input: s.object({ triples: s.string }),\n  output: s.object({\n    items: s.array(s.object({ t: s.int, odd: s.enum(\"A\", \"B\", \"C\", \"all\", \"none\") })),\n  }),\n  instructions:\n    \"Each block is 'T<n>' followed by three merged PRs A, B, C ('number | title | excerpt'). For every block decide which PR addresses a different engineering concern from the other two: answer A, B or C. Answer 'all' if all three share one concern, 'none' if all three are about different concerns. Return every listed T exactly once.\",\n});\n\n// Agent role: name a cluster from its member PRs.\nconst describeCluster = agent({\n  name: \"describeCluster\",\n  model: \"small\",\n  input: s.object({ members: s.string }),\n  output: s.object({ label: s.string, summary: s.string }),\n  instructions:\n    \"Each line is 'number | title | excerpt'. Return a short thematic label (max 6 words) and a one-sentence summary grounded only in these members.\",\n});\n\nconst clean = (t = \"\") => t.replace(/https?:\\S+/g, \"\").replace(/[#>*|`]/g, \" \").replace(/\\s+/g, \" \").trim();\n\nfunction rng(seed: number) {\n  let x = seed;\n  return () => {\n    x = (Math.imul(x, 1664525) + 1013904223) >>> 0;\n    return x / 4294967296;\n  };\n}\n\n// Workflow role: odd-one-out triplet judgments build a signed similarity matrix; TypeScript clusters it by average linkage.\nexport default workflow({\n  meta: {\n    name: \"odd-one-out-triplet-clustering\",\n    description: \"Balanced random triples judged by odd-one-out, signed co-vote similarity, average-linkage clustering, naming\",\n    phases: [\"Sample\", \"Judge\", \"Cluster\", \"Describe\", \"Validate\"],\n  },\n  body: async ({ call, phase }) => {\n    const corpus = JSON.parse(readFileSync(\"/tmp/gh-aw/agent/merged-prs.json\", \"utf8\"));\n    const prs: Pr[] = [...corpus.prs].sort((a: Pr, b: Pr) => a.number - b.number);\n    const byNum = new Map(prs.map((p) => [p.number, p]));\n    if (prs.length < 3 || byNum.size !== prs.length) throw new Error(\"bad corpus\");\n    const nums = prs.map((p) => p.number);\n    const line = (n: number) => `${n} | ${byNum.get(n)!.title} | ${clean(byNum.get(n)!.body).slice(0, 140)}`;\n\n    phase(\"Sample\");\n    const rand = rng(20261202);\n    const triples: number[][] = [];\n    for (let r = 0; r < 17; r++) {\n      const perm = [...nums];\n      for (let i = perm.length - 1; i > 0; i--) {\n        const j = Math.floor(rand() * (i + 1));\n        [perm[i], perm[j]] = [perm[j], perm[i]];\n      }\n      for (let i = 0; i + 2 < perm.length; i += 3) triples.push([perm[i], perm[i + 1], perm[i + 2]]);\n    }\n    const batches: number[][][] = [];\n    for (let i = 0; i < triples.length; i += 14) batches.push(triples.slice(i, i + 14));\n    if (batches.length > 22) throw new Error(\"too many batches\");\n\n    phase(\"Judge\");\n    const key = (a: number, b: number) => (a < b ? `${a}-${b}` : `${b}-${a}`);\n    const score = new Map<string, number>();\n    const obs = new Map<string, number>();\n    const vote = (a: number, b: number, v: number) => {\n      score.set(key(a, b), (score.get(key(a, b)) ?? 0) + v);\n      obs.set(key(a, b), (obs.get(key(a, b)) ?? 0) + 1);\n    };\n    for (let g = 0; g < batches.length; g += 3) {\n      const group = batches.slice(g, g + 3);\n      const res = await Promise.all(\n        group.map((b, i) =>\n          call(\n            judgeTriples,\n            { triples: b.map((t, k) => `T${k}\\nA: ${line(t[0])}\\nB: ${line(t[1])}\\nC: ${line(t[2])}`).join(\"\\n\") },\n            { label: `judge${g + i}` },\n          ),\n        ),\n      );\n      res.forEach((r, i) => {\n        if (!r) throw new Error(`missing judgment ${g + i}`);\n        const b = group[i];\n        const seen = new Set<number>();\n        for (const it of r.items) {\n          if (it.t < 0 || it.t >= b.length || seen.has(it.t)) throw new Error(`batch ${g + i}: invalid T${it.t}`);\n          seen.add(it.t);\n          const [x, y, z] = b[it.t];\n          if (it.odd === \"all\") { vote(x, y, 1); vote(x, z, 1); vote(y, z, 1); }\n          else if (it.odd === \"none\") { vote(x, y, -1); vote(x, z, -1); vote(y, z, -1); }\n          else {\n            const [p, q, o] = it.odd === \"A\" ? [y, z, x] : it.odd === \"B\" ? [x, z, y] : [x, y, z];\n            vote(p, q, 1); vote(p, o, -1); vote(q, o, -1);\n          }\n        }\n        if (seen.size !== b.length) throw new Error(`batch ${g + i}: incomplete judgments`);\n      });\n    }\n\n    phase(\"Cluster\");\n    const sim = (a: number, b: number) => (score.get(key(a, b)) ?? 0) / ((obs.get(key(a, b)) ?? 0) + 1);\n    let groups: number[][] = nums.map((n) => [n]);\n    for (;;) {\n      let best = 0;\n      let bi = -1;\n      let bj = -1;\n      for (let i = 0; i < groups.length; i++)\n        for (let j = i + 1; j < groups.length; j++) {\n          let t = 0;\n          for (const a of groups[i]) for (const b of groups[j]) t += sim(a, b);\n          const avg = t / (groups[i].length * groups[j].length);\n          if (avg > best) { best = avg; bi = i; bj = j; }\n        }\n      if (bi < 0 || best < 0.1) break;\n      groups = groups.filter((_, k) => k !== bi && k !== bj).concat([[...groups[bi], ...groups[bj]]]);\n    }\n    const multi = groups.filter((g) => g.length >= 2).map((g) => [...g].sort((a, b) => a - b));\n    const unclassified = groups\n      .filter((g) => g.length === 1)\n      .map((g) => ({ pr: g[0], reason: \"Average signed odd-one-out co-vote similarity to every group stayed below 0.1\" }))\n      .sort((a, b) => a.pr - b.pr);\n    if (batches.length + multi.length > 38) throw new Error(\"call budget exceeded\");\n\n    phase(\"Describe\");\n    const described: ({ label: string; summary: string } | null)[] = [];\n    for (let g = 0; g < multi.length; g += 3) {\n      const out = await Promise.all(\n        multi.slice(g, g + 3).map((m, i) => call(describeCluster, { members: m.map(line).join(\"\\n\") }, { label: `describe${g + i}` })),\n      );\n      described.push(...out);\n    }\n    const clusters = multi\n      .map((m, i) => {\n        const d = described[i];\n        if (!d || !d.label.trim() || !d.summary.trim()) throw new Error(\"missing cluster description\");\n        return { id: `t${String(m[0]).padStart(5, \"0\")}`, label: d.label.trim(), summary: d.summary.trim(), prs: m, size: m.length };\n      })\n      .sort((x, y) => y.size - x.size || x.id.localeCompare(y.id));\n\n    phase(\"Validate\");\n    const seen = new Set<number>();\n    for (const n of [...clusters.flatMap((c) => c.prs), ...unclassified.map((u) => u.pr)]) {\n      if (!byNum.has(n) || seen.has(n)) throw new Error(`invalid or duplicate PR ${n}`);\n      seen.add(n);\n    }\n    if (seen.size !== prs.length) throw new Error(\"incomplete coverage\");\n    if (new Set(clusters.map((c) => c.id)).size !== clusters.length) throw new Error(\"duplicate cluster id\");\n\n    return {\n      repository: corpus.repository,\n      window: corpus.window,\n      strategy:\n        \"Odd-one-out triplet clustering: 272 balanced random PR triples judged by a model, signed co-vote similarity matrix, TypeScript average-linkage at >=0.1, cluster naming\",\n      totalPrs: prs.length,\n      modelCalls: batches.length + multi.length,\n      triples: triples.length,\n      clusters,\n      topThree: clusters.slice(0, 3).map((c) => c.id),\n      unclassified,\n    };\n  },\n});\n",
+   "sha256": "0b989149247c46f64f1fb92be5ee13041b42d763729b32f42b3bfe0175afe901",
+   "lint": "passed",
+   "typecheck": "passed",
+   "execution": "succeeded (run_rig, 33 model calls)",
+   "errors": []
+  }
+ ],
+ "finalStatus": "success",
+ "validation": "49 PRs: 48 classified in 13 clusters, 1 unclassified; coverage, known numbers, unique ids, sizes, ranking, top three and window verified independently with node",
+ "clusters": [
+  {
+   "id": "t00734",
+   "label": "Rig sample additions and maintenance",
+   "summary": "Most members are automated [rig-tasks] PRs that add new sample files to skills/rig/samples/ and refresh the catalog, and the rest are routine maintenance: a rig.ts header refresh and a fast-uri dependency bump.",
+   "prs": [
+    734,
+    754,
+    906,
+    926,
+    945,
+    954,
+    964
+   ],
+   "size": 7
+  },
+  {
+   "id": "t00888",
+   "label": "Fixing Copilot integration workflow failures",
+   "summary": "These changes repair failures in Copilot-backed agentic and integration workflows, including CLI installation, missing credentials, and model or routing issues such as DeepSeek Responses, Pi judge reasoning effort, pinned or router-selected models, and unavailable models.",
+   "prs": [
+    888,
+    890,
+    893,
+    910,
+    915,
+    938,
+    940
+   ],
+   "size": 7
+  },
+  {
+   "id": "t00892",
+   "label": "Rig CI, samples, and docs fixes",
+   "summary": "These items fix Rig's CI integration coverage, retired-model and stdin issues in samples, and gaps in schema, workflow, and Claude compatibility guidance.",
+   "prs": [
+    892,
+    933,
+    949,
+    973,
+    977
+   ],
+   "size": 5
+  },
+  {
+   "id": "t00831",
+   "label": "Build, install, and CI infrastructure fixes",
+   "summary": "These items cover repository tooling and CI reliability: routing npm installs through Microsoft's approved feed, refreshing agent runtimes with 1ES support, clarifying subprocess requirements for the decomposition benchmark, and raising a timeout for a failing sample typecheck test.",
+   "prs": [
+    831,
+    886,
+    946,
+    978
+   ],
+   "size": 4
+  },
+  {
+   "id": "t00905",
+   "label": "Copilot SDK and engine integration fixes",
+   "summary": "These items cover migrating Rig to Copilot SDK v2, fixing SDK driver tool definitions, making a sample runnable by the daily sampler, and updating native structured-output and engine capability guidance.",
+   "prs": [
+    905,
+    916,
+    932,
+    993
+   ],
+   "size": 4
+  },
+  {
+   "id": "t00923",
+   "label": "Rig runner and Claude workflow compatibility",
+   "summary": "These PRs extend Rig's runtime support, with one exposing a bounded Rig runner to the Monthly PR Clusters workflow and three closing Claude dynamic-workflow compatibility gaps in the docs, samples and injected globals (budget, log, phase).",
+   "prs": [
+    923,
+    927,
+    965,
+    981
+   ],
+   "size": 4
+  },
+  {
+   "id": "t00770",
+   "label": "Dependency and CI environment fixes",
+   "summary": "The members cover a vitest dependency bump, installing task-generator dependencies before the agent firewall starts, and fixing Codex fixture temporary-directory permissions, which are all dependency, install and runtime-environment maintenance.",
+   "prs": [
+    770,
+    914,
+    950
+   ],
+   "size": 3
+  },
+  {
+   "id": "t00894",
+   "label": "Actions workflow failures and repairs",
+   "summary": "These items address failing GitHub Actions runs: a Gemini integration run that failed for lack of GEMINI_API_KEY, a decomposition benchmark that ended with no terminal safe output after an empty agent response, and a new scheduled workflow that proposes repair PRs for recent failing runs.",
+   "prs": [
+    894,
+    924,
+    934
+   ],
+   "size": 3
+  },
+  {
+   "id": "t00917",
+   "label": "CI and workflow failure repairs",
+   "summary": "These PRs fix failures in automated workflows: a null task selection and a dependency/typecheck problem in the daily benchmark, a lint error in resolveCopilotModel, and Copilot SDK dependency resolution for the staged Rig skill in Monthly PR Clusters.",
+   "prs": [
+    917,
+    935,
+    947
+   ],
+   "size": 3
+  },
+  {
+   "id": "t00744",
+   "label": "Routine maintenance and dependency updates",
+   "summary": "Two housekeeping items: a refresh of the agentic file-summary header in skills/rig/rig.ts (#744) and a bump of the undici dependency from 8.11.2 to 8.12.3 (#751).",
+   "prs": [
+    744,
+    751
+   ],
+   "size": 2
+  },
+  {
+   "id": "t00891",
+   "label": "Claude and Anthropic compatibility coverage",
+   "summary": "Both items concern Claude and Anthropic support in rig: #891 covers the gap in testing the direct Anthropic SDK contract, and #941 improves Claude dynamic-workflow compatibility.",
+   "prs": [
+    891,
+    941
+   ],
+   "size": 2
+  },
+  {
+   "id": "t00931",
+   "label": "CI and release workflow failure fixes",
+   "summary": "Both members fix CI and release workflow failures: #931 stops a launcher test fixture from hitting ECONNRESET during release preflight, and #948 pins an Alpine image in the Action Failure Repair workflow.",
+   "prs": [
+    931,
+    948
+   ],
+   "size": 2
+  },
+  {
+   "id": "t00955",
+   "label": "Claude dynamic-workflow compatibility for rig",
+   "summary": "Both members are '[rig-claude]' items that close compatibility gaps in mapping Claude dynamic workflows to rig, covering weak model selection (a retired claude-haiku-3-5 in the docs) and the injected global `args` that flat scripts read at module scope.",
+   "prs": [
+    955,
+    990
+   ],
+   "size": 2
+  }
+ ],
+ "unclassified": [
+  {
+   "pr": 961,
+   "reason": "Average signed odd-one-out co-vote similarity to every group stayed below 0.1"
+  }
+ ],
+ "lessonsForNextRun": [
+  "run_rig succeeded first try; lint/typecheck via node and sha256sum work in bash; parallel bash calls racing with file creation fail, so create files first. python/jq chains may be denied.",
+  "Triplet judgments gave 13 clusters (sizes 7,7,5,4,4,4,3,3,3,2,2,2,2) and 1 unclassified; random triples mix PRs from many themes so most votes are 'none', and the 0.1 threshold merged some loosely related PRs (e.g. a dependency bump and rig-header refresh inside the samples cluster).",
+  "Each pair is observed only ~5 times on average, so noisy votes can mis-merge; more triples or a stratified/adaptive sampler could help. No measured comparison with other strategies was made."
+ ]
+}
