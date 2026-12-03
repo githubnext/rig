@@ -1,0 +1,175 @@
+{
+ "repository": "githubnext/rig",
+ "window": {
+  "start": "2026-11-03T09:03:25.551Z",
+  "end": "2026-12-03T09:03:25.551Z"
+ },
+ "runId": "47071969616",
+ "runAttempt": "1",
+ "runUrl": "https://github.com/githubnext/rig/actions/runs/47071969616",
+ "strategy": "peer-nomination-graph-louvain-communities",
+ "strategyDescription": "Models see the whole corpus (title plus 110-char URL-stripped body excerpt, rotated order per call) and for each PR in a batch of 7 nominate 1-3 most similar peer PRs. TypeScript builds a rank-weighted (3/2/1) undirected graph from nominations and runs Louvain modularity optimisation (own implementation, multi-level) to find communities; groups of 2+ become clusters (one describe call each), singletons would be unclassified. 16 model calls.",
+ "nearestPriorStrategy": "pairwise-verified-similarity-graph-components (45553032858-1) and co-association-consensus-clustering (46612481419-1); also odd-one-out-triplet-signed-similarity-clustering (46846850047-1)",
+ "noveltyRationale": "Pairwise-verified graph used lexical Jaccard candidate edges with one verdict per edge and connected components; co-association/triplet strategies derived similarity matrices then average-linkage with a threshold. This one lets the model generate the candidate edges itself (open-ended nominations over the full corpus, no lexical pre-filter), and community structure comes from modularity optimisation (Louvain) on the resulting sparse weighted graph, so no similarity threshold or linkage cut is used and cluster count emerges from graph modularity.",
+ "historyConsulted": [
+  "37680026048-1",
+  "38039912415-2",
+  "38126880290-1",
+  "40477786734-1",
+  "40661045982-1",
+  "45005503491-1",
+  "45361254701-1",
+  "45553032858-1",
+  "45581461634-1",
+  "45771811713-1",
+  "45970215617-1",
+  "46128492209-1",
+  "46245325031-1",
+  "46386695563-1",
+  "46612481419-1",
+  "46846850047-1"
+ ],
+ "attempts": [
+  {
+   "attempt": 1,
+   "file": "pr-clusters-nomination-louvain.ts",
+   "source": "import { agent, s, workflow } from \"rig\";\nimport { readFileSync } from \"node:fs\";\n\ntype Pr = { number: number; title: string; body?: string };\n\n// Agent role: nominate the most similar peer PRs for each PR in a batch, seeing the whole corpus.\nconst nominate = agent({\n  name: \"nominate\",\n  model: \"small\",\n  input: s.object({ corpus: s.string, batch: s.string }),\n  output: s.object({\n    items: s.array(s.object({ pr: s.int, peers: s.array(s.int) })),\n  }),\n  instructions:\n    \"CORPUS lists every merged PR as 'number | title | excerpt'. BATCH lists the PR numbers to process. For each BATCH PR, nominate 1 to 3 other CORPUS PRs that address the same specific engineering concern, most similar first. Never nominate the PR itself. Use only CORPUS numbers; return each BATCH number exactly once.\",\n});\n\n// Agent role: name a community of PRs found in the nomination graph.\nconst describeCluster = agent({\n  name: \"describeCluster\",\n  model: \"small\",\n  input: s.object({ members: s.string }),\n  output: s.object({ label: s.string, summary: s.string }),\n  instructions:\n    \"Each line is 'number | title | excerpt'. Return a short thematic label (max 6 words) and a one-sentence summary grounded only in these members.\",\n});\n\nconst clean = (t = \"\") => t.replace(/https?:\\S+/g, \"\").replace(/[#>*|`]/g, \" \").replace(/\\s+/g, \" \").trim();\n\nfunction louvain(adj: Map<number, number>[]): number[] {\n  let g = adj;\n  let map = adj.map((_, i) => i);\n  for (let level = 0; level < 10; level++) {\n    const n = g.length;\n    const k = g.map((m) => [...m.values()].reduce((a, b) => a + b, 0));\n    const m2 = k.reduce((a, b) => a + b, 0);\n    if (m2 === 0) break;\n    const comm = g.map((_, i) => i);\n    const tot = k.slice();\n    let any = false;\n    for (let pass = 0, moved = true; moved && pass < 50; pass++) {\n      moved = false;\n      for (let i = 0; i < n; i++) {\n        const links = new Map<number, number>();\n        for (const [j, w] of g[i]) if (j !== i) links.set(comm[j], (links.get(comm[j]) ?? 0) + w);\n        const ci = comm[i];\n        tot[ci] -= k[i];\n        let best = ci;\n        let bg = (links.get(ci) ?? 0) - (tot[ci] * k[i]) / m2;\n        for (const [c, w] of links) {\n          const gain = w - (tot[c] * k[i]) / m2;\n          if (gain > bg + 1e-12) { best = c; bg = gain; }\n        }\n        tot[best] += k[i];\n        if (best !== ci) { comm[i] = best; moved = true; any = true; }\n      }\n    }\n    if (!any) break;\n    const ids = [...new Set(comm)].sort((a, b) => a - b);\n    const idx = new Map(ids.map((c, i) => [c, i]));\n    const next: Map<number, number>[] = ids.map(() => new Map());\n    for (let i = 0; i < n; i++)\n      for (const [j, w] of g[i]) {\n        const a = idx.get(comm[i])!;\n        const b = idx.get(comm[j])!;\n        next[a].set(b, (next[a].get(b) ?? 0) + w);\n      }\n    map = map.map((x) => idx.get(comm[x])!);\n    g = next;\n  }\n  return map;\n}\n\n// Workflow role: peer-nomination graph clustering: models nominate similar PRs, TypeScript runs Louvain modularity, models name communities.\nexport default workflow({\n  meta: {\n    name: \"nomination-graph-louvain\",\n    description: \"Whole-corpus peer nominations, weighted mutual graph, Louvain community detection, community naming\",\n    phases: [\"Nominate\", \"Communities\", \"Describe\", \"Validate\"],\n  },\n  body: async ({ call, phase }) => {\n    const corpus = JSON.parse(readFileSync(\"/tmp/gh-aw/agent/merged-prs.json\", \"utf8\"));\n    const prs: Pr[] = [...corpus.prs].sort((a: Pr, b: Pr) => a.number - b.number);\n    const byNum = new Map(prs.map((p) => [p.number, p]));\n    if (prs.length < 3 || byNum.size !== prs.length) throw new Error(\"bad corpus\");\n    const nums = prs.map((p) => p.number);\n    const idxOf = new Map(nums.map((n, i) => [n, i]));\n    const line = (n: number, len: number) => `${n} | ${byNum.get(n)!.title} | ${clean(byNum.get(n)!.body).slice(0, len)}`;\n\n    phase(\"Nominate\");\n    const batches: number[][] = [];\n    for (let i = 0; i < nums.length; i += 7) batches.push(nums.slice(i, i + 7));\n    if (batches.length > 12) throw new Error(\"too many batches\");\n    const adj: Map<number, number>[] = nums.map(() => new Map());\n    const link = (a: number, b: number, w: number) => {\n      adj[a].set(b, (adj[a].get(b) ?? 0) + w);\n      adj[b].set(a, (adj[b].get(a) ?? 0) + w);\n    };\n    for (let g = 0; g < batches.length; g += 3) {\n      const group = batches.slice(g, g + 3);\n      const res = await Promise.all(\n        group.map((b, i) => {\n          const rot = ((g + i) * 7) % nums.length;\n          const order = [...nums.slice(rot), ...nums.slice(0, rot)];\n          return call(nominate, { corpus: order.map((n) => line(n, 110)).join(\"\\n\"), batch: b.join(\", \") }, { label: `nominate${g + i}` });\n        }),\n      );\n      res.forEach((r, i) => {\n        if (!r) throw new Error(`missing nomination ${g + i}`);\n        const want = new Set(group[i]);\n        const seen = new Set<number>();\n        for (const it of r.items) {\n          if (!want.has(it.pr) || seen.has(it.pr)) throw new Error(`invalid or duplicate PR ${it.pr}`);\n          seen.add(it.pr);\n          const peers = [...new Set(it.peers)];\n          if (peers.length < 1 || peers.length > 3 || peers.some((p) => p === it.pr || !byNum.has(p))) throw new Error(`invalid peers for PR ${it.pr}`);\n          peers.forEach((p, rank) => link(idxOf.get(it.pr)!, idxOf.get(p)!, 3 - rank));\n        }\n        if (seen.size !== want.size) throw new Error(`batch ${g + i}: incomplete nominations`);\n      });\n    }\n\n    phase(\"Communities\");\n    const comm = louvain(adj);\n    const byComm = new Map<number, number[]>();\n    nums.forEach((n, i) => byComm.set(comm[i], [...(byComm.get(comm[i]) ?? []), n]));\n    const multi = [...byComm.values()].filter((m) => m.length >= 2).map((m) => [...m].sort((a, b) => a - b));\n    const unclassified = [...byComm.values()]\n      .filter((m) => m.length === 1)\n      .map((m) => ({ pr: m[0], reason: \"Louvain left it alone: its nominations and nominators did not form a community with any peer\" }))\n      .sort((a, b) => a.pr - b.pr);\n    if (batches.length + multi.length > 38) throw new Error(\"call budget exceeded\");\n\n    phase(\"Describe\");\n    const described: ({ label: string; summary: string } | null)[] = [];\n    for (let g = 0; g < multi.length; g += 3) {\n      const out = await Promise.all(\n        multi.slice(g, g + 3).map((m, i) => call(describeCluster, { members: m.map((n) => line(n, 140)).join(\"\\n\") }, { label: `describe${g + i}` })),\n      );\n      described.push(...out);\n    }\n    const clusters = multi\n      .map((m, i) => {\n        const d = described[i];\n        if (!d || !d.label.trim() || !d.summary.trim()) throw new Error(\"missing cluster description\");\n        return { id: `n${String(m[0]).padStart(5, \"0\")}`, label: d.label.trim(), summary: d.summary.trim(), prs: m, size: m.length };\n      })\n      .sort((x, y) => y.size - x.size || x.id.localeCompare(y.id));\n\n    phase(\"Validate\");\n    const seen = new Set<number>();\n    for (const n of [...clusters.flatMap((c) => c.prs), ...unclassified.map((u) => u.pr)]) {\n      if (!byNum.has(n) || seen.has(n)) throw new Error(`invalid or duplicate PR ${n}`);\n      seen.add(n);\n    }\n    if (seen.size !== prs.length) throw new Error(\"incomplete coverage\");\n    if (new Set(clusters.map((c) => c.id)).size !== clusters.length) throw new Error(\"duplicate cluster id\");\n\n    return {\n      repository: corpus.repository,\n      window: corpus.window,\n      strategy: \"Peer-nomination graph: whole-corpus model nominations of up to 3 similar PRs per PR, rank-weighted undirected graph, TypeScript Louvain modularity communities, community naming\",\n      totalPrs: prs.length,\n      modelCalls: batches.length + multi.length,\n      clusters,\n      topThree: clusters.slice(0, 3).map((c) => c.id),\n      unclassified,\n    };\n  },\n});\n",
+   "sha256": "6ebb9d72d5e0dc8c9fdb5ec766c1a8b5d8ac75b499747c42748554e60af5502c",
+   "lint": "passed",
+   "typecheck": "passed",
+   "execution": "succeeded (run_rig, 16 model calls)",
+   "errors": []
+  }
+ ],
+ "finalStatus": "success",
+ "validation": "49 PRs: 49 classified in 9 clusters, 0 unclassified; coverage, known numbers, unique ids, sizes, ranking, top three and window verified independently with node",
+ "clusters": [
+  {
+   "id": "n00831",
+   "label": "Runtime and workflow dependency fixes",
+   "summary": "These PRs configure the Microsoft npm feed, migrate and refresh the Copilot SDK, CLI and gh-aw, and fix the resulting failures in agentic workflows, launcher tests and integration fixtures.",
+   "prs": [
+    831,
+    886,
+    888,
+    905,
+    914,
+    916,
+    923,
+    931,
+    947,
+    950
+   ],
+   "size": 10
+  },
+  {
+   "id": "n00927",
+   "label": "Claude dynamic-workflow compatibility improvements",
+   "summary": "These PRs all improve how Claude dynamic workflows port to rig, covering documentation and mapping gaps such as the conversion guide, model selection, injected globals like budget, log, phase and args, and the \"Where to start\" table.",
+   "prs": [
+    927,
+    941,
+    955,
+    965,
+    973,
+    981,
+    990
+   ],
+   "size": 7
+  },
+  {
+   "id": "n00890",
+   "label": "Integration test model routing fixes",
+   "summary": "These PRs repair failing Rig integration runs by adjusting model selection and API handling, including native Responses for DeepSeek, Pi judge reasoning effort, pinned or router-selected Pi models, and replacing the retired Sonnet 4.5 with claude-sonnet-5.5 in samples.",
+   "prs": [
+    890,
+    893,
+    915,
+    933,
+    938,
+    940
+   ],
+   "size": 6
+  },
+  {
+   "id": "n00891",
+   "label": "Engine integration testing and credentials",
+   "summary": "These items address gaps in engine integration coverage and setup (direct Anthropic SDK tests, required Copilot CI tests, missing Copilot and Gemini credentials) and update schema/structured-output guidance across engines.",
+   "prs": [
+    891,
+    892,
+    894,
+    910,
+    949,
+    993
+   ],
+   "size": 6
+  },
+  {
+   "id": "n00734",
+   "label": "Rig sample additions and catalog refresh",
+   "summary": "These PRs add batches of 3–6 novel rig sample files to skills/rig/samples/ and refresh the samples catalog, growing it from 703 to 724 entries between 2026-10-27 and 2026-11-26.",
+   "prs": [
+    734,
+    926,
+    945,
+    954,
+    964
+   ],
+   "size": 5
+  },
+  {
+   "id": "n00917",
+   "label": "Daily benchmark and sampler failures",
+   "summary": "These PRs fix failures in the daily decomposition benchmark (null task selection, empty agent responses, missing terminal safe output, unclear subprocess requirements) and in the daily sampler running stdin-based samples (Dockerfile audit and fixture generator) that required structured input.",
+   "prs": [
+    917,
+    924,
+    932,
+    946,
+    977
+   ],
+   "size": 5
+  },
+  {
+   "id": "n00934",
+   "label": "Action Failure Repair workflow and fixes",
+   "summary": "These items cover the scheduled agentic workflow that repairs failing GitHub Actions runs, along with the PRs it generated or needed to fix CI failures such as a lint error, an unpinned Alpine image, and a typecheck test timeout.",
+   "prs": [
+    934,
+    935,
+    948,
+    978
+   ],
+   "size": 4
+  },
+  {
+   "id": "n00744",
+   "label": "rig.ts file-summary header updates",
+   "summary": "These three pull requests each refresh the agent-optimized file-summary header at the top of skills/rig/rig.ts, bumping the @last-analyzed commit and edit-time in comment-only changes.",
+   "prs": [
+    744,
+    906,
+    961
+   ],
+   "size": 3
+  },
+  {
+   "id": "n00751",
+   "label": "Dependency version bumps",
+   "summary": "These pull requests update npm dependencies: undici from 8.11.2 to 8.12.3, fast-uri from 3.1.8 to 3.1.9, and @vitest/mocker together with vitest to 4.1.12.",
+   "prs": [
+    751,
+    754,
+    770
+   ],
+   "size": 3
+  }
+ ],
+ "unclassified": [],
+ "lessonsForNextRun": [
+  "run_rig succeeded first try; bash allows single simple commands (node lint.js, node run.ts --typecheck < file, sha256sum, node script) but denies chained/python commands; create helper .cjs files for validation and record building.",
+  "Nomination + Louvain produced 9 clusters and 0 unclassified: modularity always assigns every PR to a community, so weakly related PRs (e.g. 949, 993) landed in an 'engine integration testing' cluster; no outlier option exists.",
+  "Largest cluster (10) merged the Microsoft npm/SDK migration with several fix PRs; no measured comparison with other strategies was made."
+ ]
+}
