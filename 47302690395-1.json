@@ -1,0 +1,240 @@
+{
+ "repository": "githubnext/rig",
+ "window": {
+  "start": "2026-11-04T09:02:50.220Z",
+  "end": "2026-12-04T09:02:50.220Z"
+ },
+ "runId": "47302690395",
+ "runAttempt": "1",
+ "runUrl": "https://github.com/githubnext/rig/actions/runs/47302690395",
+ "strategy": "taxonomy-score-matrix-clustering",
+ "strategyDescription": "One model call induces 12-16 overlapping candidate themes. Every PR is then graded sparsely (0-3 relevance hits) against every theme in two passes with reversed theme order to cancel position bias. TypeScript sums the PR x theme matrix, merges redundant themes by average-linkage cosine over theme columns (threshold 0.7), assigns each PR to the merged theme with top score (floor 1.5, ties within 0.5 broken by theme mass), sends singleton groups to unclassified, and asks the model only to name final clusters.",
+ "nearestPriorStrategy": "seed-and-assign-exemplar-clustering / closed-vocabulary-facet-extraction-area-partition (45361254701-1, never executed)",
+ "noveltyRationale": "Prior runs clustered PRs directly (pairwise, graph, consensus, online, divisive, exemplar) or used a closed facet vocabulary that was never executed. Here the clusters come from the theme axis: the model produces a soft graded PR x theme matrix, order-debiased by two passes, and the clustering (theme merging, thresholded margin assignment) is computed in TypeScript on theme columns, not on PR pairs.",
+ "historyConsulted": [
+  "37680026048-1",
+  "38039912415-2",
+  "38126880290-1",
+  "40477786734-1",
+  "40661045982-1",
+  "45005503491-1",
+  "45361254701-1",
+  "45553032858-1",
+  "45581461634-1",
+  "45771811713-1",
+  "45970215617-1",
+  "46128492209-1",
+  "46245325031-1",
+  "46386695563-1",
+  "46612481419-1",
+  "46846850047-1",
+  "47071969616-1"
+ ],
+ "attempts": [
+  {
+   "attempt": 1,
+   "file": "pr-clusters-score-matrix.ts (before repair)",
+   "source": "import { agent, s, workflow } from \"rig\";\nimport { readFileSync } from \"node:fs\";\n\ntype Pr = { number: number; title: string; body?: string };\n\n// Agent role: induce an overcomplete candidate taxonomy of engineering themes from the corpus.\nconst induceThemes = agent({\n  name: \"induceThemes\",\n  model: \"small\",\n  input: s.object({ prs: s.string }),\n  output: s.object({ themes: s.array(s.object({ label: s.string, definition: s.string })) }),\n  instructions:\n    \"Each line is a merged PR 'number | title | excerpt'. Propose 12 to 16 candidate themes (specific engineering concerns, deliberately fine-grained and possibly overlapping). Each theme has a short label and a one-sentence definition that says what it includes.\",\n});\n\n// Agent role: grade the relevance of every theme to every PR in a batch.\nconst scoreBatch = agent({\n  name: \"scoreBatch\",\n  model: \"small\",\n  input: s.object({ themes: s.string, prs: s.string }),\n  output: s.object({ items: s.array(s.object({ pr: s.int, scores: s.array(s.int) })) }),\n  instructions:\n    \"THEMES are listed as 'T<n> | label | definition' in a given order. PRS lists 'number | title | excerpt'. For each PR return scores: one integer 0-3 per theme in the SAME order as THEMES (0 unrelated, 1 weak, 2 clear, 3 central). Return each listed PR exactly once.\",\n});\n\n// Agent role: name a cluster from its members and the theme definitions that produced it.\nconst describeCluster = agent({\n  name: \"describeCluster\",\n  model: \"small\",\n  input: s.object({ members: s.string, themes: s.string }),\n  output: s.object({ label: s.string, summary: s.string }),\n  instructions:\n    \"Each member line is 'number | title | excerpt'; THEMES lists the induced theme definitions that led to this grouping. Return a short thematic label (max 6 words) and a one-sentence summary grounded only in the members.\",\n});\n\nconst clean = (t = \"\") => t.replace(/https?:\\S+/g, \"\").replace(/[#>*|`]/g, \" \").replace(/\\s+/g, \" \").trim();\n\n// Workflow role: taxonomy induction, graded theme-by-PR score matrix, theme merging by column cosine, margin-based assignment.\nexport default workflow({\n  meta: {\n    name: \"taxonomy-score-matrix-clustering\",\n    description: \"Induce candidate themes, grade every PR against every theme twice, merge redundant themes and assign by margin in TypeScript\",\n    phases: [\"Induce\", \"Score\", \"Merge\", \"Describe\", \"Validate\"],\n  },\n  body: async ({ call, phase, parallel }) => {\n    const corpus = JSON.parse(readFileSync(\"/tmp/gh-aw/agent/merged-prs.json\", \"utf8\"));\n    const prs: Pr[] = [...corpus.prs].sort((a: Pr, b: Pr) => a.number - b.number);\n    const byNum = new Map(prs.map((p) => [p.number, p]));\n    if (prs.length < 3 || byNum.size !== prs.length) throw new Error(\"bad corpus\");\n    const nums = prs.map((p) => p.number);\n    const line = (n: number, len: number) => `${n} | ${byNum.get(n)!.title} | ${clean(byNum.get(n)!.body).slice(0, len)}`;\n    let calls = 0;\n\n    phase(\"Induce\");\n    const ind = await call(induceThemes, { prs: nums.map((n) => line(n, 100)).join(\"\\n\") }, { label: \"induce\" });\n    calls++;\n    if (!ind) throw new Error(\"missing taxonomy\");\n    const themes = ind.themes.map((t) => ({ label: t.label.trim(), definition: t.definition.trim() }));\n    if (themes.length < 3 || themes.length > 24 || themes.some((t) => !t.label || !t.definition)) throw new Error(\"bad taxonomy\");\n    const T = themes.length;\n\n    phase(\"Score\");\n    const batches: number[][] = [];\n    for (let i = 0; i < nums.length; i += 8) batches.push(nums.slice(i, i + 8));\n    const orders = [themes.map((_, i) => i), themes.map((_, i) => T - 1 - i)];\n    if (1 + batches.length * 2 > 28) throw new Error(\"too many scoring batches\");\n    const sum = new Map<number, number[]>(nums.map((n) => [n, new Array<number>(T).fill(0)]));\n    const jobs = orders.flatMap((order, oi) => batches.map((b, bi) => ({ order, b, label: `score${oi}-${bi}` })));\n    for (let g = 0; g < jobs.length; g += 3) {\n      const group = jobs.slice(g, g + 3);\n      const res = await parallel(\n        group.map((j) => () =>\n          call(\n            scoreBatch,\n            {\n              themes: j.order.map((t, k) => `T${k} | ${themes[t].label} | ${themes[t].definition}`).join(\"\\n\"),\n              prs: j.b.map((n) => line(n, 160)).join(\"\\n\"),\n            },\n            { label: j.label },\n          ),\n        ),\n      );\n      calls += group.length;\n      res.forEach((r, i) => {\n        if (!r) throw new Error(`missing scores ${group[i].label}`);\n        const want = new Set(group[i].b);\n        const seen = new Set<number>();\n        for (const it of r.items) {\n          if (!want.has(it.pr) || seen.has(it.pr)) throw new Error(`invalid or duplicate PR ${it.pr}`);\n          if (it.scores.length !== T || it.scores.some((v) => v < 0 || v > 3)) throw new Error(`bad score vector for PR ${it.pr}`);\n          seen.add(it.pr);\n          it.scores.forEach((v, k) => { sum.get(it.pr)![group[i].order[k]] += v / 2; });\n        }\n        if (seen.size !== want.size) throw new Error(`${group[i].label}: incomplete scores`);\n      });\n    }\n\n    phase(\"Merge\");\n    const col = (t: number) => nums.map((n) => sum.get(n)![t]);\n    const cos = (a: number[], b: number[]) => {\n      let d = 0, x = 0, y = 0;\n      a.forEach((v, i) => { d += v * b[i]; x += v * v; y += b[i] * b[i]; });\n      return x && y ? d / Math.sqrt(x * y) : 0;\n    };\n    const cols = themes.map((_, t) => col(t));\n    let groups: number[][] = themes.map((_, t) => [t]);\n    for (;;) {\n      let best = 0, bi = -1, bj = -1;\n      for (let i = 0; i < groups.length; i++)\n        for (let j = i + 1; j < groups.length; j++) {\n          let t = 0;\n          for (const a of groups[i]) for (const b of groups[j]) t += cos(cols[a], cols[b]);\n          const avg = t / (groups[i].length * groups[j].length);\n          if (avg > best) { best = avg; bi = i; bj = j; }\n        }\n      if (bi < 0 || best < 0.7) break;\n      groups = groups.filter((_, k) => k !== bi && k !== bj).concat([[...groups[bi], ...groups[bj]]]);\n    }\n    const mass = groups.map((g) => g.reduce((a, t) => a + cols[t].reduce((x, y) => x + y, 0), 0));\n    const members = new Map<number, number[]>();\n    const unclassified: { pr: number; reason: string }[] = [];\n    for (const n of nums) {\n      const v = sum.get(n)!;\n      const sc = groups.map((g) => Math.max(...g.map((t) => v[t])));\n      const top = Math.max(...sc);\n      if (top < 1.5) {\n        unclassified.push({ pr: n, reason: `Best averaged theme relevance ${top.toFixed(1)}/3 is below the 1.5 floor` });\n        continue;\n      }\n      let pick = -1;\n      sc.forEach((x, gi) => { if (x >= top - 0.5 && (pick < 0 || mass[gi] > mass[pick])) pick = gi; });\n      members.set(pick, [...(members.get(pick) ?? []), n]);\n    }\n    const multi: { prs: number[]; gi: number }[] = [];\n    for (const [gi, m] of members) {\n      if (m.length >= 2) multi.push({ prs: [...m].sort((a, b) => a - b), gi });\n      else unclassified.push({ pr: m[0], reason: `Sole PR assigned to merged theme '${groups[gi].map((t) => themes[t].label).join(\" / \")}'` });\n    }\n    if (calls + multi.length > 38) throw new Error(\"call budget exceeded\");\n\n    phase(\"Describe\");\n    const described: ({ label: string; summary: string } | null)[] = [];\n    for (let g = 0; g < multi.length; g += 3) {\n      const out = await parallel(\n        multi.slice(g, g + 3).map((m, i) => () =>\n          call(\n            describeCluster,\n            { members: m.prs.map((n) => line(n, 140)).join(\"\\n\"), themes: groups[m.gi].map((t) => `${themes[t].label}: ${themes[t].definition}`).join(\"\\n\") },\n            { label: `describe${g + i}` },\n          ),\n        ),\n      );\n      described.push(...out);\n    }\n    calls += multi.length;\n    const clusters = multi\n      .map((m, i) => {\n        const d = described[i];\n        if (!d || !d.label.trim() || !d.summary.trim()) throw new Error(\"missing cluster description\");\n        return { id: `m${String(m.prs[0]).padStart(5, \"0\")}`, label: d.label.trim(), summary: d.summary.trim(), prs: m.prs, size: m.prs.length };\n      })\n      .sort((x, y) => y.size - x.size || x.id.localeCompare(y.id));\n    unclassified.sort((a, b) => a.pr - b.pr);\n\n    phase(\"Validate\");\n    const seen = new Set<number>();\n    for (const n of [...clusters.flatMap((c) => c.prs), ...unclassified.map((u) => u.pr)]) {\n      if (!byNum.has(n) || seen.has(n)) throw new Error(`invalid or duplicate PR ${n}`);\n      seen.add(n);\n    }\n    if (seen.size !== prs.length) throw new Error(\"incomplete coverage\");\n    if (new Set(clusters.map((c) => c.id)).size !== clusters.length) throw new Error(\"duplicate cluster id\");\n\n    return {\n      repository: corpus.repository,\n      window: corpus.window,\n      strategy:\n        \"Taxonomy score matrix: induced candidate themes, two order-flipped graded relevance passes over every PR x theme, column-cosine theme merging, margin-based assignment with relevance floor, cluster naming\",\n      totalPrs: prs.length,\n      modelCalls: calls,\n      themesProposed: T,\n      themesAfterMerge: groups.length,\n      clusters,\n      topThree: clusters.slice(0, 3).map((c) => c.id),\n      unclassified,\n    };\n  },\n});\n",
+   "sha256": "8992466c183ce0ecfdba31e528ab0b56d3e24975db5f8b1add2e47d87d9d37de",
+   "lint": "passed",
+   "typecheck": "passed",
+   "execution": "failed: Error: bad score vector for PR 993 (model returned dense score array of wrong length)",
+   "errors": [
+    "Error: bad score vector for PR 993"
+   ]
+  },
+  {
+   "attempt": 2,
+   "file": "pr-clusters-score-matrix.ts",
+   "source": "import { agent, s, workflow } from \"rig\";\nimport { readFileSync } from \"node:fs\";\n\ntype Pr = { number: number; title: string; body?: string };\n\n// Agent role: induce an overcomplete candidate taxonomy of engineering themes from the corpus.\nconst induceThemes = agent({\n  name: \"induceThemes\",\n  model: \"small\",\n  input: s.object({ prs: s.string }),\n  output: s.object({ themes: s.array(s.object({ label: s.string, definition: s.string })) }),\n  instructions:\n    \"Each line is a merged PR 'number | title | excerpt'. Propose 12 to 16 candidate themes (specific engineering concerns, deliberately fine-grained and possibly overlapping). Each theme has a short label and a one-sentence definition that says what it includes.\",\n});\n\n// Agent role: grade the relevance of every theme to every PR in a batch.\nconst scoreBatch = agent({\n  name: \"scoreBatch\",\n  model: \"small\",\n  input: s.object({ themes: s.string, prs: s.string }),\n  output: s.object({ items: s.array(s.object({ pr: s.int, hits: s.array(s.object({ t: s.int, v: s.int })) })) }),\n  instructions:\n    \"THEMES are listed as 'T<n> | label | definition'. PRS lists 'number | title | excerpt'. For each PR return sparse hits: only themes with relevance, as {t: the theme index n, v: 1 weak, 2 clear, 3 central}. Omit unrelated themes. Return each listed PR exactly once, with at most 4 hits each.\",\n});\n\n// Agent role: name a cluster from its members and the theme definitions that produced it.\nconst describeCluster = agent({\n  name: \"describeCluster\",\n  model: \"small\",\n  input: s.object({ members: s.string, themes: s.string }),\n  output: s.object({ label: s.string, summary: s.string }),\n  instructions:\n    \"Each member line is 'number | title | excerpt'; THEMES lists the induced theme definitions that led to this grouping. Return a short thematic label (max 6 words) and a one-sentence summary grounded only in the members.\",\n});\n\nconst clean = (t = \"\") => t.replace(/https?:\\S+/g, \"\").replace(/[#>*|`]/g, \" \").replace(/\\s+/g, \" \").trim();\n\n// Workflow role: taxonomy induction, graded theme-by-PR score matrix, theme merging by column cosine, margin-based assignment.\nexport default workflow({\n  meta: {\n    name: \"taxonomy-score-matrix-clustering\",\n    description: \"Induce candidate themes, grade every PR against every theme twice, merge redundant themes and assign by margin in TypeScript\",\n    phases: [\"Induce\", \"Score\", \"Merge\", \"Describe\", \"Validate\"],\n  },\n  body: async ({ call, phase, parallel }) => {\n    const corpus = JSON.parse(readFileSync(\"/tmp/gh-aw/agent/merged-prs.json\", \"utf8\"));\n    const prs: Pr[] = [...corpus.prs].sort((a: Pr, b: Pr) => a.number - b.number);\n    const byNum = new Map(prs.map((p) => [p.number, p]));\n    if (prs.length < 3 || byNum.size !== prs.length) throw new Error(\"bad corpus\");\n    const nums = prs.map((p) => p.number);\n    const line = (n: number, len: number) => `${n} | ${byNum.get(n)!.title} | ${clean(byNum.get(n)!.body).slice(0, len)}`;\n    let calls = 0;\n\n    phase(\"Induce\");\n    const ind = await call(induceThemes, { prs: nums.map((n) => line(n, 100)).join(\"\\n\") }, { label: \"induce\" });\n    calls++;\n    if (!ind) throw new Error(\"missing taxonomy\");\n    const themes = ind.themes.map((t) => ({ label: t.label.trim(), definition: t.definition.trim() }));\n    if (themes.length < 3 || themes.length > 24 || themes.some((t) => !t.label || !t.definition)) throw new Error(\"bad taxonomy\");\n    const T = themes.length;\n\n    phase(\"Score\");\n    const batches: number[][] = [];\n    for (let i = 0; i < nums.length; i += 8) batches.push(nums.slice(i, i + 8));\n    const orders = [themes.map((_, i) => i), themes.map((_, i) => T - 1 - i)];\n    if (1 + batches.length * 2 > 28) throw new Error(\"too many scoring batches\");\n    const sum = new Map<number, number[]>(nums.map((n) => [n, new Array<number>(T).fill(0)]));\n    const jobs = orders.flatMap((order, oi) => batches.map((b, bi) => ({ order, b, label: `score${oi}-${bi}` })));\n    for (let g = 0; g < jobs.length; g += 3) {\n      const group = jobs.slice(g, g + 3);\n      const res = await parallel(\n        group.map((j) => () =>\n          call(\n            scoreBatch,\n            {\n              themes: j.order.map((t, k) => `T${k} | ${themes[t].label} | ${themes[t].definition}`).join(\"\\n\"),\n              prs: j.b.map((n) => line(n, 160)).join(\"\\n\"),\n            },\n            { label: j.label },\n          ),\n        ),\n      );\n      calls += group.length;\n      res.forEach((r, i) => {\n        if (!r) throw new Error(`missing scores ${group[i].label}`);\n        const want = new Set(group[i].b);\n        const seen = new Set<number>();\n        for (const it of r.items) {\n          if (!want.has(it.pr) || seen.has(it.pr)) throw new Error(`invalid or duplicate PR ${it.pr}`);\n          const ts = new Set<number>();\n          for (const h of it.hits) {\n            if (h.t < 0 || h.t >= T || h.v < 1 || h.v > 3 || ts.has(h.t)) throw new Error(`bad hit for PR ${it.pr}`);\n            ts.add(h.t);\n            sum.get(it.pr)![group[i].order[h.t]] += h.v / 2;\n          }\n          seen.add(it.pr);\n        }\n        if (seen.size !== want.size) throw new Error(`${group[i].label}: incomplete scores`);\n      });\n    }\n\n    phase(\"Merge\");\n    const col = (t: number) => nums.map((n) => sum.get(n)![t]);\n    const cos = (a: number[], b: number[]) => {\n      let d = 0, x = 0, y = 0;\n      a.forEach((v, i) => { d += v * b[i]; x += v * v; y += b[i] * b[i]; });\n      return x && y ? d / Math.sqrt(x * y) : 0;\n    };\n    const cols = themes.map((_, t) => col(t));\n    let groups: number[][] = themes.map((_, t) => [t]);\n    for (;;) {\n      let best = 0, bi = -1, bj = -1;\n      for (let i = 0; i < groups.length; i++)\n        for (let j = i + 1; j < groups.length; j++) {\n          let t = 0;\n          for (const a of groups[i]) for (const b of groups[j]) t += cos(cols[a], cols[b]);\n          const avg = t / (groups[i].length * groups[j].length);\n          if (avg > best) { best = avg; bi = i; bj = j; }\n        }\n      if (bi < 0 || best < 0.7) break;\n      groups = groups.filter((_, k) => k !== bi && k !== bj).concat([[...groups[bi], ...groups[bj]]]);\n    }\n    const mass = groups.map((g) => g.reduce((a, t) => a + cols[t].reduce((x, y) => x + y, 0), 0));\n    const members = new Map<number, number[]>();\n    const unclassified: { pr: number; reason: string }[] = [];\n    for (const n of nums) {\n      const v = sum.get(n)!;\n      const sc = groups.map((g) => Math.max(...g.map((t) => v[t])));\n      const top = Math.max(...sc);\n      if (top < 1.5) {\n        unclassified.push({ pr: n, reason: `Best averaged theme relevance ${top.toFixed(1)}/3 is below the 1.5 floor` });\n        continue;\n      }\n      let pick = -1;\n      sc.forEach((x, gi) => { if (x >= top - 0.5 && (pick < 0 || mass[gi] > mass[pick])) pick = gi; });\n      members.set(pick, [...(members.get(pick) ?? []), n]);\n    }\n    const multi: { prs: number[]; gi: number }[] = [];\n    for (const [gi, m] of members) {\n      if (m.length >= 2) multi.push({ prs: [...m].sort((a, b) => a - b), gi });\n      else unclassified.push({ pr: m[0], reason: `Sole PR assigned to merged theme '${groups[gi].map((t) => themes[t].label).join(\" / \")}'` });\n    }\n    if (calls + multi.length > 38) throw new Error(\"call budget exceeded\");\n\n    phase(\"Describe\");\n    const described: ({ label: string; summary: string } | null)[] = [];\n    for (let g = 0; g < multi.length; g += 3) {\n      const out = await parallel(\n        multi.slice(g, g + 3).map((m, i) => () =>\n          call(\n            describeCluster,\n            { members: m.prs.map((n) => line(n, 140)).join(\"\\n\"), themes: groups[m.gi].map((t) => `${themes[t].label}: ${themes[t].definition}`).join(\"\\n\") },\n            { label: `describe${g + i}` },\n          ),\n        ),\n      );\n      described.push(...out);\n    }\n    calls += multi.length;\n    const clusters = multi\n      .map((m, i) => {\n        const d = described[i];\n        if (!d || !d.label.trim() || !d.summary.trim()) throw new Error(\"missing cluster description\");\n        return { id: `m${String(m.prs[0]).padStart(5, \"0\")}`, label: d.label.trim(), summary: d.summary.trim(), prs: m.prs, size: m.prs.length };\n      })\n      .sort((x, y) => y.size - x.size || x.id.localeCompare(y.id));\n    unclassified.sort((a, b) => a.pr - b.pr);\n\n    phase(\"Validate\");\n    const seen = new Set<number>();\n    for (const n of [...clusters.flatMap((c) => c.prs), ...unclassified.map((u) => u.pr)]) {\n      if (!byNum.has(n) || seen.has(n)) throw new Error(`invalid or duplicate PR ${n}`);\n      seen.add(n);\n    }\n    if (seen.size !== prs.length) throw new Error(\"incomplete coverage\");\n    if (new Set(clusters.map((c) => c.id)).size !== clusters.length) throw new Error(\"duplicate cluster id\");\n\n    return {\n      repository: corpus.repository,\n      window: corpus.window,\n      strategy:\n        \"Taxonomy score matrix: induced candidate themes, two order-flipped graded relevance passes over every PR x theme, column-cosine theme merging, margin-based assignment with relevance floor, cluster naming\",\n      totalPrs: prs.length,\n      modelCalls: calls,\n      themesProposed: T,\n      themesAfterMerge: groups.length,\n      clusters,\n      topThree: clusters.slice(0, 3).map((c) => c.id),\n      unclassified,\n    };\n  },\n});\n",
+   "sha256": "0be07af0372f7f10cddaa3650e53c9591f1021fee397396a5ade32667362b1e8",
+   "lint": "passed",
+   "typecheck": "passed",
+   "execution": "succeeded via run_rig; 28 model calls",
+   "errors": [],
+   "repair": "Replaced dense per-theme score arrays with sparse {t, v} hits validated in TypeScript; strategy unchanged."
+  }
+ ],
+ "finalStatus": "success",
+ "validation": {
+  "totalPrs": 49,
+  "partitionComplete": true,
+  "sizesMatch": true,
+  "rankingSorted": true,
+  "uniqueIds": true,
+  "windowMatches": true,
+  "topThreeMatchesRanking": true
+ },
+ "clusters": [
+  {
+   "id": "m00927",
+   "label": "Claude dynamic-workflow compatibility improvements",
+   "summary": "A series of [rig-claude] pull requests closes gaps in mapping Claude dynamic workflows to Rig, covering the conversion docs and samples, model selection, the where-to-start table, and injected globals such as args, budget, log and phase.",
+   "prs": [
+    927,
+    941,
+    955,
+    965,
+    973,
+    981,
+    990
+   ],
+   "size": 7
+  },
+  {
+   "id": "m00890",
+   "label": "Integration provider and model routing fixes",
+   "summary": "These items repair failing integration runs by adjusting Copilot model routing, including the DeepSeek Responses route, Pi reasoning effort and model pinning, router-selected model validation, and the retired Sonnet model in samples.",
+   "prs": [
+    890,
+    893,
+    915,
+    933,
+    938,
+    940
+   ],
+   "size": 6
+  },
+  {
+   "id": "m00734",
+   "label": "Daily rig sample catalog additions",
+   "summary": "Recurring automated [rig-tasks] changes add 3–6 new rig sample files to skills/rig/samples/ and refresh the samples.md catalog, whose count rose from 703 to 724 across the entries listed.",
+   "prs": [
+    734,
+    926,
+    945,
+    954,
+    964
+   ],
+   "size": 5
+  },
+  {
+   "id": "m00931",
+   "label": "Fixture and sample runtime fixes",
+   "summary": "These PRs repair test fixtures and samples so they run in their target environments, covering a launcher pipe ECONNRESET, stdin-incompatible samples, and Codex temp-directory permissions.",
+   "prs": [
+    931,
+    932,
+    950,
+    977
+   ],
+   "size": 4
+  },
+  {
+   "id": "m00744",
+   "label": "rig.ts header refresh updates",
+   "summary": "Three automated PRs refresh the agentic file-summary header at the top of skills/rig/rig.ts, bumping the @last-analyzed commit and @edit-time markers in comment-only changes.",
+   "prs": [
+    744,
+    906,
+    961
+   ],
+   "size": 3
+  },
+  {
+   "id": "m00751",
+   "label": "npm dependency version bumps",
+   "summary": "Dependabot-style pull requests upgrading npm packages undici, fast-uri, and vitest with @vitest/mocker.",
+   "prs": [
+    751,
+    754,
+    770
+   ],
+   "size": 3
+  },
+  {
+   "id": "m00888",
+   "label": "Copilot SDK and CLI migration fixes",
+   "summary": "These items cover moving Rig to Microsoft Copilot SDK v2 and gh-aw v1.4.0, and fixing the resulting Copilot CLI installation failures and SDK driver tool-definition crashes in workflows.",
+   "prs": [
+    888,
+    905,
+    916
+   ],
+   "size": 3
+  },
+  {
+   "id": "m00892",
+   "label": "Integration CI credentials and gating",
+   "summary": "These PRs address integration workflow failures and skipped tests by enforcing Copilot integration coverage in CI, fixing the missing COPILOT_GITHUB_TOKEN, and documenting GEMINI_API_KEY setup.",
+   "prs": [
+    892,
+    894,
+    910
+   ],
+   "size": 3
+  },
+  {
+   "id": "m00917",
+   "label": "Decomposition benchmark run robustness",
+   "summary": "These PRs make the daily decomposition benchmark more reliable by handling null task selection and missing dependencies, mitigating runs that end without a terminal safe output, and clarifying subprocess requirements.",
+   "prs": [
+    917,
+    924,
+    946
+   ],
+   "size": 3
+  },
+  {
+   "id": "m00934",
+   "label": "Action Failure Repair workflow automation",
+   "summary": "These items cover the scheduled agentic workflow that picks failing Actions runs and proposes repair PRs, plus its follow-on fixes such as pinning an Alpine image and raising a typecheck test timeout.",
+   "prs": [
+    934,
+    948,
+    978
+   ],
+   "size": 3
+  },
+  {
+   "id": "m00831",
+   "label": "Microsoft approved npm feed support",
+   "summary": "Both pull requests route npm installs and lockfile downloads through Microsoft's approved feed, and one also refreshes the agent CLIs and SDKs so installs still work on restricted networks.",
+   "prs": [
+    831,
+    886
+   ],
+   "size": 2
+  },
+  {
+   "id": "m00891",
+   "label": "Anthropic adapter and structured-output support",
+   "summary": "Both items cover provider engine integration: testing the direct Anthropic SDK contract that mocked tests and the Copilot-routed workflow missed, and updating native structured-output support and engine capability guidance for Copilot, Codex, and Anthropic.",
+   "prs": [
+    891,
+    993
+   ],
+   "size": 2
+  },
+  {
+   "id": "m00923",
+   "label": "Monthly PR Clusters Rig execution fixes",
+   "summary": "Both items address failures preventing the Monthly PR Clusters workflow from running its generated Rig program: a missing bounded run_rig runner for non-fixture programs, and the staged Rig skill failing to resolve the Copilot SDK installed in the checkout.",
+   "prs": [
+    923,
+    947
+   ],
+   "size": 2
+  }
+ ],
+ "unclassified": [
+  {
+   "pr": 914,
+   "reason": "Sole PR assigned to merged theme 'Firewall-safe dependency install in agentic workflows'"
+  },
+  {
+   "pr": 935,
+   "reason": "Sole PR assigned to merged theme 'CI lint and typecheck fixes'"
+  },
+  {
+   "pr": 949,
+   "reason": "Sole PR assigned to merged theme 'Skill documentation and schema guidance'"
+  }
+ ],
+ "lessonsForNextRun": [
+  "Dense fixed-length score vectors from a small model are unreliable; sparse index/value hits validate better.",
+  "Theme merging at cosine 0.7 merged nothing (16 themes stayed 16), so the threshold was effectively inactive; the induced themes were already fairly distinct.",
+  "Only 3 PRs ended unclassified (singleton groups); the floor never triggered.",
+  "Theme-axis clustering gave coherent clusters but the induced taxonomy bounds the possible partition; a stronger next try could re-induce themes for leftovers."
+ ]
+}
