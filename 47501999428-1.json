@@ -1,0 +1,224 @@
+{
+ "repository": "githubnext/rig",
+ "window": {
+  "start": "2026-11-05T09:02:00.541Z",
+  "end": "2026-12-05T09:02:00.541Z"
+ },
+ "runId": "47501999428",
+ "runAttempt": "1",
+ "runUrl": "https://github.com/githubnext/rig/actions/runs/47501999428",
+ "strategy": "seriation-boundary-segmentation",
+ "strategyDescription": "Seriation + boundary detection: three model linear orderings of all PRs combined by Borda rank, adjacent-pair break/same judgments cut runs, runs named then merged when same concern. 16 model calls.",
+ "nearestPriorStrategy": "co-association-consensus-clustering (46612481419-1): redundant whole-corpus model outputs combined in TypeScript; also online-registry (46386695563-1) for consolidation",
+ "noveltyRationale": "Prior strategies output partitions, pairwise/triplet judgments, nominations, facets or placements. This one asks the model for linear orderings (seriation) of all PRs, combines three orderings by Borda rank into one consensus sequence in TypeScript, and then reduces clustering to 1-D segmentation: the model judges only adjacent-pair same/break boundaries, runs are cut deterministically, and a final call merges non-adjacent runs. No similarity matrix, graph, seeds or vocabulary.",
+ "historyConsulted": [
+  "37680026048-1",
+  "38039912415-2",
+  "38126880290-1",
+  "40477786734-1",
+  "40661045982-1",
+  "45005503491-1",
+  "45361254701-1",
+  "45553032858-1",
+  "45581461634-1",
+  "45771811713-1",
+  "45970215617-1",
+  "46128492209-1",
+  "46245325031-1",
+  "46386695563-1",
+  "46612481419-1",
+  "46846850047-1",
+  "47071969616-1",
+  "47302690395-1"
+ ],
+ "attempts": [
+  {
+   "attempt": 1,
+   "file": "/tmp/gh-aw/agent/pr-seriation.ts",
+   "source": "import { agent, s, workflow } from \"rig\";\nimport { readFileSync } from \"node:fs\";\n\ntype Pr = { number: number; title: string; body?: string };\n\n// Agent role: arrange all PRs in one linear order so PRs about the same engineering concern are adjacent.\nconst orderPrs = agent({\n  name: \"orderPrs\",\n  model: \"small\",\n  input: s.object({ prs: s.string }),\n  output: s.object({ order: s.array(s.int) }),\n  instructions:\n    \"Each line is a merged PR 'number | title | excerpt'. Return ALL PR numbers exactly once as a single sequence (seriation) so that PRs addressing the same specific engineering concern sit next to each other and related concerns are near each other. Use only listed numbers.\",\n});\n\n// Agent role: judge each adjacent pair in a window as continuing or breaking a thematic run.\nconst judgeBoundaries = agent({\n  name: \"judgeBoundaries\",\n  model: \"small\",\n  input: s.object({ window: s.string }),\n  output: s.object({ items: s.array(s.object({ i: s.int, verdict: s.enum(\"same\", \"break\") })) }),\n  instructions:\n    \"WINDOW lists consecutive PRs as 'I<k> | number | title | excerpt', k from 0. For every k from 1 to the last, decide whether PR I<k> continues the same specific engineering concern as the run before it (same) or starts a different concern (break). Return each k from 1 to the last exactly once.\",\n});\n\n// Agent role: name one contiguous run of PRs.\nconst describeRun = agent({\n  name: \"describeRun\",\n  model: \"small\",\n  input: s.object({ members: s.string }),\n  output: s.object({ label: s.string, summary: s.string }),\n  instructions:\n    \"Each line is 'number | title | excerpt'. Return a short thematic label (max 6 words) and a one-sentence summary grounded only in these members.\",\n});\n\n// Agent role: merge non-adjacent runs that describe the same concern.\nconst mergeRuns = agent({\n  name: \"mergeRuns\",\n  model: \"small\",\n  input: s.object({ runs: s.string }),\n  output: s.object({ merges: s.array(s.object({ ids: s.array(s.string), label: s.string, summary: s.string })) }),\n  instructions:\n    \"Runs are listed 'id | size | label | summary'. Return merges only for runs that clearly address the same engineering concern; each merge has 2+ ids, a merged label and a one-sentence summary. An id appears in at most one merge. Return an empty list if none.\",\n});\n\nconst clean = (t = \"\") => t.replace(/https?:\\S+/g, \"\").replace(/[#>*|`]/g, \" \").replace(/\\s+/g, \" \").trim();\nconst need = <T>(v: T | null | undefined, what: string): T => {\n  if (v === null || v === undefined) throw new Error(`missing ${what}`);\n  return v;\n};\n\n// Workflow role: consensus seriation of PRs, boundary detection on the sequence, run merging, validation.\nexport default workflow({\n  meta: {\n    name: \"seriation-boundary-clustering\",\n    description: \"Three shuffled model seriations averaged by Borda rank, adjacent-boundary judgments cut runs, similar runs merged\",\n    phases: [\"Seriate\", \"Segment\", \"Describe\", \"Merge\", \"Validate\"],\n  },\n  body: async ({ call, phase }) => {\n    const corpus = JSON.parse(readFileSync(\"/tmp/gh-aw/agent/merged-prs.json\", \"utf8\"));\n    const prs: Pr[] = [...corpus.prs].sort((a: Pr, b: Pr) => a.number - b.number);\n    const byNum = new Map(prs.map((p) => [p.number, p]));\n    if (prs.length < 4 || byNum.size !== prs.length) throw new Error(\"bad corpus\");\n    const nums = prs.map((p) => p.number);\n    const line = (n: number) => `${n} | ${byNum.get(n)!.title} | ${clean(byNum.get(n)!.body).slice(0, 140)}`;\n\n    phase(\"Seriate\");\n    const shuffles = [nums, [...nums].reverse(), nums.map((_, i) => nums[(i * 7) % nums.length]).filter((v, i, a) => a.indexOf(v) === i)];\n    if (new Set(shuffles[2]).size !== nums.length) shuffles[2] = [...nums].sort((a, b) => (a % 11) - (b % 11) || a - b);\n    const orders = await Promise.all(\n      shuffles.map((sh, i) => call(orderPrs, { prs: sh.map(line).join(\"\\n\") }, { label: `order${i}` })),\n    );\n    const rank = new Map<number, number>(nums.map((n) => [n, 0]));\n    orders.forEach((o, i) => {\n      const ord = need(o, `order ${i}`).order;\n      if (ord.length !== nums.length || new Set(ord).size !== nums.length || ord.some((n) => !byNum.has(n)))\n        throw new Error(`order ${i} is not a permutation`);\n      ord.forEach((n, pos) => rank.set(n, rank.get(n)! + pos));\n    });\n    const seq = [...nums].sort((a, b) => rank.get(a)! - rank.get(b)! || a - b);\n\n    phase(\"Segment\");\n    const cuts = new Set<number>();\n    const windows: number[][] = [];\n    for (let st = 0; st < seq.length - 1; st += 12) windows.push(seq.slice(st, Math.min(seq.length, st + 13)));\n    const verdicts: Record<string, string> = {};\n    for (let g = 0; g < windows.length; g += 3) {\n      const grp = windows.slice(g, g + 3);\n      const res = await Promise.all(\n        grp.map((w, i) => call(judgeBoundaries, { window: w.map((n, k) => `I${k} | ${line(n)}`).join(\"\\n\") }, { label: `bound${g + i}` })),\n      );\n      res.forEach((r, i) => {\n        const w = grp[i];\n        const seen = new Set<number>();\n        for (const it of need(r, `boundary ${g + i}`).items) {\n          if (it.i < 1 || it.i >= w.length || seen.has(it.i)) throw new Error(`bad boundary index ${it.i}`);\n          seen.add(it.i);\n          verdicts[`${w[it.i - 1]}>${w[it.i]}`] = it.verdict;\n        }\n        if (seen.size !== w.length - 1) throw new Error(`incomplete boundary judgments ${g + i}`);\n      });\n    }\n    for (let k = 1; k < seq.length; k++) {\n      const v = verdicts[`${seq[k - 1]}>${seq[k]}`];\n      if (!v) throw new Error(\"uncovered adjacency\");\n      if (v === \"break\") cuts.add(k);\n    }\n    const runs: number[][] = [];\n    let cur: number[] = [seq[0]];\n    for (let k = 1; k < seq.length; k++) {\n      if (cuts.has(k)) { runs.push(cur); cur = []; }\n      cur.push(seq[k]);\n    }\n    runs.push(cur);\n    const multi = runs.filter((r) => r.length >= 2);\n    const unclassified = runs\n      .filter((r) => r.length === 1)\n      .map((r) => ({ pr: r[0], reason: \"Isolated by boundary judgments on both sides in the consensus seriation\" }))\n      .sort((a, b) => a.pr - b.pr);\n    if (3 + windows.length + multi.length + 1 > 38) throw new Error(\"call budget exceeded\");\n\n    phase(\"Describe\");\n    const desc: { label: string; summary: string }[] = [];\n    for (let g = 0; g < multi.length; g += 3) {\n      const out = await Promise.all(multi.slice(g, g + 3).map((m, i) => call(describeRun, { members: m.map(line).join(\"\\n\") }, { label: `describe${g + i}` })));\n      out.forEach((d, i) => desc.push(need(d, `description ${g + i}`)));\n    }\n    const runsById = multi.map((m, i) => ({ id: `r${i}`, prs: m, label: desc[i].label.trim(), summary: desc[i].summary.trim() }));\n\n    phase(\"Merge\");\n    const mg = need(\n      await call(mergeRuns, { runs: runsById.map((r) => `${r.id} | ${r.prs.length} | ${r.label} | ${r.summary}`).join(\"\\n\") }, { label: \"merge\" }),\n      \"merge\",\n    );\n    const used = new Set<string>();\n    const finalRuns = new Map(runsById.map((r) => [r.id, r]));\n    for (const m of mg.merges) {\n      const ids = [...new Set(m.ids)];\n      if (ids.length < 2 || ids.some((id) => !finalRuns.has(id) || used.has(id))) continue;\n      ids.forEach((id) => used.add(id));\n      const members = ids.flatMap((id) => finalRuns.get(id)!.prs);\n      ids.forEach((id) => finalRuns.delete(id));\n      finalRuns.set(ids[0], { id: ids[0], prs: members, label: m.label.trim() || \"merged\", summary: m.summary.trim() });\n    }\n    const clusters = [...finalRuns.values()]\n      .map((r) => {\n        if (!r.label || !r.summary) throw new Error(\"empty label or summary\");\n        const p = [...r.prs].sort((a, b) => a - b);\n        return { id: `s${String(p[0]).padStart(5, \"0\")}`, label: r.label, summary: r.summary, prs: p, size: p.length };\n      })\n      .sort((x, y) => y.size - x.size || x.id.localeCompare(y.id));\n\n    phase(\"Validate\");\n    const seen = new Set<number>();\n    for (const n of [...clusters.flatMap((c) => c.prs), ...unclassified.map((u) => u.pr)]) {\n      if (!byNum.has(n) || seen.has(n)) throw new Error(`invalid or duplicate PR ${n}`);\n      seen.add(n);\n    }\n    if (seen.size !== prs.length) throw new Error(\"incomplete coverage\");\n    if (new Set(clusters.map((c) => c.id)).size !== clusters.length) throw new Error(\"duplicate cluster id\");\n\n    return {\n      repository: corpus.repository,\n      window: corpus.window,\n      strategy:\n        \"Seriation + boundary detection: three model linear orderings of all PRs combined by Borda rank, adjacent-pair break/same judgments cut runs, runs named then merged when same concern\",\n      totalPrs: prs.length,\n      modelCalls: 3 + windows.length + multi.length + 1,\n      clusters,\n      topThree: clusters.slice(0, 3).map((c) => c.id),\n      unclassified,\n    };\n  },\n});\n",
+   "sha256": "8cec65717df37b87686a3cc522b85a5456f3852fab50f4bb05ffd1f743685a4f",
+   "lint": "passed",
+   "typecheck": "passed",
+   "execution": "succeeded (run_rig, 16 model calls)",
+   "errors": []
+  }
+ ],
+ "finalStatus": "success",
+ "validation": "Independent check passed: window, 49/49 PRs covered once, known numbers, unique ids, size ranking",
+ "clusters": [
+  {
+   "id": "s00927",
+   "label": "Claude dynamic-workflow compatibility for rig",
+   "summary": "These [rig-claude] pull requests close compatibility gaps between Claude dynamic workflows and rig, covering injected globals (args, budget, log, phase), model selection mapping, and the claude-workflow-conversion.md docs and samples.",
+   "prs": [
+    927,
+    941,
+    955,
+    965,
+    973,
+    981,
+    990
+   ],
+   "size": 7
+  },
+  {
+   "id": "s00831",
+   "label": "Copilot SDK, CLI, and npm infrastructure",
+   "summary": "These PRs update Rig's Copilot SDK and CLI dependencies, route npm installs through Microsoft's approved feed, and fix CI and workflow failures involving Copilot installation, credentials, and required integration coverage.",
+   "prs": [
+    831,
+    886,
+    888,
+    892,
+    905,
+    910
+   ],
+   "size": 6
+  },
+  {
+   "id": "s00734",
+   "label": "Rig sample additions and catalog refresh",
+   "summary": "Pull requests that add batches of new rig sample files to skills/rig/samples/ and refresh the samples catalog.",
+   "prs": [
+    734,
+    945,
+    954,
+    964
+   ],
+   "size": 4
+  },
+  {
+   "id": "s00915",
+   "label": "Integration model selection and retired model fixes",
+   "summary": "Fixes for integration failures caused by model selection, covering Pi router-selected or pinned models and samples pinned to a retired Sonnet model that now use claude-sonnet-5.5.",
+   "prs": [
+    915,
+    933,
+    938,
+    940
+   ],
+   "size": 4
+  },
+  {
+   "id": "s00751",
+   "label": "Dependency version bumps",
+   "summary": "These three PRs bump npm dependencies (@vitest/mocker with vitest, undici, and fast-uri) to newer versions.",
+   "prs": [
+    751,
+    754,
+    770
+   ],
+   "size": 3
+  },
+  {
+   "id": "s00924",
+   "label": "Decomposition benchmark incomplete runs",
+   "summary": "Both issues report the daily decomposition benchmark ending early without a terminal safe output, one after an empty agent response and the other before writing its program, and they seek mitigation or clearer subprocess requirements.",
+   "prs": [
+    924,
+    946
+   ],
+   "size": 2
+  }
+ ],
+ "unclassified": [
+  {
+   "pr": 744,
+   "reason": "Isolated by boundary judgments on both sides in the consensus seriation"
+  },
+  {
+   "pr": 890,
+   "reason": "Isolated by boundary judgments on both sides in the consensus seriation"
+  },
+  {
+   "pr": 891,
+   "reason": "Isolated by boundary judgments on both sides in the consensus seriation"
+  },
+  {
+   "pr": 893,
+   "reason": "Isolated by boundary judgments on both sides in the consensus seriation"
+  },
+  {
+   "pr": 894,
+   "reason": "Isolated by boundary judgments on both sides in the consensus seriation"
+  },
+  {
+   "pr": 906,
+   "reason": "Isolated by boundary judgments on both sides in the consensus seriation"
+  },
+  {
+   "pr": 914,
+   "reason": "Isolated by boundary judgments on both sides in the consensus seriation"
+  },
+  {
+   "pr": 916,
+   "reason": "Isolated by boundary judgments on both sides in the consensus seriation"
+  },
+  {
+   "pr": 917,
+   "reason": "Isolated by boundary judgments on both sides in the consensus seriation"
+  },
+  {
+   "pr": 923,
+   "reason": "Isolated by boundary judgments on both sides in the consensus seriation"
+  },
+  {
+   "pr": 926,
+   "reason": "Isolated by boundary judgments on both sides in the consensus seriation"
+  },
+  {
+   "pr": 931,
+   "reason": "Isolated by boundary judgments on both sides in the consensus seriation"
+  },
+  {
+   "pr": 932,
+   "reason": "Isolated by boundary judgments on both sides in the consensus seriation"
+  },
+  {
+   "pr": 934,
+   "reason": "Isolated by boundary judgments on both sides in the consensus seriation"
+  },
+  {
+   "pr": 935,
+   "reason": "Isolated by boundary judgments on both sides in the consensus seriation"
+  },
+  {
+   "pr": 947,
+   "reason": "Isolated by boundary judgments on both sides in the consensus seriation"
+  },
+  {
+   "pr": 948,
+   "reason": "Isolated by boundary judgments on both sides in the consensus seriation"
+  },
+  {
+   "pr": 949,
+   "reason": "Isolated by boundary judgments on both sides in the consensus seriation"
+  },
+  {
+   "pr": 950,
+   "reason": "Isolated by boundary judgments on both sides in the consensus seriation"
+  },
+  {
+   "pr": 961,
+   "reason": "Isolated by boundary judgments on both sides in the consensus seriation"
+  },
+  {
+   "pr": 977,
+   "reason": "Isolated by boundary judgments on both sides in the consensus seriation"
+  },
+  {
+   "pr": 978,
+   "reason": "Isolated by boundary judgments on both sides in the consensus seriation"
+  },
+  {
+   "pr": 993,
+   "reason": "Isolated by boundary judgments on both sides in the consensus seriation"
+  }
+ ],
+ "lessonsForNextRun": [
+  "run_rig succeeded first try; lint, typecheck and sha256 work as single bash node commands; python is denied, so build memory records with a small .cjs script.",
+  "Boundary cuts were strict: 23 of 49 PRs (47%) became singleton runs, because seriation puts unrelated PRs adjacent and any break isolates them. A lenient rule (join singleton to nearest neighbor run) or lookahead of 2 positions could reduce unclassified.",
+  "Five 'rig-claude' PRs with identical titles and the sample PRs were grouped well; the two 'decomposition benchmark' items are issue-like PRs.",
+  "No measured comparison with other strategies was made."
+ ]
+}
