@@ -1,0 +1,193 @@
+{
+ "repository": "githubnext/rig",
+ "window": {
+  "start": "2026-11-06T09:01:47.773Z",
+  "end": "2026-12-06T09:01:47.773Z"
+ },
+ "runId": "47630851600",
+ "runAttempt": "1",
+ "runUrl": "https://github.com/githubnext/rig/actions/runs/47630851600",
+ "strategy": "bm25-query-mutual-knn-components",
+ "strategyDescription": "A model writes a 4-8 keyword retrieval query per PR (batches of 7). TypeScript builds a BM25 index over title (double weight) plus 400-char URL-stripped body, retrieves each PR's top-3 neighbours (score >= 0.4 of best), keeps only mutual edges, takes connected components, and re-splits components over 12 PRs with a stricter relative floor. Groups of 2+ are named by one call each; singletons are unclassified. 15 model calls.",
+ "nearestPriorStrategy": "open-vocabulary-component-graph-label-propagation (46246325031-1 style: 46245325031-1) and peer-nomination-graph-louvain-communities (47071969616-1)",
+ "noveltyRationale": "Prior graph strategies had the model nominate peers directly or extract component names for IDF-weighted overlap. Here the model never picks neighbours: it writes a retrieval query per PR, and a lexical BM25 retriever in TypeScript decides neighbours; only mutual rank-limited edges survive, and oversized components are split by raising a relative score floor. No community detection or label propagation.",
+ "historyConsulted": [
+  "37680026048-1",
+  "38039912415-2",
+  "38126880290-1",
+  "40477786734-1",
+  "40661045982-1",
+  "45005503491-1",
+  "45361254701-1",
+  "45553032858-1",
+  "45581461634-1",
+  "45771811713-1",
+  "45970215617-1",
+  "46128492209-1",
+  "46245325031-1",
+  "46386695563-1",
+  "46612481419-1",
+  "46846850047-1",
+  "47071969616-1",
+  "47302690395-1",
+  "47501999428-1"
+ ],
+ "attempts": [
+  {
+   "attempt": 1,
+   "file": "/tmp/gh-aw/agent/pr-bm25-mutual.ts",
+   "source": "import { agent, s, workflow } from \"rig\";\nimport { readFileSync } from \"node:fs\";\n\ntype Pr = { number: number; title: string; body?: string };\n\n// Agent role: write a short retrieval query for each PR describing the concern its siblings would share.\nconst writeQueries = agent({\n  name: \"writeQueries\",\n  model: \"small\",\n  input: s.object({ prs: s.string }),\n  output: s.object({ items: s.array(s.object({ pr: s.int, query: s.string })) }),\n  instructions:\n    \"Each line is 'number | title | excerpt'. For EVERY listed PR write a search query of 4-8 lowercase keywords naming the specific subsystem, tool or concern that OTHER related PRs would also mention. Do not copy bot prefixes or dates. Return each PR number exactly once.\",\n});\n\n// Agent role: name one cluster of PRs.\nconst describeCluster = agent({\n  name: \"describeCluster\",\n  model: \"small\",\n  input: s.object({ members: s.string }),\n  output: s.object({ label: s.string, summary: s.string }),\n  instructions:\n    \"Each line is 'number | title | excerpt'. Return a short thematic label (max 6 words) and a one-sentence summary grounded only in these members.\",\n});\n\nconst STOP = new Set(\"the a an and or of to for in on with from by is are be as at this that it its into via add use new fix update pr rig\".split(\" \"));\nconst clean = (t = \"\") => t.replace(/https?:\\S+/g, \"\").replace(/[#>*|`]/g, \" \").replace(/\\s+/g, \" \").trim();\nconst toks = (t: string) =>\n  t.toLowerCase().split(/[^a-z0-9]+/).filter((w) => w.length > 1 && !STOP.has(w)).map((w) => w.replace(/(ing|ed|es|s)$/, \"\"));\nconst need = <T>(v: T | null | undefined, what: string): T => {\n  if (v === null || v === undefined) throw new Error(`missing ${what}`);\n  return v;\n};\n\n// Workflow role: model-written retrieval queries, BM25 retrieval in TypeScript, mutual-kNN graph components, naming, validation.\nexport default workflow({\n  meta: {\n    name: \"bm25-query-mutual-knn\",\n    description: \"Model writes a query per PR; BM25 retrieves neighbours; mutual top-k edges form components\",\n    phases: [\"Query\", \"Retrieve\", \"Describe\", \"Validate\"],\n  },\n  body: async ({ call, phase }) => {\n    const corpus = JSON.parse(readFileSync(\"/tmp/gh-aw/agent/merged-prs.json\", \"utf8\"));\n    const prs: Pr[] = [...corpus.prs].sort((a: Pr, b: Pr) => a.number - b.number);\n    const byNum = new Map(prs.map((p) => [p.number, p]));\n    if (prs.length < 4 || byNum.size !== prs.length) throw new Error(\"bad corpus\");\n    const line = (n: number) => `${n} | ${byNum.get(n)!.title} | ${clean(byNum.get(n)!.body).slice(0, 160)}`;\n\n    phase(\"Query\");\n    const batches: number[][] = [];\n    for (let i = 0; i < prs.length; i += 7) batches.push(prs.slice(i, i + 7).map((p) => p.number));\n    const queries = new Map<number, string>();\n    for (let g = 0; g < batches.length; g += 3) {\n      const grp = batches.slice(g, g + 3);\n      const res = await Promise.all(grp.map((b, i) => call(writeQueries, { prs: b.map(line).join(\"\\n\") }, { label: `query${g + i}` })));\n      res.forEach((r, i) => {\n        const want = new Set(grp[i]);\n        const seen = new Set<number>();\n        for (const it of need(r, `query batch ${g + i}`).items) {\n          if (!want.has(it.pr) || seen.has(it.pr) || !it.query.trim()) throw new Error(`bad query item ${it.pr}`);\n          seen.add(it.pr);\n          queries.set(it.pr, it.query);\n        }\n        if (seen.size !== want.size) throw new Error(`incomplete query batch ${g + i}`);\n      });\n    }\n\n    phase(\"Retrieve\");\n    const docs = prs.map((p) => ({ n: p.number, t: [...toks(p.title), ...toks(p.title), ...toks(clean(p.body).slice(0, 400))] }));\n    const df = new Map<string, number>();\n    docs.forEach((d) => new Set(d.t).forEach((w) => df.set(w, (df.get(w) ?? 0) + 1)));\n    const avg = docs.reduce((a, d) => a + d.t.length, 0) / docs.length;\n    const idf = (w: string) => Math.log(1 + (docs.length - (df.get(w) ?? 0) + 0.5) / ((df.get(w) ?? 0) + 0.5));\n    const bm25 = (q: string[], d: { t: string[] }) => {\n      const tf = new Map<string, number>();\n      d.t.forEach((w) => tf.set(w, (tf.get(w) ?? 0) + 1));\n      return q.reduce((sc, w) => {\n        const f = tf.get(w) ?? 0;\n        return sc + (f ? (idf(w) * f * 2.2) / (f + 1.2 * (0.25 + 0.75 * (d.t.length / avg))) : 0);\n      }, 0);\n    };\n    const knn = (minNorm: number) => {\n      const out = new Map<number, Set<number>>();\n      for (const p of prs) {\n        const q = [...new Set([...toks(queries.get(p.number)!), ...toks(p.title)])];\n        const sc = docs.filter((d) => d.n !== p.number).map((d) => ({ n: d.n, v: bm25(q, d) })).sort((a, b) => b.v - a.v || a.n - b.n);\n        const top = sc[0]?.v ?? 0;\n        out.set(p.number, new Set(top > 0 ? sc.slice(0, 3).filter((x) => x.v / top >= minNorm).map((x) => x.n) : []));\n      }\n      return out;\n    };\n    const comps = (nodes: number[], minNorm: number): number[][] => {\n      const nb = knn(minNorm);\n      const par = new Map(nodes.map((n) => [n, n]));\n      const find = (x: number): number => (par.get(x) === x ? x : (par.set(x, find(par.get(x)!)), par.get(x)!));\n      const inSet = new Set(nodes);\n      for (const a of nodes) for (const b of nb.get(a)!) if (inSet.has(b) && nb.get(b)!.has(a)) par.set(find(a), find(b));\n      const m = new Map<number, number[]>();\n      nodes.forEach((n) => m.set(find(n), [...(m.get(find(n)) ?? []), n]));\n      return [...m.values()];\n    };\n    const split = (nodes: number[], minNorm: number): number[][] =>\n      comps(nodes, minNorm).flatMap((c) => (c.length > 12 && minNorm < 0.99 ? split(c, minNorm + 0.1) : [c]));\n    const groups = split(prs.map((p) => p.number), 0.4);\n    const multi = groups.filter((g) => g.length >= 2);\n    const unclassified = groups\n      .filter((g) => g.length === 1)\n      .map((g) => ({ pr: g[0], reason: \"No mutual BM25 retrieval neighbour above the similarity floor\" }))\n      .sort((a, b) => a.pr - b.pr);\n    const calls = batches.length + multi.length;\n    if (calls > 38) throw new Error(\"call budget exceeded\");\n\n    phase(\"Describe\");\n    const desc: { label: string; summary: string }[] = [];\n    for (let g = 0; g < multi.length; g += 3) {\n      const out = await Promise.all(multi.slice(g, g + 3).map((m, i) => call(describeCluster, { members: m.map(line).join(\"\\n\") }, { label: `describe${g + i}` })));\n      out.forEach((d, i) => desc.push(need(d, `description ${g + i}`)));\n    }\n    const clusters = multi\n      .map((m, i) => {\n        const p = [...m].sort((a, b) => a - b);\n        if (!desc[i].label.trim() || !desc[i].summary.trim()) throw new Error(\"empty label or summary\");\n        return { id: `q${String(p[0]).padStart(5, \"0\")}`, label: desc[i].label.trim(), summary: desc[i].summary.trim(), prs: p, size: p.length };\n      })\n      .sort((x, y) => y.size - x.size || x.id.localeCompare(y.id));\n\n    phase(\"Validate\");\n    const seen = new Set<number>();\n    for (const n of [...clusters.flatMap((c) => c.prs), ...unclassified.map((u) => u.pr)]) {\n      if (!byNum.has(n) || seen.has(n)) throw new Error(`invalid or duplicate PR ${n}`);\n      seen.add(n);\n    }\n    if (seen.size !== prs.length) throw new Error(\"incomplete coverage\");\n    if (new Set(clusters.map((c) => c.id)).size !== clusters.length) throw new Error(\"duplicate cluster id\");\n\n    return {\n      repository: corpus.repository,\n      window: corpus.window,\n      strategy: \"Model-written retrieval queries, TypeScript BM25 retrieval, mutual top-3 neighbour graph components with adaptive splitting\",\n      totalPrs: prs.length,\n      modelCalls: calls,\n      clusters,\n      topThree: clusters.slice(0, 3).map((c) => c.id),\n      unclassified,\n    };\n  },\n});\n",
+   "sha256": "4a07d7182df70412d5982dd3a7e3024b6431496253a383ad0b6e6a320f19f87e",
+   "lint": "passed",
+   "typecheck": "passed",
+   "execution": "succeeded (run_rig, 15 model calls)",
+   "errors": []
+  }
+ ],
+ "finalStatus": "success",
+ "validation": "Independent node check passed: window, 49/49 PRs covered once, known numbers, unique ids, size ranking",
+ "clusters": [
+  {
+   "id": "q00831",
+   "label": "CI, npm feed, and Copilot workflow fixes",
+   "summary": "These PRs keep Rig's CI and agentic workflows running by fixing the Microsoft npm feed setup, Copilot CLI/SDK upgrades, credential and integration-test failures, and daily task-generator and decomposition-benchmark runs that stopped early.",
+   "prs": [
+    831,
+    886,
+    888,
+    892,
+    894,
+    905,
+    910,
+    914,
+    917,
+    924,
+    946
+   ],
+   "size": 11
+  },
+  {
+   "id": "q00890",
+   "label": "Integration workflow and engine fixes",
+   "summary": "These PRs fix failures in Rig's provider integration workflows, covering Copilot, Pi, DeepSeek and Codex model routing, reasoning effort, tool definitions, dependency resolution and temp-directory permissions, plus structured-output guidance for each engine.",
+   "prs": [
+    890,
+    893,
+    915,
+    916,
+    923,
+    940,
+    947,
+    950,
+    993
+   ],
+   "size": 9
+  },
+  {
+   "id": "q00927",
+   "label": "Claude dynamic-workflow compatibility improvements",
+   "summary": "These PRs close gaps in the Claude-to-Rig workflow conversion docs and samples, covering model id mapping, the entry-point table, and injected globals such as budget, log, phase and args.",
+   "prs": [
+    927,
+    955,
+    965,
+    973,
+    981,
+    990
+   ],
+   "size": 6
+  },
+  {
+   "id": "q00933",
+   "label": "CI and integration failure repairs",
+   "summary": "These items fix CI and integration workflow failures: replacing a retired Sonnet model in integration samples, a lint error, an unpinned Alpine image in the repair workflow, and a typecheck test timeout.",
+   "prs": [
+    933,
+    935,
+    938,
+    948,
+    978
+   ],
+   "size": 5
+  },
+  {
+   "id": "q00926",
+   "label": "Daily rig sample additions",
+   "summary": "These PRs (#926, #945, #954, #964) each add four to six new rig sample files to skills/rig/samples/ and refresh the sample catalog, which grew from 703 to 724 entries.",
+   "prs": [
+    926,
+    945,
+    954,
+    964
+   ],
+   "size": 4
+  },
+  {
+   "id": "q00744",
+   "label": "rig.ts file-summary header updates",
+   "summary": "These three PRs each refresh the agent-oriented file-summary header at the top of skills/rig/rig.ts, bumping the @last-analyzed commit and @edit-time and noting new exports (e.g., s.toJsonSchema) as comment-only changes.",
+   "prs": [
+    744,
+    906,
+    961
+   ],
+   "size": 3
+  },
+  {
+   "id": "q00751",
+   "label": "Dependency version bumps",
+   "summary": "Both members are automated dependency update PRs, bumping undici from 8.11.2 to 8.12.3 and @vitest/mocker together with vitest to 4.1.12.",
+   "prs": [
+    751,
+    770
+   ],
+   "size": 2
+  },
+  {
+   "id": "q00932",
+   "label": "Fix samples failing under stdin execution",
+   "summary": "Both PRs fix samples (the Dockerfile audit and the fixture generator) that the daily sampler could not run, because their root agents required structured input that stdin mode cannot supply.",
+   "prs": [
+    932,
+    977
+   ],
+   "size": 2
+  }
+ ],
+ "unclassified": [
+  {
+   "pr": 734,
+   "reason": "No mutual BM25 retrieval neighbour above the similarity floor"
+  },
+  {
+   "pr": 754,
+   "reason": "No mutual BM25 retrieval neighbour above the similarity floor"
+  },
+  {
+   "pr": 891,
+   "reason": "No mutual BM25 retrieval neighbour above the similarity floor"
+  },
+  {
+   "pr": 931,
+   "reason": "No mutual BM25 retrieval neighbour above the similarity floor"
+  },
+  {
+   "pr": 934,
+   "reason": "No mutual BM25 retrieval neighbour above the similarity floor"
+  },
+  {
+   "pr": 941,
+   "reason": "No mutual BM25 retrieval neighbour above the similarity floor"
+  },
+  {
+   "pr": 949,
+   "reason": "No mutual BM25 retrieval neighbour above the similarity floor"
+  }
+ ],
+ "lessonsForNextRun": [
+  "run_rig succeeded first try; bash allows single node commands (lint, typecheck, scripts) but denied python, chains and heredocs.",
+  "Mutual top-3 BM25 edges gave 8 clusters (11,9,6,5,4,3,2,2) and 7 unclassified; mutual-edge requirement left PRs like 734 (samples) and 941 (rig-claude) isolated despite obvious siblings, since lexical neighbours were crowded by others. Relaxing to top-k union for singletons could help.",
+  "Two CI-fix clusters (q00831, q00933) overlap in concern; a final merge pass could consolidate them.",
+  "No measured comparison with other strategies was made."
+ ]
+}
