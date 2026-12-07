@@ -1,0 +1,199 @@
+{
+ "repository": "githubnext/rig",
+ "window": {
+  "start": "2026-11-07T09:02:01.871Z",
+  "end": "2026-12-07T09:02:01.871Z"
+ },
+ "runId": "47785748257",
+ "runAttempt": "1",
+ "runUrl": "https://github.com/githubnext/rig/actions/runs/47785748257",
+ "strategy": "similarity-proposed-model-gated-agglomeration",
+ "strategyDescription": "TypeScript builds sublinear TF-IDF vectors (title double weight + 400-char URL-stripped body). Starting from singletons, each of up to 8 rounds proposes up to 14 disjoint best group pairs by centroid cosine (>=0.08, skipping previously rejected pairs); one model call per round returns merge true/false for each pair given member titles; accepted pairs merge, rejected pairs are remembered. Groups of 2+ are named by one call each; singletons are unclassified. 17 model calls.",
+ "nearestPriorStrategy": "tfidf-average-linkage-clustering (40477786734-1, failed) and pairwise-verified-similarity-graph-components (45553032858-1, failed dependency); also 46386695563-1 for model-driven consolidation",
+ "noveltyRationale": "Prior verified-graph strategy fixed candidate edges up front between PR pairs and took connected components of accepted edges. Here candidates are recomputed each round between evolving group centroids, verdicts are group-level and batched (14 per call), merging is iterative and non-transitive until a model approves, and rejections feed back into later rounds, so the model gates a hierarchical agglomeration rather than labelling a static graph.",
+ "historyConsulted": [
+  "37680026048-1",
+  "38039912415-2",
+  "38126880290-1",
+  "40477786734-1",
+  "40661045982-1",
+  "45005503491-1",
+  "45361254701-1",
+  "45553032858-1",
+  "45581461634-1",
+  "45771811713-1",
+  "45970215617-1",
+  "46128492209-1",
+  "46245325031-1",
+  "46386695563-1",
+  "46612481419-1",
+  "46846850047-1",
+  "47071969616-1",
+  "47302690395-1",
+  "47501999428-1",
+  "47630851600-1"
+ ],
+ "attempts": [
+  {
+   "attempt": 1,
+   "file": "/tmp/gh-aw/agent/pr-gated-agglomeration.ts",
+   "source": "import { agent, s, workflow } from \"rig\";\nimport { readFileSync } from \"node:fs\";\n\ntype Pr = { number: number; title: string; body?: string };\ntype Vec = Map<string, number>;\ntype Grp = { id: string; prs: number[] };\n\n// Agent role: gate proposed merges between two PR groups.\nconst gateMerges = agent({\n  name: \"gateMerges\",\n  model: \"small\",\n  input: s.object({ pairs: s.string }),\n  output: s.object({ items: s.array(s.object({ k: s.int, merge: s.boolean })) }),\n  instructions:\n    \"Each block 'K<k>' shows group A and group B, with member lines 'number | title'. Answer merge=true only if BOTH groups address one specific shared engineering concern that a single theme label would describe accurately; otherwise false. Return every listed k exactly once.\",\n});\n\n// Agent role: name one final group of PRs.\nconst describeCluster = agent({\n  name: \"describeCluster\",\n  model: \"small\",\n  input: s.object({ members: s.string }),\n  output: s.object({ label: s.string, summary: s.string }),\n  instructions:\n    \"Each line is 'number | title | excerpt'. Return a short thematic label (max 6 words) and a one-sentence summary grounded only in these members.\",\n});\n\nconst STOP = new Set(\"the a an and or of to for in on with from by is are be as at this that it its into via add use new fix update pr rig\".split(\" \"));\nconst clean = (t = \"\") => t.replace(/https?:\\S+/g, \"\").replace(/[#>*|`]/g, \" \").replace(/\\s+/g, \" \").trim();\nconst toks = (t: string) =>\n  t.toLowerCase().split(/[^a-z0-9]+/).filter((w) => w.length > 1 && !STOP.has(w)).map((w) => w.replace(/(ing|ed|es|s)$/, \"\"));\nconst need = <T>(v: T | null | undefined, what: string): T => {\n  if (v === null || v === undefined) throw new Error(`missing ${what}`);\n  return v;\n};\nconst cosine = (a: Vec, b: Vec) => {\n  let d = 0, na = 0, nb = 0;\n  for (const [k, v] of a) { na += v * v; d += v * (b.get(k) ?? 0); }\n  for (const v of b.values()) nb += v * v;\n  return na && nb ? d / Math.sqrt(na * nb) : 0;\n};\n\n// Workflow role: round-based reciprocal-similarity agglomeration whose merges are gated by model verdicts on group pairs.\nexport default workflow({\n  meta: {\n    name: \"gated-agglomeration\",\n    description: \"TypeScript proposes nearest group merges each round; a model accepts or rejects; rejections are remembered\",\n    phases: [\"Merge\", \"Describe\", \"Validate\"],\n  },\n  body: async ({ call, phase }) => {\n    const corpus = JSON.parse(readFileSync(\"/tmp/gh-aw/agent/merged-prs.json\", \"utf8\"));\n    const prs: Pr[] = [...corpus.prs].sort((a: Pr, b: Pr) => a.number - b.number);\n    const byNum = new Map(prs.map((p) => [p.number, p]));\n    if (prs.length < 4 || byNum.size !== prs.length) throw new Error(\"bad corpus\");\n    const line = (n: number) => `${n} | ${byNum.get(n)!.title} | ${clean(byNum.get(n)!.body).slice(0, 160)}`;\n\n    const docs = new Map(prs.map((p) => [p.number, [...toks(p.title), ...toks(p.title), ...toks(clean(p.body).slice(0, 400))]]));\n    const df = new Map<string, number>();\n    docs.forEach((t) => new Set(t).forEach((w) => df.set(w, (df.get(w) ?? 0) + 1)));\n    const unit = new Map<number, Vec>();\n    docs.forEach((t, n) => {\n      const tf = new Map<string, number>();\n      t.forEach((w) => tf.set(w, (tf.get(w) ?? 0) + 1));\n      const v: Vec = new Map();\n      let norm = 0;\n      tf.forEach((f, w) => {\n        const x = (1 + Math.log(f)) * Math.log(1 + prs.length / df.get(w)!);\n        v.set(w, x);\n        norm += x * x;\n      });\n      norm = Math.sqrt(norm) || 1;\n      v.forEach((x, w) => v.set(w, x / norm));\n      unit.set(n, v);\n    });\n    const centroid = (g: Grp) => {\n      const c: Vec = new Map();\n      g.prs.forEach((n) => unit.get(n)!.forEach((x, w) => c.set(w, (c.get(w) ?? 0) + x)));\n      return c;\n    };\n\n    phase(\"Merge\");\n    let groups: Grp[] = prs.map((p) => ({ id: `g${p.number}`, prs: [p.number] }));\n    const rejected = new Set<string>();\n    const pk = (a: Grp, b: Grp) => (a.id < b.id ? `${a.id}|${b.id}` : `${b.id}|${a.id}`);\n    let mergeCalls = 0;\n    const showGroup = (g: Grp) => g.prs.slice(0, 5).map((n) => `  ${n} | ${byNum.get(n)!.title}`).join(\"\\n\") + (g.prs.length > 5 ? `\\n  (+${g.prs.length - 5} more)` : \"\");\n    for (let round = 0; round < 8; round++) {\n      const cents = groups.map(centroid);\n      const cand: { i: number; j: number; sim: number }[] = [];\n      for (let i = 0; i < groups.length; i++)\n        for (let j = i + 1; j < groups.length; j++) {\n          if (rejected.has(pk(groups[i], groups[j]))) continue;\n          const sim = cosine(cents[i], cents[j]);\n          if (sim >= 0.08) cand.push({ i, j, sim });\n        }\n      cand.sort((a, b) => b.sim - a.sim || a.i - b.i || a.j - b.j);\n      const used = new Set<number>();\n      const picks: { i: number; j: number }[] = [];\n      for (const c of cand) {\n        if (picks.length >= 14) break;\n        if (used.has(c.i) || used.has(c.j)) continue;\n        used.add(c.i);\n        used.add(c.j);\n        picks.push(c);\n      }\n      if (picks.length === 0) break;\n      mergeCalls++;\n      const res = need(\n        await call(gateMerges, { pairs: picks.map((p, k) => `K${k}\\nA:\\n${showGroup(groups[p.i])}\\nB:\\n${showGroup(groups[p.j])}`).join(\"\\n\") }, { label: `gate${round}` }),\n        `gate round ${round}`,\n      );\n      const seen = new Set<number>();\n      const verdict = new Map<number, boolean>();\n      for (const it of res.items) {\n        if (it.k < 0 || it.k >= picks.length || seen.has(it.k)) throw new Error(`bad verdict index ${it.k}`);\n        seen.add(it.k);\n        verdict.set(it.k, it.merge);\n      }\n      if (seen.size !== picks.length) throw new Error(`incomplete verdicts round ${round}`);\n      const drop = new Set<number>();\n      const added: Grp[] = [];\n      picks.forEach((p, k) => {\n        if (verdict.get(k)) {\n          drop.add(p.i);\n          drop.add(p.j);\n          const prsAll = [...groups[p.i].prs, ...groups[p.j].prs].sort((a, b) => a - b);\n          added.push({ id: `m${round}_${k}`, prs: prsAll });\n        } else rejected.add(pk(groups[p.i], groups[p.j]));\n      });\n      if (added.length === 0 && picks.length === 0) break;\n      groups = [...groups.filter((_, i) => !drop.has(i)), ...added];\n    }\n\n    const multi = groups.filter((g) => g.prs.length >= 2).map((g) => [...g.prs].sort((a, b) => a - b));\n    const unclassified = groups\n      .filter((g) => g.prs.length === 1)\n      .map((g) => ({ pr: g.prs[0], reason: \"No gated merge accepted: every proposed neighbour group was rejected or below the similarity floor\" }))\n      .sort((a, b) => a.pr - b.pr);\n    const calls = mergeCalls + multi.length;\n    if (calls > 38) throw new Error(\"call budget exceeded\");\n\n    phase(\"Describe\");\n    const desc: { label: string; summary: string }[] = [];\n    for (let g = 0; g < multi.length; g += 3) {\n      const out = await Promise.all(multi.slice(g, g + 3).map((m, i) => call(describeCluster, { members: m.map(line).join(\"\\n\") }, { label: `describe${g + i}` })));\n      out.forEach((d, i) => desc.push(need(d, `description ${g + i}`)));\n    }\n    const clusters = multi\n      .map((p, i) => {\n        if (!desc[i].label.trim() || !desc[i].summary.trim()) throw new Error(\"empty label or summary\");\n        return { id: `a${String(p[0]).padStart(5, \"0\")}`, label: desc[i].label.trim(), summary: desc[i].summary.trim(), prs: p, size: p.length };\n      })\n      .sort((x, y) => y.size - x.size || x.id.localeCompare(y.id));\n\n    phase(\"Validate\");\n    const seen = new Set<number>();\n    for (const n of [...clusters.flatMap((c) => c.prs), ...unclassified.map((u) => u.pr)]) {\n      if (!byNum.has(n) || seen.has(n)) throw new Error(`invalid or duplicate PR ${n}`);\n      seen.add(n);\n    }\n    if (seen.size !== prs.length) throw new Error(\"incomplete coverage\");\n    if (new Set(clusters.map((c) => c.id)).size !== clusters.length) throw new Error(\"duplicate cluster id\");\n\n    return {\n      repository: corpus.repository,\n      window: corpus.window,\n      strategy: \"Round-based similarity-proposed group merges gated by model verdicts, with rejected pairs remembered, then cluster naming\",\n      totalPrs: prs.length,\n      modelCalls: calls,\n      clusters,\n      topThree: clusters.slice(0, 3).map((c) => c.id),\n      unclassified,\n    };\n  },\n});\n",
+   "sha256": "3f48601c0ded5c8bb3e3f807157db27542b8730fc257aa78c265a3a6e6337752",
+   "lint": "passed",
+   "typecheck": "passed",
+   "execution": "succeeded (run_rig, 17 model calls)",
+   "errors": []
+  }
+ ],
+ "finalStatus": "success",
+ "validation": "Independent node check passed: window, 49/49 PRs covered once, known numbers, unique ids, nonempty clusters, size ranking and top three",
+ "clusters": [
+  {
+   "id": "a00888",
+   "label": "CI and integration workflow failure repairs",
+   "summary": "These PRs fix failing GitHub Actions runs, including Copilot CLI installation, missing credentials, model pins and retirements, lint and timeout failures, and a new automated repair workflow.",
+   "prs": [
+    888,
+    890,
+    892,
+    893,
+    894,
+    910,
+    915,
+    933,
+    934,
+    935,
+    938,
+    940,
+    948,
+    978
+   ],
+   "size": 14
+  },
+  {
+   "id": "a00927",
+   "label": "Claude dynamic-workflow compatibility improvements",
+   "summary": "These PRs close gaps in mapping Claude dynamic workflows to Rig, covering conversion docs and sample pointers, model-id selection, the \"Where to start\" table entries, and the injected globals `budget`, `log`, `phase` and `args` for flat scripts.",
+   "prs": [
+    927,
+    941,
+    955,
+    965,
+    973,
+    981,
+    990
+   ],
+   "size": 7
+  },
+  {
+   "id": "a00734",
+   "label": "Rig sample catalog additions",
+   "summary": "These automated [rig-tasks] pull requests each add several new Rig sample files to skills/rig/samples/ and refresh the samples catalog, growing it from 703 to 724 entries.",
+   "prs": [
+    734,
+    926,
+    945,
+    954,
+    964
+   ],
+   "size": 5
+  },
+  {
+   "id": "a00914",
+   "label": "Daily benchmark workflow reliability failures",
+   "summary": "These PRs address failures in daily automated Rig workflows, covering dependency installs blocked by the firewall, a null task selection, and decomposition benchmark runs that ended without a terminal safe output.",
+   "prs": [
+    914,
+    917,
+    924,
+    946
+   ],
+   "size": 4
+  },
+  {
+   "id": "a00744",
+   "label": "rig.ts agentic header refreshes",
+   "summary": "These PRs each update the agent-optimized file-summary header at the top of skills/rig/rig.ts, bumping the @last-analyzed commit and @edit-time and noting newly added exports such as s.toJsonSchema, with no code changes.",
+   "prs": [
+    744,
+    906,
+    961
+   ],
+   "size": 3
+  },
+  {
+   "id": "a00751",
+   "label": "Dependency version bumps",
+   "summary": "These PRs bump npm dependencies: undici (8.11.2 to 8.12.3), fast-uri (3.1.8 to 3.1.9), and @vitest/mocker together with vitest (to 4.1.12).",
+   "prs": [
+    751,
+    754,
+    770
+   ],
+   "size": 3
+  },
+  {
+   "id": "a00831",
+   "label": "Microsoft npm feed and SDK migration",
+   "summary": "These PRs move Rig onto Microsoft's approved npm registry, refresh agent CLIs and SDKs for Microsoft 1ES networks, and migrate to Microsoft Copilot SDK v2 and gh-aw v1.4.0.",
+   "prs": [
+    831,
+    886,
+    905
+   ],
+   "size": 3
+  },
+  {
+   "id": "a00923",
+   "label": "Monthly PR Clusters Rig execution fixes",
+   "summary": "Both PRs fix the Monthly PR Clusters workflow so it can run its generated Rig program, one by exposing a bounded Rig runner (#923) and the other by resolving the Copilot SDK dependency for the staged Rig skill (#947).",
+   "prs": [
+    923,
+    947
+   ],
+   "size": 2
+  },
+  {
+   "id": "a00949",
+   "label": "Schema and structured-output guidance",
+   "summary": "Both members update guidance on schemas and structured output: #949 covers constrained schema helpers, safe p.bash composition and typing convergence state, and #993 aligns native structured-output support with current engine capability docs.",
+   "prs": [
+    949,
+    993
+   ],
+   "size": 2
+  }
+ ],
+ "unclassified": [
+  {
+   "pr": 891,
+   "reason": "No gated merge accepted: every proposed neighbour group was rejected or below the similarity floor"
+  },
+  {
+   "pr": 916,
+   "reason": "No gated merge accepted: every proposed neighbour group was rejected or below the similarity floor"
+  },
+  {
+   "pr": 931,
+   "reason": "No gated merge accepted: every proposed neighbour group was rejected or below the similarity floor"
+  },
+  {
+   "pr": 932,
+   "reason": "No gated merge accepted: every proposed neighbour group was rejected or below the similarity floor"
+  },
+  {
+   "pr": 950,
+   "reason": "No gated merge accepted: every proposed neighbour group was rejected or below the similarity floor"
+  },
+  {
+   "pr": 977,
+   "reason": "No gated merge accepted: every proposed neighbour group was rejected or below the similarity floor"
+  }
+ ],
+ "lessonsForNextRun": [
+  "run_rig succeeded first try; lint/typecheck run as single node commands; python is denied, so build records with a .cjs file made via the create tool.",
+  "Gated agglomeration gave 9 clusters (14,7,5,4,3,3,3,2,2) and 6 unclassified. The largest cluster (14) lumps many CI-failure PRs since the model approved merges of groups sharing a broad concern; a stricter gate or size cap could split it.",
+  "Rounds ended when no candidates remained above the 0.08 cosine floor; late-round pairs of large groups showed only 5 members each, which may hide heterogeneity.",
+  "No measured comparison with other strategies was made."
+ ]
+}
