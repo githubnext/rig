@@ -77,6 +77,37 @@ composition: juxtaposed
 animation: progressive-reveal
 devices: highlight, evidence-drill
 
+### Agents write Rig, then run it {#rig-in-workflows}
+
+#### Summary
+
+Rig ships as a skill: a workflow agent reads it, writes a Rig program and runs it through a launcher, and most of this repository's workflows either use the skill or change Rig itself.
+
+#### Keywords
+
+skill install, SKILL.md, run_rig, launcher, Copilot SDK, session, safe outputs, workflow frontmatter, imports
+
+#### Captions
+
+- How do agentic workflows use Rig?
+- The workflow installs the Rig skill. Its agent reads the skill, writes a small program, and a launcher runs it, one model session per agent call.
+- And the result?
+- Checked JSON, which the workflow turns into a safe output. Most workflows here run the skill, and a few edit Rig's own code.
+
+#### Reading
+
+deck
+
+#### Visualization
+
+slide-type: diagram
+analytical-intent: flow, part-to-whole
+narrative-pattern: journey
+techniques: flow-diagram, big-number
+composition: sequential
+animation: playhead, progressive-reveal
+devices: evidence-drill
+
 ### An agent is a typed function {#rig-agent}
 
 #### Summary
@@ -135,37 +166,6 @@ slide-type: guide
 techniques: table, code-listing
 composition: single
 animation: progressive-reveal
-
-### Agents write Rig, then run it {#rig-in-workflows}
-
-#### Summary
-
-Rig ships as a skill: a workflow agent reads it, writes a Rig program and runs it through a launcher, and most of this repository's workflows either use the skill or change Rig itself.
-
-#### Keywords
-
-skill install, SKILL.md, run_rig, launcher, Copilot SDK, session, safe outputs, workflow frontmatter, imports
-
-#### Captions
-
-- How do agentic workflows use Rig?
-- The workflow installs the Rig skill. Its agent reads the skill, writes a small program, and a launcher runs it, one model session per agent call.
-- And the result?
-- Checked JSON, which the workflow turns into a safe output. Most workflows here run the skill, and a few edit Rig's own code.
-
-#### Reading
-
-deck
-
-#### Visualization
-
-slide-type: diagram
-analytical-intent: flow, part-to-whole
-narrative-pattern: journey
-techniques: flow-diagram, big-number
-composition: sequential
-animation: playhead, progressive-reveal
-devices: evidence-drill
 
 ### The setting {#the-setting}
 

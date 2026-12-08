@@ -49,7 +49,7 @@ window.CracktroDeck.slide({
       id: "rig-parts",
       group: "harness",
       notes:
-        "What: A guide board of Rig's six parts. Each row gives the name, a one-line snippet and what it is for: schemas, prompt intents, subagents, workflows, addons and engines.\nWhy: The workflows later in the talk name these parts constantly: the decomposition bench picks between agents and workflows, the Claude compatibility check ports workflows, the integration tests swap engines. One look here makes those slides readable.\nWhen: Middle of the Rig band. Source: SKILL.md construction rules and decision table, rig.ts exports (s, p, agent, workflow, repair, steering, copilotEngine) and skills/rig/engines at 564f52a; 666 .md files in skills/rig/samples.",
+        "What: A guide board of Rig's six parts. Each row gives the name, a one-line snippet and what it is for: schemas, prompt intents, subagents, workflows, addons and engines.\nWhy: The workflows later in the talk name these parts constantly: the decomposition bench picks between agents and workflows, the Claude compatibility check ports workflows, the integration tests swap engines. One look here makes those slides readable.\nWhen: Last slide of the Rig band, just before The setting. Source: SKILL.md construction rules and decision table, rig.ts exports (s, p, agent, workflow, repair, steering, copilotEngine) and skills/rig/engines at 564f52a; 666 .md files in skills/rig/samples.",
       el,
       enter: () => {
         live = !window.CracktroDeck.reducedMotion();
