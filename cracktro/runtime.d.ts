@@ -332,8 +332,8 @@ declare namespace CracktroDeck {
     /** Deck-wide helpers and data merged into the services passed to slide builders. */
     kit?: (services: Services) => Record<string, any>;
     /**
-     * The deck's colour scheme: "dark" (default, ignores prefers-color-scheme), "light" (forced light mode: bands start from a pale canvas, dark pattern,
-     * multiplied glows and Primer light accents) or "auto" (authored dark; light mode while the viewer prefers light, following changes live; the slide map's Light mode switch overrides it, remembered as aw-scheme until the system preference changes). Any other
+     * The deck's colour scheme: "auto" (default; see below), "dark" (ignores prefers-color-scheme), "light" (forced light mode: bands start from a pale canvas, dark pattern,
+     * multiplied glows and Primer light accents) or "auto" (the default: authored dark; light mode while the viewer prefers light, following changes live; the slide map's Light mode switch overrides it, remembered as aw-scheme until the system preference changes). Any other
      * value throws. In light mode every band is light: one authored dark takes `lightThemes[group]` over a derived light theme, and the deck's CSS colours,
      * inline colours and SVG colour attributes in its slides are mirrored automatically (rules the author scopes to `.light` and `light-dark()` values are
      * kept). `<html data-scheme>`, `controller.scheme()` and the window event `cracktro:scheme` report the mode.

@@ -7,7 +7,7 @@ window.CracktroDeck.slide({
     .su-fig { position: relative; height: 500px; }
     .su-fig .sh { position: absolute; left: calc(var(--i) * 22px); top: calc(var(--i) * 16px); width: 480px; padding: 18px 22px; border-radius: 14px; background: #161b22; border: 1px solid #30363d; box-shadow: 0 10px 30px #0008; font: 500 18px/1.35 var(--mono); color: #8b949e; }
     .su-fig .sh b { display: block; font: 600 20px var(--sans); color: #c9d1d9; margin-bottom: 6px; }
-    .su-fig .sh s { position: absolute; right: 16px; top: 14px; padding: 3px 10px; border-radius: 999px; text-decoration: none; font: 600 15px var(--mono); color: #f0f6fc; background: #6e7681; }
+    .su-fig .sh s { position: absolute; right: 16px; top: 14px; padding: 3px 10px; border-radius: 999px; text-decoration: none; font: 600 15px var(--mono); color: #f0f6fc; background: #57606a; }
     .su-fig .sh.top { border-color: var(--ac); }
     .su-f { display: grid; gap: 22px; margin: 0; padding: 0; list-style: none; counter-reset: f; }
     .su-f li { display: grid; grid-template-columns: 200px 1fr; gap: 26px; align-items: baseline; padding-bottom: 18px; border-bottom: 1px solid #ffffff14; }

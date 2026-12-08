@@ -6,13 +6,13 @@ window.CracktroDeck.slide({
     .sr .fm-svg { width: 100%; height: auto; overflow: visible; }
     .sr-u { display: grid; grid-template-columns: repeat(8, 1fr); gap: 16px; margin-top: 12px; }
     .sr-u i { display: grid; place-items: end start; height: 128px; padding: 12px 14px; border-radius: 14px; background: #ffffff10; border: 2px solid transparent; font: 600 21px var(--mono); font-style: normal; color: #9198a1; transition: background .4s, border-color .4s, color .4s, opacity .4s; }
-    .sr-u i b { display: block; font: 500 16px var(--mono); color: #6e7681; }
+    .sr-u i b { display: block; font: 500 16px var(--mono); color: #b1bac4; }
     .sr[data-q="1"] .sr-u i { background: #79c0ff30; color: #e6edf3; }
     .sr[data-q="2"] .sr-u i.bot { background: #6e768155; color: #c9d1d9; }
     .sr[data-q="2"] .sr-u i.human { background: var(--ac); color: #0d1117; }
     .sr[data-q="2"] .sr-u i.human b { color: #0d1117b0; }
     .sr[data-q="2"] .sr-u i.open { border-color: var(--ac); color: #e6edf3; }
-    .sr[data-q="2"] .sr-u i.pre { opacity: .45; }
+    .sr[data-q="2"] .sr-u i.pre { opacity: .75; }
     .sr[data-q="3"] .sr-u i { opacity: .2; }
     .sr[data-q="3"] .sr-u i.human { opacity: 1; background: var(--ac); color: #0d1117; }
     .sr[data-q="3"] .sr-u i.human b { color: #0d1117b0; }

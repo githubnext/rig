@@ -4,7 +4,7 @@ window.CracktroDeck.slide({
   css: `
     .iv { display: grid; grid-template-rows: auto 1fr; gap: 30px; min-height: 0; }
     .iv-clock { position: relative; height: 110px; border-radius: 14px; background: #151b23c0; border: 1px solid #ffffff14; }
-    .iv-clock .hr { position: absolute; bottom: 8px; font: 500 16px var(--mono); color: #6e7681; translate: -50% 0; }
+    .iv-clock .hr { position: absolute; bottom: 8px; font: 500 16px var(--mono); color: #9198a1; translate: -50% 0; }
     .iv-clock .tk { position: absolute; top: 0; bottom: 30px; width: 1px; background: #ffffff12; }
     .iv-clock .dt { position: absolute; top: calc(10px + var(--r) * 13px); width: 16px; height: 12px; border-radius: 6px; translate: -50% 0; background: var(--c); opacity: 0; transition: opacity .4s calc(var(--i) * 30ms); }
     .slide.active .iv-clock .dt { opacity: .9; }
@@ -15,7 +15,6 @@ window.CracktroDeck.slide({
     .iv-t span { font: 500 17px/1.25 var(--mono); color: #9198a1; }
     .iv-t .n { font: 700 17px var(--mono); color: var(--c); }
     .iv-t.never { border-style: dashed; border-top-style: dashed; background: transparent; }
-    .slide.active .iv-t.never { opacity: .75; }
     .iv-t.never .n { color: #ff7b72; }
     .iv-key { display: flex; gap: 26px; font: 500 19px/1 var(--mono); color: #9198a1; text-transform: uppercase; letter-spacing: .06em; }
     .iv-key i { display: inline-block; width: 14px; height: 14px; border-radius: 3px; margin-right: 9px; vertical-align: -1px; }

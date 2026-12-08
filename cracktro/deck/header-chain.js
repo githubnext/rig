@@ -11,7 +11,8 @@ window.CracktroDeck.slide({
     .hc-r strong { display: block; margin: 6px 0 4px; font: 800 30px/1 var(--display); font-variation-settings: "wght" 800, "wdth" var(--wdth); color: #f0f6fc; }
     .hc-r span { display: block; font-size: 17px; line-height: 1.25; color: #9198a1; min-height: 44px; }
     .hc-r code { display: block; margin-top: 10px; font: 600 16px var(--mono); color: var(--ac); opacity: 0; transition: opacity .3s; }
-    .hc[data-step="1"] .hc-r.no, .hc[data-step="2"] .hc-r.no { opacity: .35; transform: translateY(14px); }
+    .hc[data-step="1"] .hc-r.no, .hc[data-step="2"] .hc-r.no { transform: translateY(14px); background: transparent; border-style: dashed; }
+    .hc[data-step="1"] .hc-r.no strong, .hc[data-step="2"] .hc-r.no strong { color: #9198a1; }
     .hc[data-step="1"] .hc-r.pr, .hc[data-step="2"] .hc-r.pr { border-color: var(--ac); }
     .hc[data-step="2"] .hc-r code { opacity: 1; }
     @media (prefers-reduced-motion: reduce) { .hc-r, .hc-r code { transition: none; } }
