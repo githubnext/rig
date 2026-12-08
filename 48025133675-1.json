@@ -1,0 +1,219 @@
+{
+ "repository": "githubnext/rig",
+ "window": {
+  "start": "2026-11-08T09:02:10.251Z",
+  "end": "2026-12-08T09:02:10.251Z"
+ },
+ "runId": "48025133675",
+ "runAttempt": "1",
+ "runUrl": "https://github.com/githubnext/rig/actions/runs/48025133675",
+ "strategy": "abstract-normalization-pam-kmedoids-silhouette",
+ "strategyDescription": "A model rewrites every PR (batches of 9, title plus 220-char URL-stripped body excerpt) into a normalized 8-14 word goal/subsystem/change abstract. TypeScript builds TF-IDF vectors over abstract (double weight) plus title, computes cosine distances, runs PAM k-medoids (farthest-first init, medoid swaps) for k=4..14 and picks k by mean silhouette (k=14, 0.1826). Groups of 2+ are named by one call each; singletons are unclassified. 19 model calls.",
+ "nearestPriorStrategy": "tfidf-average-linkage-clustering (40477786734-1) and similarity-proposed-model-gated-agglomeration (47785748257-1)",
+ "noveltyRationale": "Prior TF-IDF strategies vectorize raw titles/bodies and use hierarchical linkage or model-gated merges. Here the model's only job is normalizing each PR into a controlled-vocabulary abstract before vectorization (a representation change), and the partition comes from centroid-free medoid partitioning with global model selection by silhouette instead of agglomeration thresholds or model verdicts on merges.",
+ "historyConsulted": [
+  "37680026048-1",
+  "38039912415-2",
+  "38126880290-1",
+  "40477786734-1",
+  "40661045982-1",
+  "45005503491-1",
+  "45361254701-1",
+  "45553032858-1",
+  "45581461634-1",
+  "45771811713-1",
+  "45970215617-1",
+  "46128492209-1",
+  "46245325031-1",
+  "46386695563-1",
+  "46612481419-1",
+  "46846850047-1",
+  "47071969616-1",
+  "47302690395-1",
+  "47501999428-1",
+  "47630851600-1",
+  "47785748257-1"
+ ],
+ "attempts": [
+  {
+   "attempt": 1,
+   "file": "/tmp/gh-aw/agent/pr-abstract-kmedoids.ts",
+   "source": "import { agent, s, workflow } from \"rig\";\nimport { readFileSync } from \"node:fs\";\n\ntype Pr = { number: number; title: string; body?: string };\ntype Vec = Map<string, number>;\n\n// Agent role: rewrite PRs into normalized one-line intent abstracts.\nconst abstractPrs = agent({\n  name: \"abstractPrs\",\n  model: \"small\",\n  input: s.object({ prs: s.string }),\n  output: s.object({ items: s.array(s.object({ n: s.int, abstract: s.string })) }),\n  instructions:\n    \"Each line is 'number | title | excerpt'. For every PR write one abstract of 8-14 lowercase words in the pattern '<engineering goal> <affected subsystem or workflow> <kind of change>'. Ignore dates, versions, hashes and bot boilerplate; use the same plain vocabulary for the same concern across PRs. Return every number exactly once.\",\n});\n\n// Agent role: name one final group of PRs.\nconst describeCluster = agent({\n  name: \"describeCluster\",\n  model: \"small\",\n  input: s.object({ members: s.string }),\n  output: s.object({ label: s.string, summary: s.string }),\n  instructions:\n    \"Each line is 'number | title | abstract'. Return a short thematic label (max 6 words) and a one-sentence summary grounded only in these members.\",\n});\n\nconst STOP = new Set(\"the a an and or of to for in on with from by is are be as at this that it its into via add use new pr rig\".split(\" \"));\nconst clean = (t = \"\") => t.replace(/https?:\\S+/g, \"\").replace(/[#>*|`]/g, \" \").replace(/\\s+/g, \" \").trim();\nconst toks = (t: string) =>\n  t.toLowerCase().split(/[^a-z0-9]+/).filter((w) => w.length > 1 && !STOP.has(w)).map((w) => w.replace(/(ing|ed|es|s)$/, \"\"));\nconst need = <T>(v: T | null | undefined, what: string): T => {\n  if (v === null || v === undefined) throw new Error(`missing ${what}`);\n  return v;\n};\nconst dot = (a: Vec, b: Vec) => {\n  let d = 0;\n  for (const [k, v] of a) d += v * (b.get(k) ?? 0);\n  return d;\n};\n\n// Workflow role: model-normalized abstracts, TF-IDF distances, PAM k-medoids with k chosen by silhouette.\nexport default workflow({\n  meta: {\n    name: \"abstract-kmedoids\",\n    description: \"Model rewrites PRs into normalized abstracts; TypeScript runs k-medoids and picks k by silhouette\",\n    phases: [\"Abstract\", \"Cluster\", \"Describe\", \"Validate\"],\n  },\n  body: async ({ call, phase }) => {\n    const corpus = JSON.parse(readFileSync(\"/tmp/gh-aw/agent/merged-prs.json\", \"utf8\"));\n    const prs: Pr[] = [...corpus.prs].sort((a: Pr, b: Pr) => a.number - b.number);\n    const byNum = new Map(prs.map((p) => [p.number, p]));\n    if (prs.length < 6 || byNum.size !== prs.length) throw new Error(\"bad corpus\");\n    const N = prs.length;\n    let calls = 0;\n\n    phase(\"Abstract\");\n    const abs = new Map<number, string>();\n    const batches: Pr[][] = [];\n    for (let i = 0; i < N; i += 9) batches.push(prs.slice(i, i + 9));\n    for (let g = 0; g < batches.length; g += 3) {\n      const out = await Promise.all(\n        batches.slice(g, g + 3).map((b, i) => {\n          calls++;\n          return call(abstractPrs, { prs: b.map((p) => `${p.number} | ${p.title} | ${clean(p.body).slice(0, 220)}`).join(\"\\n\") }, { label: `abstract${g + i}` });\n        }),\n      );\n      out.forEach((r, i) => {\n        const want = new Set(batches[g + i].map((p) => p.number));\n        const res = need(r, `abstract batch ${g + i}`);\n        const got = new Set<number>();\n        for (const it of res.items) {\n          if (!want.has(it.n) || got.has(it.n) || !it.abstract.trim()) throw new Error(`bad abstract for ${it.n}`);\n          got.add(it.n);\n          abs.set(it.n, it.abstract.trim());\n        }\n        if (got.size !== want.size) throw new Error(`incomplete abstract batch ${g + i}`);\n      });\n    }\n\n    phase(\"Cluster\");\n    const docs = prs.map((p) => [...toks(abs.get(p.number)!), ...toks(abs.get(p.number)!), ...toks(p.title)]);\n    const df = new Map<string, number>();\n    docs.forEach((t) => new Set(t).forEach((w) => df.set(w, (df.get(w) ?? 0) + 1)));\n    const vecs: Vec[] = docs.map((t) => {\n      const tf = new Map<string, number>();\n      t.forEach((w) => tf.set(w, (tf.get(w) ?? 0) + 1));\n      const v: Vec = new Map();\n      let norm = 0;\n      tf.forEach((f, w) => {\n        const x = (1 + Math.log(f)) * Math.log(1 + N / df.get(w)!);\n        v.set(w, x);\n        norm += x * x;\n      });\n      norm = Math.sqrt(norm) || 1;\n      v.forEach((x, w) => v.set(w, x / norm));\n      return v;\n    });\n    const D = vecs.map((a) => vecs.map((b) => 1 - dot(a, b)));\n    const sumTo = (i: number, ids: number[]) => ids.reduce((t, j) => t + D[i][j], 0);\n\n    const pam = (k: number) => {\n      let med = [[...Array(N).keys()].sort((a, b) => sumTo(a, [...Array(N).keys()]) - sumTo(b, [...Array(N).keys()]) || a - b)[0]];\n      while (med.length < k) {\n        let best = -1, bd = -1;\n        for (let i = 0; i < N; i++) {\n          const d = Math.min(...med.map((m) => D[i][m]));\n          if (d > bd) { bd = d; best = i; }\n        }\n        med.push(best);\n      }\n      let asg: number[] = [];\n      for (let it = 0; it < 50; it++) {\n        asg = [...Array(N).keys()].map((i) => med.reduce((b, m, c) => (D[i][m] < D[i][med[b]] ? c : b), 0));\n        const next = med.map((m, c) => {\n          const ids = asg.map((a, i) => (a === c ? i : -1)).filter((i) => i >= 0);\n          return ids.length ? ids.reduce((b, i) => (sumTo(i, ids) < sumTo(b, ids) ? i : b), ids[0]) : m;\n        });\n        if (next.every((m, c) => m === med[c])) break;\n        med = next;\n      }\n      const sil = [...Array(N).keys()].map((i) => {\n        const own = asg.map((a, j) => (a === asg[i] && j !== i ? j : -1)).filter((j) => j >= 0);\n        if (!own.length) return 0;\n        const a = sumTo(i, own) / own.length;\n        let b = Infinity;\n        for (let c = 0; c < k; c++) {\n          if (c === asg[i]) continue;\n          const ids = asg.map((x, j) => (x === c ? j : -1)).filter((j) => j >= 0);\n          if (ids.length) b = Math.min(b, sumTo(i, ids) / ids.length);\n        }\n        return Math.max(a, b) ? (b - a) / Math.max(a, b) : 0;\n      });\n      return { asg, score: sil.reduce((t, x) => t + x, 0) / N };\n    };\n    let best = { k: 0, asg: [] as number[], score: -2 };\n    for (let k = 4; k <= Math.min(14, N - 1); k++) {\n      const r = pam(k);\n      if (r.score > best.score) best = { k, ...r };\n    }\n    const groups = new Map<number, number[]>();\n    best.asg.forEach((c, i) => groups.set(c, [...(groups.get(c) ?? []), prs[i].number]));\n    const multi = [...groups.values()].filter((m) => m.length >= 2).map((m) => m.sort((a, b) => a - b));\n    const unclassified = [...groups.values()]\n      .filter((m) => m.length === 1)\n      .map((m) => ({ pr: m[0], reason: \"Singleton in the silhouette-selected k-medoids partition: no other PR was nearer its own medoid\" }))\n      .sort((a, b) => a.pr - b.pr);\n    if (calls + multi.length > 38) throw new Error(\"call budget exceeded\");\n\n    phase(\"Describe\");\n    const desc: { label: string; summary: string }[] = [];\n    for (let g = 0; g < multi.length; g += 3) {\n      const out = await Promise.all(\n        multi.slice(g, g + 3).map((m, i) => {\n          calls++;\n          return call(describeCluster, { members: m.map((n) => `${n} | ${byNum.get(n)!.title} | ${abs.get(n)}`).join(\"\\n\") }, { label: `describe${g + i}` });\n        }),\n      );\n      out.forEach((d, i) => desc.push(need(d, `description ${g + i}`)));\n    }\n    const clusters = multi\n      .map((p, i) => {\n        if (!desc[i].label.trim() || !desc[i].summary.trim()) throw new Error(\"empty label or summary\");\n        return { id: `k${String(p[0]).padStart(5, \"0\")}`, label: desc[i].label.trim(), summary: desc[i].summary.trim(), prs: p, size: p.length };\n      })\n      .sort((x, y) => y.size - x.size || x.id.localeCompare(y.id));\n\n    phase(\"Validate\");\n    const seen = new Set<number>();\n    for (const n of [...clusters.flatMap((c) => c.prs), ...unclassified.map((u) => u.pr)]) {\n      if (!byNum.has(n) || seen.has(n)) throw new Error(`invalid or duplicate PR ${n}`);\n      seen.add(n);\n    }\n    if (seen.size !== N) throw new Error(\"incomplete coverage\");\n    if (new Set(clusters.map((c) => c.id)).size !== clusters.length) throw new Error(\"duplicate cluster id\");\n\n    return {\n      repository: corpus.repository,\n      window: corpus.window,\n      strategy: \"Model-written normalized PR abstracts, TF-IDF cosine distances, PAM k-medoids with k=4..14 chosen by mean silhouette, then cluster naming\",\n      chosenK: best.k,\n      silhouette: Number(best.score.toFixed(4)),\n      totalPrs: N,\n      modelCalls: calls,\n      clusters,\n      topThree: clusters.slice(0, 3).map((c) => c.id),\n      unclassified,\n    };\n  },\n});\n",
+   "sha256": "3be23b604240678a2669df6501036a05119c04ba332799ce7c37f843f6afa6dc",
+   "lint": "passed",
+   "typecheck": "passed",
+   "execution": "succeeded (run_rig, 19 model calls)",
+   "errors": []
+  }
+ ],
+ "finalStatus": "success",
+ "validation": "Independent node check passed: window, 51/51 PRs covered once, known numbers, unique ids, nonempty clusters, size ranking and top three",
+ "clusters": [
+  {
+   "id": "k00927",
+   "label": "Claude dynamic-workflow compatibility improvements",
+   "summary": "Most of these PRs improve Rig's compatibility with Claude dynamic workflows, covering docs, model selection and options mapping, entry point lookup, and injected globals like args, budget, log and phase, while one covers schema helper and prompt command guidance.",
+   "prs": [
+    927,
+    941,
+    949,
+    955,
+    965,
+    973,
+    981,
+    990,
+    1012
+   ],
+   "size": 9
+  },
+  {
+   "id": "k00734",
+   "label": "Rig sample catalog expansion",
+   "summary": "These items add new rig sample programs and refresh the sample catalog inventory across several dates, plus one change to make the Dockerfile audit sample runnable by the daily sampler.",
+   "prs": [
+    734,
+    926,
+    932,
+    945,
+    954,
+    964
+   ],
+   "size": 6
+  },
+  {
+   "id": "k00744",
+   "label": "rig.ts file-summary header updates",
+   "summary": "These four automated PRs each refresh the agentic file-summary header comment in the core runtime file rig.ts, moving it forward one commit range at a time as a documentation-only change.",
+   "prs": [
+    744,
+    906,
+    961,
+    998
+   ],
+   "size": 4
+  },
+  {
+   "id": "k00888",
+   "label": "Agentic workflow setup and execution fixes",
+   "summary": "These PRs fix and document agentic workflow setup problems: Copilot CLI installation, Gemini credential documentation, dependency installation ordering before the agent firewall starts, and stdin execution of a fixture generator sample.",
+   "prs": [
+    888,
+    894,
+    914,
+    977
+   ],
+   "size": 4
+  },
+  {
+   "id": "k00892",
+   "label": "Copilot integration CI reliability",
+   "summary": "These pull requests make live Copilot integration testing in CI more reliable by requiring live transport coverage, fixing missing credentials with a token fallback, updating samples to an available model, and adding a scheduled agentic workflow to repair failing runs.",
+   "prs": [
+    892,
+    910,
+    934,
+    938
+   ],
+   "size": 4
+  },
+  {
+   "id": "k00751",
+   "label": "Dependency version bumps",
+   "summary": "Three dependency update PRs bump undici (8.11.2 to 8.12.3), fast-uri (3.1.8 to 3.1.9, with security fixes), and vitest with @vitest/mocker to keep packages current.",
+   "prs": [
+    751,
+    754,
+    770
+   ],
+   "size": 3
+  },
+  {
+   "id": "k00831",
+   "label": "Approved registry and SDK dependency updates",
+   "summary": "These PRs change npm and package configuration to use the Microsoft approved feed, then refresh agent runtime and SDK dependencies, including a migration to Copilot SDK v2 and gh-aw v1.4.0.",
+   "prs": [
+    831,
+    886,
+    905
+   ],
+   "size": 3
+  },
+  {
+   "id": "k00890",
+   "label": "Provider and model integration fixes",
+   "summary": "These items update Copilot provider integration: selecting native Responses for the DeepSeek route, replacing a retired Sonnet model in integration samples, and aligning native structured-output support with engine capability guidance.",
+   "prs": [
+    890,
+    933,
+    993
+   ],
+   "size": 3
+  },
+  {
+   "id": "k00893",
+   "label": "Pi integration Copilot model fixes",
+   "summary": "These three changes stabilize the Pi integration with Copilot by fixing judge reasoning effort handling, pinning a known-successful model, and relaxing model validation to accept router-selected models.",
+   "prs": [
+    893,
+    915,
+    940
+   ],
+   "size": 3
+  },
+  {
+   "id": "k00916",
+   "label": "Monthly PR Clusters workflow fixes",
+   "summary": "These PRs fix and extend the Monthly PR Clusters workflow by restoring the Copilot SDK driver tool definitions, adding a bounded Rig runner for generated programs, and fixing staged Rig skill dependency resolution.",
+   "prs": [
+    916,
+    923,
+    947
+   ],
+   "size": 3
+  },
+  {
+   "id": "k00917",
+   "label": "Decomposition benchmark workflow fixes",
+   "summary": "These three changes harden the decomposition benchmark workflow by restoring its dependencies and handling null task selection, reducing empty-response failures, and clarifying subprocess requirements in the prompt to prevent incomplete runs.",
+   "prs": [
+    917,
+    924,
+    946
+   ],
+   "size": 3
+  },
+  {
+   "id": "k00935",
+   "label": "CI failure repair fixes",
+   "summary": "These PRs are small automated or maintenance fixes for CI and workflow failures: a lint style fix in model resolution, pinning the Alpine image in the Action Failure Repair workflow, and raising a typecheck test timeout for markdown samples.",
+   "prs": [
+    935,
+    948,
+    978
+   ],
+   "size": 3
+  },
+  {
+   "id": "k00931",
+   "label": "Test fixture reliability fixes",
+   "summary": "Both PRs fix flaky or failing test fixtures: one stops an unread launcher pipe from causing intermittent release preflight failures, and the other corrects temporary-directory permissions in the Codex integration fixture's subprocess environment.",
+   "prs": [
+    931,
+    950
+   ],
+   "size": 2
+  }
+ ],
+ "unclassified": [
+  {
+   "pr": 891,
+   "reason": "Singleton in the silhouette-selected k-medoids partition: no other PR was nearer its own medoid"
+  }
+ ],
+ "lessonsForNextRun": [
+  "run_rig succeeded first try; lint, typecheck run as single node commands; python/heredocs/jq are denied, so use .cjs files made via create.",
+  "Silhouette picked the top of the k range (k=14, mean 0.18), so the true k may be higher; widen the range. Only 1 singleton emerged because k-medoids forces assignment, so weak members (e.g. 949 in Claude compat, 977 in setup fixes, 932 in samples) are lumped.",
+  "Model abstracts improved lexical overlap for bot families (headers, samples, Claude compat), but loosely related fix PRs still split by workflow name.",
+  "No measured comparison with other strategies was made."
+ ]
+}
