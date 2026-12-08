@@ -1,0 +1,276 @@
+// Talk content for the cracktro runtime (runtime.js): shared styles, band themes, skins, sound, typography and the slide
+// kit. Each slide lives in its own deck/<id>.js file, loaded by index.html before this one in slide order.
+// This deck tells a month of Rig's agentic workflows from `gh aw logs`; every measured number lives in DATA below and is
+// recomputed by cracktro/refresh/aw-fleet.md. Keep the slide list (cracktro/slides.md) in step with every slide.
+(() => {
+  const TITLE = "Rig";
+  const W = 1920,
+    H = 1080;
+
+  // ---------- styles ----------
+  // Prefix: ct- (shared). Families come from TYPE as var(--sans), var(--display) and var(--mono); never hard-code one.
+  const css = `
+    .ct { --ac: #79c0ff; --ac2: #4493f8; --dim: #6e7681; color: #e6edf3; font: 400 32px/1.4 var(--sans); box-sizing: border-box;
+      padding: 96px 140px 150px; display: grid; grid-template-rows: auto 1fr; gap: 40px; }
+    .ct *, .ct *::before, .ct *::after { box-sizing: border-box; }
+    .ct.g-title, .ct.g-intro, .ct.g-finale { --ac: #5fed83; --ac2: #0fbf3e; }
+    .ct.g-harness { --ac: #ffa657; --ac2: #f0883e; }
+    .ct.g-spark { --ac: #ff9bce; --ac2: #db61a2; }
+    .ct.g-selftest { --ac: #79c0ff; --ac2: #4493f8; }
+    .ct.g-improve { --ac: #d2a8ff; --ac2: #ab7df8; }
+    .ct.g-ops { --ac: #e3b341; --ac2: #d29922; }
+    .ct.g-fleet { --ac: #56d4dd; --ac2: #39c5cf; }
+    .ct-h { display: grid; gap: 16px; align-content: start; }
+    .ct-h .kicker { color: #9198a1; }
+    .ct h2 { margin: 0; max-width: 1640px; font: 700 76px/1.06 var(--display); font-variation-settings: "wght" 700, "wdth" var(--wdth); color: #f0f6fc; }
+    .ct h2 em, .ct-acc { font-style: normal; color: var(--ac); }
+    .ct-lede { margin: 0; max-width: 1480px; font-size: 32px; color: #c9d1d9; }
+    .ct-card { background: #151b23e0; border: 1px solid #30363d; border-radius: 22px; padding: 26px 32px; display: grid; gap: 12px; align-content: start; }
+    .ct-card h3 { margin: 0; font: 700 32px/1.2 var(--display); font-variation-settings: "wght" 700, "wdth" var(--wdth); color: #f0f6fc; }
+    .ct-card p { margin: 0; color: #c9d1d9; font-size: 26px; line-height: 1.4; }
+    .ct-lbl { font: 500 20px/1.2 var(--mono); letter-spacing: .1em; text-transform: uppercase; color: var(--ac); }
+    .ct code, .ct-code { font-family: var(--mono); color: var(--ac); }
+    .ct-code { margin: 0; padding: 22px 26px; border-radius: 18px; background: #0d1117e8; border: 1px solid #30363d; color: #c9d1d9;
+      font-size: 23px; line-height: 1.5; white-space: pre; overflow: hidden; }
+    .ct-code b { color: var(--ac); font-weight: 500; }
+    .ct-code i { color: #8b949e; font-style: normal; }
+    .ct-note { margin: 0; font: 400 25px/1.4 var(--sans); color: #9198a1; }
+    .ct-note b { color: #e6edf3; font-weight: 600; }
+    .ct-num { font: 800 120px/1 var(--display); font-variation-settings: "wght" 800, "wdth" var(--wdth); color: var(--ac); font-variant-numeric: tabular-nums; }
+    .ct-meas { position: absolute; left: 140px; bottom: 58px; display: flex; gap: 14px; align-items: center; font: 500 19px/1.2 var(--mono); letter-spacing: .08em; text-transform: uppercase; color: #8b949e; }
+    .ct-meas b { padding: 4px 10px; border: 1px solid var(--ac); border-radius: 8px; color: var(--ac); font-weight: 600; }
+    .ct-meas.ill b { border-color: #8b949e; color: #c9d1d9; }
+    .ct [data-at] { transition: opacity .45s ease, transform .45s cubic-bezier(.2,.9,.2,1), border-color .45s ease; }
+    .ct [data-at]:not(.on) { opacity: .14; transform: translateY(10px); }
+    .ct-flow-svg { display: block; width: 100%; height: 100%; overflow: visible; }
+    .ct-flow-svg text { fill: #e6edf3; font: 600 24px var(--sans); }
+    .ct-flow-svg .sub { fill: #9198a1; font: 400 19px var(--mono); }
+    .ct-flow-svg .lbl { fill: var(--ac); font: 600 19px var(--mono); letter-spacing: 1px; }
+    .ct-flow-svg .fm-dot { color: var(--ac); }
+    .ct-ev-row { display: flex; gap: 14px; align-items: center; flex-wrap: wrap; }
+    @media (prefers-reduced-motion: reduce) { .ct [data-at] { transition: none; } .ct [data-at]:not(.on) { transform: none; } }
+
+    /* title and finale */
+    .ct-title { display: grid; grid-template-rows: auto; place-content: center; justify-items: center; text-align: center; gap: 26px; padding: 0 120px 110px; overflow: hidden; }
+    .ct-title h1 { position: relative; max-width: 1600px; margin: 0; font: 800 220px/1 var(--display); color: #f0f6fc; --lg: #5fed83; }
+    .ct-title .kicker { position: relative; color: #8cf2a6; }
+    .ct-title p { position: relative; margin: 0; max-width: 1320px; font-size: 36px; color: #c9d1d9; }
+    .ct-title p em { font-style: normal; color: var(--ac); }
+  `;
+
+  // ---------- measured data (gh aw logs) ----------
+  // Recomputed by cracktro/refresh/aw-fleet.md from `node cracktro/refresh/aw-fleet.mjs`; never edit a value by hand.
+  const DATA = {
+    window: ["2026-11-08", "2026-12-07"],
+    snapshot: "2026-12-08",
+    totals: { runs: 506, success: 209, hours: 55.8, tokens: 40473487, minutes: 3608, turns: 979, apiCalls: 8226, defined: 16, ran: 15 },
+    outage: { runs: 90, days: 14, step: "Install GitHub Copilot CLI" },
+    // [MM-DD, successful runs, failed runs, failed at the CLI install step]
+    daily: [
+      ["11-08", 1, 9, 7], ["11-09", 1, 8, 6], ["11-10", 1, 8, 6], ["11-11", 1, 9, 7], ["11-12", 1, 8, 6], ["11-13", 1, 8, 6], ["11-14", 1, 8, 6],
+      ["11-15", 1, 9, 7], ["11-16", 1, 8, 6], ["11-17", 1, 8, 6], ["11-18", 1, 8, 6], ["11-19", 1, 8, 6], ["11-20", 1, 8, 6], ["11-21", 1, 17, 9],
+      ["11-22", 9, 3, 0], ["11-23", 7, 4, 0], ["11-24", 27, 9, 0], ["11-25", 29, 11, 0], ["11-26", 13, 15, 0], ["11-27", 10, 14, 0], ["11-28", 15, 6, 0],
+      ["11-29", 13, 15, 0], ["11-30", 10, 13, 0], ["12-01", 12, 10, 0], ["12-02", 7, 13, 0], ["12-03", 7, 13, 0], ["12-04", 11, 9, 0], ["12-05", 8, 12, 0],
+      ["12-06", 9, 12, 0], ["12-07", 8, 14, 0],
+    ],
+    // days: one character per day, the day's last run passed (+), failed (-) or did not run (.)
+    // reports: [issue, MM-DD, adoption status] from gh aw logs adoption (tracked from 11-24)
+    // release perRun: [day, version published, tokens], in run order; the failed run reported agent_startup_failure
+    // clusters runsByDay: [day, merged PRs in the window, classified, clusters, top three [theme, PRs]] from each report issue body
+    // reviewer: ran = runs that produced output; skipped = runs whose PR had closed before safe outputs ran; mergedWithin90s = PRs closed within 90 s of the ready_for_review trigger; reviewMinutes = median run length
+    // repair rejected: [the PR it tried to open, times its push was refused]; repaired: [PR, merged, what it fixed]
+    // log: [day, PR or noop, the agent's stated reason]; miner log: [day, the noop message's opening, verbatim]
+    // pr: [number, additions, deletions, hours from open to merge]; chain: [PR, SHA before, SHA after, merged, trigger]
+    // runs, ok = successful runs, outage = runs lost at the CLI install step, tokens, minutes = Actions minutes
+    wf: {
+      integration: { name: "Rig Skill Integration", engine: "copilot", runs: 30, ok: 15, outage: 14, tokens: 127027, minutes: 117, days: "--------------++-+++++++++++++" },
+      codex: { name: "Rig Skill Integration - Codex", engine: "codex", runs: 31, ok: 29, outage: 0, tokens: 2433871, minutes: 121, assert: 2, days: "++++++++++++++++-+++++++++++++" },
+      deepseek: { name: "Rig Skill Integration - DeepSeek Harness", engine: "deepseek-harness", runs: 30, ok: 16, outage: 0, tokens: 925521, minutes: 135, cli: 14, days: "--------------++++++++++++++++" },
+      pi: { name: "Rig Skill Integration - Pi", engine: "pi", runs: 30, ok: 8, outage: 0, tokens: 673876, minutes: 262, cli: 7, assert: 15, days: "--------------++--+-+---+-+++-" },
+      bench: { name: "Daily Rig Decomposition Benchmark", runs: 32, ok: 2, outage: 14, tokens: 666556, minutes: 249, incomplete: 30, issues: 2, lastOk: "11-23", days: "--------------++--------------" },
+      sampler: { name: "Daily Rig Sample Report", runs: 30, ok: 16, outage: 14, tokens: 457035, minutes: 163, issues: 16, completed: 2, notPlanned: 11, open: 1, days: "--------------++++++++++++++++", reports: [[930, "11-24", "accepted"], [959, "11-25", "rejected"], [967, "11-26", "rejected"], [975, "11-27", "accepted"], [983, "11-28", "rejected"], [992, "11-29", "rejected"], [1006, "11-30", "rejected"], [1016, "12-01", "rejected"], [1021, "12-02", "rejected"], [1027, "12-03", "rejected"], [1031, "12-04", "rejected"], [1037, "12-05", "rejected"], [1042, "12-06", "rejected"], [1049, "12-07", "pending"]] },
+      summarizer: { name: "Daily Rig File Summarizer", runs: 31, ok: 16, outage: 14, tokens: 95101, minutes: 131, issues: 16, notPlanned: 15, days: "--------------+-++++++++++++++", reports: [[912, "11-24", "rejected"], [928, "11-24", "rejected"], [957, "11-25", "rejected"], [966, "11-26", "rejected"], [974, "11-27", "rejected"], [982, "11-28", "rejected"], [991, "11-29", "rejected"], [1005, "11-30", "rejected"], [1015, "12-01", "rejected"], [1020, "12-02", "rejected"], [1026, "12-03", "rejected"], [1030, "12-04", "rejected"], [1036, "12-05", "rejected"], [1041, "12-06", "rejected"], [1048, "12-07", "rejected"]] },
+      claude: { name: "Daily Rig Claude Dynamic Workflow Compatibility", runs: 25, ok: 9, outage: 14, tokens: 184025, minutes: 121, prs: 9, merged: 8, prNumbers: [927, 941, 955, 965, 973, 981, 990, 1012], pr: [[927, 7, 7, 0.2], [941, 2, 0, 0.9], [955, 15, 15, 3.8], [965, 22, 0, 0.2], [973, 3, 1, 1.5], [981, 9, 1, 1.1], [990, 24, 1, 2.8], [1012, 20, 1, 151.9]], days: "----------------++++++++......" },
+      header: { name: "Daily Rig Header Updater", runs: 9, ok: 9, outage: 0, tokens: 268287, minutes: 59, prs: 3, noop: 6, merged: 3, chain: [["#906", "9be671a", "5dd34d4", "11-24", "2 new exports"], ["#961", "5dd34d4", "8097871", "11-26", "ratio 0.53"], ["#998", "8097871", "d5f51c9", "12-07", "ratio 0.66"]], openHours: 187.2, absent: 4, log: [["11-22", "noop", "API unchanged"], ["11-23", "noop", "API unchanged"], ["11-24", "#906", "2 new exports"], ["11-25", "noop", "old SHA not in clone"], ["11-26", "#961", "ratio 0.53"], ["11-27", "noop", "old SHA not in clone"], ["11-28", "noop", "old SHA not in clone"], ["11-29", "noop", "old SHA not in clone"], ["11-30", "#998", "ratio 0.66"]], days: "..............+++++++++......." },
+      tasks: { name: "Daily Rig Task Generator", runs: 12, ok: 5, outage: 0, tokens: 28082202, minutes: 165, issues: 9, prs: 5, merged: 4, samples: 21, perPr: [["#926", 6], ["#945", 5], ["#954", 4], ["#964", 6]], open: "#1014", lastRun: "12-01", days: "..............--+++----+......" },
+      miner: { name: "Rig ESLint Rule Miner", runs: 8, ok: 6, outage: 2, tokens: 95441, minutes: 35, noop: 6, noTools: 6, log: [["11-22", "No PR created. The GitHub Actions MCP tools (list_workflow_runs, get_job_logs) are not available in this session"], ["11-24", "No rule created. The GitHub Actions MCP tools (list_workflow_runs, get_job_logs) are not available in this session"], ["11-25", "No rule created. The GitHub Actions MCP tools (list_workflow_runs, get_job_logs) aren't available in this environment"], ["11-25", "No rule created. The GitHub Actions MCP tools (list_workflow_runs, get_job_logs) are not available in this agent"], ["11-29", "No rule created: the GitHub Actions MCP tools (list_workflow_runs/get_job_logs) are not available in this session"], ["12-06", "No changes made: the required GitHub Actions MCP tools (list_workflow_runs and get_job_logs) are unavailable in this session"]], days: "-......-......+.++...+......+." },
+      repair: { name: "Action Failure Repair", runs: 150, ok: 21, outage: 0, tokens: 2372188, minutes: 1255, prs: 18, merged: 3, noop: 19, incomplete: 113, permission: 73, firstPermission: "11-25", publishFail: 15, openPrNoop: 10, rejected: [["Decomposition Benchmark: pin the model", 9], ["Pi integration: raise the cache-miss limit", 4], ["Task Generator: unblock validation", 2]], refusal: "refusing to allow a GitHub App to create or update workflow `.github/workflows/daily-rig-decomposition-bench.md` without `workflows` permission", repaired: [[935, "11-24", "lint fix"], [938, "11-25", "claude-sonnet-5.5 in samples"], [978, "11-28", "typecheck test timeout"]], days: "................----+-++------" },
+      reviewer: { name: "Matt Pocock Skills Reviewer", runs: 49, ok: 39, outage: 4, tokens: 2704542, minutes: 553, comments: 75, reviews: 38, checks: 6, incomplete: 10, ran: 39, skipped: 36, landed: [924, 993, 996], postedComments: 6, postedReviews: 3, verdicts: { APPROVE: 6, COMMENT: 18, REQUEST_CHANGES: 14 }, mergedWithin90s: 45, reviewMinutes: 12.2, skipMsg: "Pull request #949 closed after this workflow was triggered; obsolete safe outputs were skipped", days: "...-.........-..++++++.......+" },
+      clusters: { name: "Monthly PR Clusters", runs: 32, ok: 12, outage: 14, tokens: 1334841, minutes: 207, issues: 12, open: 12, runsByDay: [["11-25", 35, 26, 5, [["CI and integration test fixes", 12], ["Dependency and toolchain upgrades", 8], ["Automated rig skill maintenance", 2]]], ["11-27", 44, 38, 8, [["Provider integration and CI repair", 11], ["Agentic workflow setup and dependency fixes", 6], ["Claude dynamic-workflow compatibility", 5]]], ["11-28", 45, 42, 11, [["Rig sample additions", 6], ["Provider integration fixes and updates", 6], ["Claude and Anthropic SDK compatibility", 6]]], ["11-29", 48, 41, 8, [["Rig samples and Claude compatibility", 10], ["Copilot integration CI fixes", 9], ["Agentic workflow and Copilot SDK maintenance", 7]]], ["11-30", 50, 46, 12, [["Dependency upgrades and npm registry configuration", 8], ["Claude dynamic-workflow compatibility docs and links", 7], ["Provider integration workflow fixes and setup docs", 6]]], ["12-01", 49, 45, 12, [["Agentic workflow failures and fixes", 7], ["Provider integration workflow fixes", 7], ["Claude dynamic-workflow compatibility", 7]]], ["12-02", 49, 48, 13, [["Rig sample additions and maintenance", 7], ["Fixing Copilot integration workflow failures", 7], ["Rig CI, samples, and docs fixes", 5]]], ["12-03", 49, 49, 9, [["Runtime and workflow dependency fixes", 10], ["Claude dynamic-workflow compatibility", 7], ["Integration test model routing fixes", 6]]], ["12-04", 49, 46, 13, [["Claude dynamic-workflow compatibility", 7], ["Integration provider and model routing fixes", 6], ["Daily rig sample catalog additions", 5]]], ["12-05", 49, 26, 6, [["Claude dynamic-workflow compatibility", 7], ["Copilot SDK, CLI, and npm infrastructure", 6], ["Rig sample additions and catalog refresh", 4]]], ["12-06", 49, 42, 8, [["CI, npm feed, and Copilot workflow fixes", 11], ["Integration workflow and engine fixes", 9], ["Claude dynamic-workflow compatibility", 6]]], ["12-07", 49, 43, 9, [["CI and integration workflow failure repairs", 14], ["Claude dynamic-workflow compatibility", 7], ["Rig sample catalog additions", 5]]]], days: "-----------------+-+++++++++++", reports: [[951, "11-25", "pending"], [969, "11-27", "pending"], [979, "11-28", "pending"], [986, "11-29", "pending"], [999, "11-30", "pending"], [1010, "12-01", "pending"], [1019, "12-02", "pending"], [1024, "12-03", "pending"], [1029, "12-04", "pending"], [1034, "12-05", "pending"], [1038, "12-06", "pending"], [1045, "12-07", "pending"]] },
+      release: { name: "Create Release", runs: 7, ok: 6, outage: 0, tokens: 52974, minutes: 35, perRun: [["11-24", "v0.1.6", 8697], ["11-24", "", 0], ["11-24", "v0.1.7", 8921], ["11-25", "v0.1.8", 8713], ["11-26", "v0.1.9", 8785], ["11-28", "v0.1.10", 8967], ["11-29", "v0.1.11", 8891]], releases: [["v0.1.6", "11-24"], ["v0.1.7", "11-24"], ["v0.1.8", "11-25"], ["v0.1.9", "11-26"], ["v0.1.10", "11-28"], ["v0.1.11", "11-29"]], days: "................+++.++........" },
+    },
+    // handoffs: [report issue, workflow key, filed, Copilot coding agent PR, PR opened, merged, release, published] (UTC, from gh issue view, gh pr view, gh release list)
+    handoffs: [[901, "bench", "11-23 13:05", 917, "11-24 04:58", "11-24 05:25", "v0.1.6", "11-24 06:13"], [930, "sampler", "11-24 16:20", 932, "11-24 18:27", "11-24 19:05", "v0.1.7", "11-24 19:10"], [944, "tasks", "11-25 05:36", 949, "11-25 06:44", "11-25 13:22", "v0.1.8", "11-25 13:28"], [975, "sampler", "11-27 16:19", 977, "11-28 00:38", "11-28 14:52", "v0.1.10", "11-28 14:57"]],
+    // merged: PRs merged in the window by author: safe outputs (github-actions), Copilot coding agent, people, Dependabot
+    merged: { total: 51, aw: 20, copilotAgent: 19, human: 9, dependabot: 3 },
+    adoption: { items: 85, accepted: 31, humanVerified: 21, rejected: 33, pending: 15, unknown: 6, zeroTouch: 18 },
+  };
+
+  // ---------- slide kit ----------
+  // build() receives the runtime services ({ h, letters, resetIndex, ... }) plus what kit() returns.
+  const kit = ({ h }) => {
+    const head = (kicker, title, lede) => h("header", { class: "ct-h" }, h("div", { class: "kicker" }, kicker), h("h2", {}, ...[].concat(title)), lede ? h("p", { class: "ct-lede" }, ...[].concat(lede)) : null);
+    const em = t => h("em", {}, t);
+    const card = (label, title, ...body) => h("div", { class: "ct-card" }, label ? h("div", { class: "ct-lbl" }, label) : null, title ? h("h3", {}, title) : null, ...body);
+    const at = (n, el) => (el.setAttribute("data-at", String(n)), el);
+    const fmt = n => Number(n).toLocaleString("en-US");
+    const mtok = n => `${(n / 1e6).toFixed(n >= 1e7 ? 1 : 2)}M`;
+    const pct = (a, b) => `${Math.round((100 * a) / b)}%`;
+    // The provenance strip every measured slide carries; `illustrative` marks a drawing with no measured values.
+    const measured = (source = "gh aw logs", illustrative = false) =>
+      h("div", { class: "ct-meas" + (illustrative ? " ill" : ""), "aria-hidden": "true" }, h("b", {}, illustrative ? "ILLUSTRATIVE" : "MEASURED"), h("span", {}, illustrative ? source : `${source} · ${DATA.window[0]} → ${DATA.window[1]} · snapshot ${DATA.snapshot}`));
+    const svg = (cls, viewBox, label) => {
+      const s = document.createElementNS("http://www.w3.org/2000/svg", "svg");
+      s.setAttribute("class", "ct-flow-svg " + cls);
+      s.setAttribute("viewBox", viewBox);
+      s.setAttribute("role", "img");
+      s.setAttribute("aria-label", label);
+      return s;
+    };
+    const table = (caption, columns, rows) => ({ type: "table", caption, columns, rows });
+    // In-slide steps: → walks 0..n before the slide changes; [data-at=k] lights once the step reaches k.
+    const steps = (el, n, onPaint) => {
+      let i = 0;
+      const paint = () => {
+        el.dataset.step = String(i);
+        el.querySelectorAll("[data-at]").forEach(x => x.classList.toggle("on", Number(x.getAttribute("data-at")) <= i));
+        if (onPaint) onPaint(i);
+      };
+      paint();
+      return {
+        enter(dir) {
+          i = dir < 0 || window.CracktroDeck.reducedMotion() ? n : 0;
+          paint();
+        },
+        steps: () => [i, n],
+        onNext() {
+          if (i >= n) return false;
+          i++;
+          paint();
+          return true;
+        },
+        onPrev() {
+          if (i <= 0) return false;
+          i--;
+          paint();
+          return true;
+        },
+        get i() {
+          return i;
+        },
+      };
+    };
+    const sfx = name => sound[name]?.();
+    return { TITLE, W, H, SOUNDS, sound, sfx, THEME, BANDS, TOURS, SKINS, DATA, head, em, card, at, fmt, mtok, pct, measured, svg, table, steps };
+  };
+
+  // ---------- sound: the runtime synth (M to mute; starts muted) ----------
+  const arp = (note, vol = 0.06) => [{ voice: "bell", note, every: 0.09, vol }];
+  const SOUNDS = {
+    chime: [{ voice: "bell", note: 84, vol: 0.09 }],
+    tick: [{ voice: "bell", note: 96, vol: 0.04 }],
+    thud: [{ voice: "osc", type: "triangle", hz: 110, to: 70, dur: 0.25, vol: 0.06 }],
+    merge: [{ voice: "pad", note: [60, 64, 67], dur: 1.2, vol: 0.05 }],
+  };
+  const sound = window.CracktroDeck.synth({
+    muted: true,
+    music: {
+      title: [...arp([60, 64, 67, 72], 0.07), { voice: "pad", note: [48, 55, 64], dur: 2.6, vol: 0.035 }],
+      harness: [...arp([57, 64, 69, 72], 0.05), { voice: "pad", note: [45, 52, 60], dur: 2.4, vol: 0.03 }],
+      intro: [...arp([60, 64, 67, 72]), { voice: "pad", note: [48, 55, 64], dur: 2.4, vol: 0.03 }],
+      spark: arp([64, 68, 71, 76], 0.05),
+      selftest: arp([62, 65, 69, 74]),
+      improve: arp([59, 62, 66, 71]),
+      ops: arp([57, 60, 64, 69]),
+      fleet: [...arp([60, 65, 69, 72], 0.05), { voice: "pad", note: [48, 53, 60], dur: 2.2, vol: 0.025 }],
+      finale: [...arp([60, 64, 67, 76], 0.07), { voice: "pad", note: [48, 55, 64, 72], dur: 3, vol: 0.035 }],
+    },
+    sounds: SOUNDS,
+  });
+
+  // ---------- band themes ----------
+  // Keep body text #e6edf3 at 7:1 and muted #8b949e at 4:1 against every pal colour.
+  const DEG = Math.PI / 180;
+  const green = { base: [9, 14, 12], pal: ["#0a3d1f", "#0a2e1a", "#06331a", "#0b3a24"], grid: [140, 242, 166, 0.03, 0.075], accent: ["#5fed83", "#0fbf3e", "#bfffd1", "#08872b"] };
+  const THEME = {
+    title: { ...green, ang: 0, cell: 40, music: "title", prog: [0] },
+    harness: { base: [18, 12, 8], pal: ["#3d2410", "#33200e", "#2e1c0a", "#40280f"], grid: [255, 166, 87, 0.03, 0.075], ang: -10 * DEG, cell: 34, accent: ["#ffa657", "#f0883e", "#ffdfb6", "#9b4a10"], music: "harness", prog: [0, 3, 5] },
+    intro: { ...green, ang: 15 * DEG, cell: 40, music: "intro", prog: [0, 5] },
+    spark: { base: [18, 10, 16], pal: ["#3a1430", "#2e1027", "#36122c", "#2a0e22"], grid: [255, 155, 206, 0.025, 0.06], ang: -20 * DEG, cell: 36, accent: ["#ff9bce", "#db61a2", "#ffd3eb", "#9e2c6f"], music: "spark", prog: [0, 4] },
+    selftest: { base: [9, 13, 24], pal: ["#0c2d6b", "#0a2350", "#102a5c", "#0b1f45"], grid: [121, 192, 255, 0.03, 0.08], ang: 0, cell: 32, accent: ["#79c0ff", "#4493f8", "#cae8ff", "#0d419d"], music: "selftest", prog: [0, 2, 5, 7] },
+    improve: { base: [15, 11, 24], pal: ["#3c1e70", "#2e1660", "#251049", "#341a66"], grid: [210, 168, 255, 0.03, 0.08], ang: 30 * DEG, cell: 28, accent: ["#d2a8ff", "#ab7df8", "#ecdcff", "#5a32a3"], music: "improve", prog: [0, 2, 4, 5, 7] },
+    ops: { base: [17, 14, 8], pal: ["#3d2a00", "#33240a", "#2e2006", "#40300a"], grid: [227, 179, 65, 0.03, 0.075], ang: -30 * DEG, cell: 44, accent: ["#e3b341", "#d29922", "#f8e3a1", "#7d4e00"], music: "ops", prog: [0, 3] },
+    fleet: { base: [7, 16, 18], pal: ["#0b3036", "#0a272d", "#0d343a", "#082226"], grid: [86, 212, 221, 0.03, 0.07], ang: 45 * DEG, cell: 36, accent: ["#56d4dd", "#39c5cf", "#b3f0ff", "#1b7c83"], music: "fleet", prog: [0, 5, 7] },
+    finale: { ...green, ang: -15 * DEG, cell: 40, music: "finale", prog: [0] },
+  };
+
+  // ---------- bands ----------
+  // group -> [header title, subtitle, pinned header id]; solo groups (title, spark, finale) get no header slide.
+  const BANDS = {
+    harness: ["What is Rig", "What does a small typed agent harness give you?", "what-is-rig"],
+    intro: ["The setting", "What does a TypeScript agent harness need automated?", "the-setting"],
+    selftest: ["Rig tests itself", "Can four engines run the skill every day, and who reads the result?", "rig-tests-itself"],
+    improve: ["Rig improves itself", "Which agent pull requests get merged without a touch?", "rig-improves-itself"],
+    ops: ["Rig keeps itself running", "Who repairs, reviews and releases when nobody is watching?", "rig-keeps-itself-running"],
+    fleet: ["The fleet", "Does it hold together?", "the-fleet"],
+  };
+  const SOLO = { title: "Title", spark: "Interlude", finale: "Coda" };
+  // name -> { title, summary, bands?, slides? }; open with #<id>&tour=<name>
+  const TOURS = {
+    short: { title: "Five-minute tour", summary: "What Rig is, the setting, how a run works, one workflow per band and the coda", slides: ["title", "rig-skill", "rig-agent", "context", "inventory", "spark", "run-flow", "engine-race", "claude-compat", "repair-loop", "handoffs", "finale"] },
+    full: { title: "Full talk", summary: "What Rig is, every band, the interlude and the coda", bands: ["title", "harness", "intro", "spark", "selftest", "improve", "ops", "fleet", "finale"] },
+  };
+
+  // ---------- start ----------
+  const TYPE = {
+    sans: '"Mona Sans", -apple-system, "Segoe UI", sans-serif',
+    mono: '"Monaspace Neon", ui-monospace, Menlo, monospace',
+    width: 100,
+    faces: [
+      { family: "Mona Sans", src: 'url("fonts/MonaSansVF.woff2") format("woff2")', weight: "200 900", stretch: "100% 125%", display: "block" },
+      { family: "Monaspace Neon", src: 'url("fonts/MonaspaceNeonVF.woff") format("woff")', weight: "200 800", display: "block" },
+    ],
+  };
+  // Data-only looks: T / Shift+T cycle them, ?skin=<name> picks one.
+  const SKINS = {
+    rig: {
+      title: "Rig",
+      summary: "a structured grid for a typed harness, with quiet glows",
+      dark: { pattern: "grid", glow: 0.7, drift: 0.4 },
+      tokens: { "--ui-accent": "#5fed83" },
+      sound: { wave: "triangle", echo: 0.5, volume: 0.8 },
+    },
+    night: { title: "Night", summary: "deep canvas, drifting glows and a grid" },
+    projector: {
+      title: "Projector",
+      summary: "quiet dots and still glows for washed-out rooms",
+      dark: { pattern: "dots", glow: 0.5, drift: 0, cell: 36 },
+      tokens: { "--ui-accent": "#79c0ff" },
+      type: { weight: 500 },
+      sound: { wave: "sine", echo: 0.4 },
+    },
+    studio: {
+      title: "Studio",
+      summary: "plain charcoal with no pattern, glow or background music",
+      dark: { base: [13, 17, 23], pattern: "none", glow: 0, drift: 0, accent: ["#79c0ff", "#4493f8", "#cae8ff", "#0d419d"] },
+      tokens: { "--ui-accent": "#79c0ff" },
+      sound: { music: false, echo: 0, volume: 0.7 },
+    },
+  };
+  window.CracktroDeck.create({
+    width: W,
+    height: H,
+    css,
+    kit,
+    themes: THEME,
+    bands: BANDS,
+    solo: SOLO,
+    tours: TOURS,
+    last: "finale",
+    sound,
+    type: TYPE,
+    skins: SKINS,
+    captions: window.CracktroCaptions,
+    voice: window.CracktroVoice,
+  });
+})();

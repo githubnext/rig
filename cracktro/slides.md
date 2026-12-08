@@ -1,0 +1,897 @@
+# Rig slide list
+
+Ordered slides of the Rig talk, linked by stable Id (`#<id>`), never by position. Format: one `###` section
+`<Heading> {#<id>}` per slide, then `####` fields Notes (optional: `illustrative`), Summary, Keywords, Captions,
+Reading (optional; `deck` when the slide supplies `reading.blocks`), Visualization (optional, agent-only).
+Band headers are generated from `BANDS` in deck.js; they are listed too, with a Summary starting `Band header (<band>):`.
+Add, remove or move a section together with its `deck/<id>.js` file and its `<script>` tag in index.html.
+
+### Rig {#title}
+
+#### Summary
+
+Title slide: Rig is a TypeScript agent harness whose own agentic workflows test it, improve it and keep it running.
+
+#### Keywords
+
+rig, typed agents, agent harness, TypeScript, gh-aw, agentic workflows, run ring
+
+#### Captions
+
+- Welcome! Today's story is Rig, a small TypeScript harness for typed agents.
+- And the twist: most of the agents working on Rig are written with Rig, so the repository is its own test bed.
+
+#### Visualization
+
+slide-type: title
+techniques: unit-chart
+animation: ambient
+
+### What is Rig {#what-is-rig}
+
+#### Summary
+
+Band header (What is Rig): what a small typed agent harness gives you before any workflow runs it.
+
+#### Keywords
+
+introduction, basics, overview, harness, typed agent
+
+#### Captions
+
+- First, what Rig actually is, before we look at the agents that use it.
+- Three slides: one agent, the parts you build with, and how workflows run it.
+
+#### Visualization
+
+slide-type: header
+
+### Rig is a harness as a skill {#rig-skill}
+
+#### Summary
+
+Rig ships as an agent skill: one gh skill install puts the runtime, launcher, SKILL.md, focused references, engine adapters and sample programs in a coding agent's skills folder, and the agent reads, writes and runs Rig programs from there.
+
+#### Keywords
+
+agent skill, gh skill install, SKILL.md, focused references, run.ts, launcher, harness, coding agent, samples
+
+#### Captions
+
+- So what is Rig, exactly?
+- Rig is a harness as a skill. You do not add a library; you run gh skill install, and your coding agent gets the whole harness in its skills folder.
+- How does the agent use it?
+- It reads a short SKILL.md, loads only the reference the task needs, then writes a program and runs it with the launcher that ships in the same folder.
+
+#### Reading
+
+deck
+
+#### Visualization
+
+slide-type: diagram
+analytical-intent: flow
+narrative-pattern: overview-to-detail
+techniques: tree-diagram, code-listing, flow-diagram
+composition: juxtaposed
+animation: progressive-reveal
+devices: highlight, evidence-drill
+
+### Agents write Rig, then run it {#rig-in-workflows}
+
+#### Summary
+
+Rig ships as a skill: a workflow agent reads it, writes a Rig program and runs it through a launcher, and most of this repository's workflows either use the skill or change Rig itself.
+
+#### Keywords
+
+skill install, SKILL.md, run_rig, launcher, Copilot SDK, session, safe outputs, workflow frontmatter, imports
+
+#### Captions
+
+- How do agentic workflows use Rig?
+- The workflow installs the Rig skill. Its agent reads the skill, writes a small program, and a launcher runs it, one model session per agent call.
+- And the result?
+- Checked JSON, which the workflow turns into a safe output. Most workflows here run the skill, and a few edit Rig's own code.
+
+#### Reading
+
+deck
+
+#### Visualization
+
+slide-type: diagram
+analytical-intent: flow, part-to-whole
+narrative-pattern: journey
+techniques: flow-diagram, big-number
+composition: sequential
+animation: playhead, progressive-reveal
+devices: evidence-drill
+
+### An agent is a typed function {#rig-agent}
+
+#### Summary
+
+A Rig agent declares its input, output and instructions; Rig renders one prompt, asks an engine, checks the reply against the schema, and returns a typed value or an error.
+
+#### Keywords
+
+agent(), s.object, output schema, structured output, repair, maxTurns, validation, prompt rendering, README example
+
+#### Captions
+
+- So what does a Rig program look like?
+- Like this: an agent with a string input, an object output and one line of instructions. Calling it renders a prompt, asks the model, and checks the reply.
+- And if the reply does not match the schema?
+- With repair, Rig sends the error back and asks again, up to a turn limit. Either way, the caller gets a typed value or an error, never loose text.
+
+#### Reading
+
+deck
+
+#### Visualization
+
+slide-type: code
+analytical-intent: flow
+narrative-pattern: transformation
+techniques: code-listing, flow-diagram
+composition: juxtaposed
+animation: progressive-reveal
+devices: highlight, evidence-drill
+
+### Six parts cover most programs {#rig-parts}
+
+#### Summary
+
+Most Rig programs combine six parts: schemas, prompt intents, subagents, workflows, addons and engines, with a sample library showing each.
+
+#### Keywords
+
+s.*, schema helpers, prompt intents, p.bash, subagents, workflow, call, pipeline, parallel, addons, steering, engines, defineTool, samples
+
+#### Captions
+
+- Beyond a single agent, what do you build with?
+- Six parts. Schemas for the contract, prompt intents to tell the model what to read or run, subagents, plain TypeScript workflows, addons around each turn, and engines.
+- Is that a big API to learn?
+- Not really. Each row is one line of code, and hundreds of sample programs show them in use.
+
+#### Reading
+
+deck
+
+#### Visualization
+
+slide-type: guide
+techniques: table, code-listing
+composition: single
+animation: progressive-reveal
+
+### The setting {#the-setting}
+
+#### Summary
+
+Band header (The setting): what a TypeScript agent harness needs automated, and the month of agent runs this talk measures.
+
+#### Keywords
+
+context, scale, fleet, overview, inventory
+
+#### Captions
+
+- Next, the setting: the repository and its month of agent runs.
+- We'll size the fleet, look at an outage that shaped the numbers, and map every workflow.
+
+#### Visualization
+
+slide-type: header
+
+### A month, 506 agent runs, one small harness {#context}
+
+#### Summary
+
+A month of agentic workflow runs against Rig, ranked by workflow and coloured by whether each tests Rig, improves it or runs the repository.
+
+#### Keywords
+
+runs, tokens, Actions minutes, agent hours, ranking, workflow volume, gh aw logs
+
+#### Captions
+
+- How busy was the fleet?
+- Hundreds of runs in a month, tens of millions of tokens, and one repair loop running far more often than anything else.
+- So volume alone says little?
+- Right. The code-writing workflows ran a handful of times each, and they matter most.
+
+#### Reading
+
+deck
+
+#### Visualization
+
+slide-type: data
+analytical-intent: ranking, comparison
+narrative-pattern: contextualization
+techniques: big-number, bar-chart
+composition: dashboard
+animation: progressive-reveal
+
+### Two weeks of grey, then the fleet woke up {#outage}
+
+#### Summary
+
+For the first two weeks, nearly every Copilot-engine run failed while installing its CLI, so every success rate in the talk carries that outage.
+
+#### Keywords
+
+outage, CLI install failure, runs per day, success rate, timeline, infrastructure
+
+#### Captions
+
+- Why is the start of the window so grey?
+- Nearly every Copilot-engine run failed at one install step for two weeks, before the agent ever started.
+- And afterwards?
+- Most runs succeed. So when a later slide gives a success rate, it says how much of the miss is outage.
+
+#### Reading
+
+deck
+
+#### Visualization
+
+slide-type: data
+analytical-intent: temporal, comparison
+narrative-pattern: anomaly
+techniques: stacked-bar, timeline
+composition: single
+animation: progressive-reveal
+devices: annotation, highlight
+
+### Sixteen workflows, fifteen ran {#inventory}
+
+#### Summary
+
+The repository's agentic workflows group into those that test Rig, those that improve it and those that run the repository, with triggers, engines and usual start times.
+
+#### Keywords
+
+inventory, schedule, cron, triggers, engines, Codex, Copilot, DeepSeek, Pi, Claude, clock
+
+#### Captions
+
+- Who is in the fleet?
+- Eight workflows test Rig, four improve it, four run the repository. Four different engines test the same skill.
+- And when do they run?
+- Mostly on daily schedules, spread around the clock; the repair loop runs every two hours.
+
+#### Reading
+
+deck
+
+#### Visualization
+
+slide-type: data
+analytical-intent: part-to-whole, temporal
+narrative-pattern: overview-to-detail
+techniques: table, timeline
+composition: juxtaposed
+animation: progressive-reveal
+
+### A taut line carries the load {#spark}
+
+#### Notes
+
+illustrative
+
+#### Summary
+
+Interlude: scoped agents that change one file and a small patch carry the load, while broad ones mostly make noise.
+
+#### Keywords
+
+interlude, metaphor, rigging, scope, focus, theme
+
+#### Captions
+
+- Before the numbers, one picture to carry through the talk.
+- A taut line carries the load; a slack one only sways. Agents scoped to one file got merged, and broad ones produced reports nobody kept.
+
+#### Visualization
+
+slide-type: concept
+techniques: illustration
+animation: ambient
+
+### Rig tests itself {#rig-tests-itself}
+
+#### Summary
+
+Band header (Rig tests itself): can several engines run the Rig skill every day, and does anyone read the result?
+
+#### Keywords
+
+tests, integration tests, engines, benchmarks, reports
+
+#### Captions
+
+- First band: Rig tests itself.
+- Several engines run the same skill every day. The question is whether they pass, and whether anyone reads what they file.
+
+#### Visualization
+
+slide-type: header
+
+### Read-only agent, assert in plain code, write nothing {#run-flow}
+
+#### Summary
+
+A test workflow runs Rig's skill with a read-only agent, and plain Node code outside the agent decides whether the run passes.
+
+#### Keywords
+
+integration test, three judges, post-step, assert, noop, read-only, safe outputs, Copilot SDK
+
+#### Captions
+
+- What does one Rig test workflow look like?
+- A schedule starts it, the agent runs Rig's three-judge fixture with only printf and node, and a plain Node step checks the result.
+- So the agent never grades itself?
+- Never. It cannot write either; its only output is a noop. Every test in this band has that shape.
+
+#### Reading
+
+deck
+
+#### Visualization
+
+slide-type: diagram
+analytical-intent: flow
+narrative-pattern: journey
+techniques: flow-diagram
+composition: sequential
+animation: playhead
+devices: evidence-drill
+
+### One fixture, four engines: only Codex ran green from day one {#engine-race}
+
+#### Summary
+
+The same integration test on four engines isolates the engine: identical fixtures and asserts mean a red lane is an engine or harness problem.
+
+#### Keywords
+
+engine comparison, Codex, Copilot SDK, DeepSeek, Pi, pass rate, race, lanes
+
+#### Captions
+
+- What happens when four engines take the same test?
+- Only Codex stayed green from the start. The others went red through the outage, and Pi kept failing at the asserts.
+- So Rig was not the problem?
+- The fixture and checks are identical, so a red lane points at the engine or harness.
+
+#### Reading
+
+deck
+
+#### Visualization
+
+slide-type: data
+analytical-intent: comparison, temporal
+narrative-pattern: contrast
+techniques: calendar-heatmap, small-multiples
+composition: juxtaposed
+animation: progressive-reveal
+devices: direct-labels, evidence-drill
+
+### Two reports, then sixteen clean exits with nothing filed {#decomp-bench}
+
+#### Summary
+
+The decomposition benchmark shows that a clean exit is not a result: its runs finished without filing the report they were asked for.
+
+#### Keywords
+
+decomposition benchmark, missing safe output, noop, agent vs workflow, report, clean exit
+
+#### Captions
+
+- The hardest test asks an agent to write and run a whole Rig program. How did it go?
+- It filed twice. After that, every run exited cleanly and filed nothing.
+- Green, but empty?
+- Exactly. The failure is in the agent's last step, not in Rig or the runner.
+
+#### Reading
+
+deck
+
+#### Visualization
+
+slide-type: diagram
+analytical-intent: flow, temporal
+narrative-pattern: reveal
+techniques: flow-diagram, timeline
+composition: panels
+animation: staged-transition
+devices: evidence-drill
+
+### Sixteen reports; a person closed two, the next report closed the rest {#sample-report}
+
+#### Summary
+
+Daily sample reports close their predecessors automatically, so the human signal is the few a maintainer acted on.
+
+#### Keywords
+
+sample runner, close-older-issues, adoption, not planned, completed, issue triage
+
+#### Captions
+
+- Each day an agent runs a few Rig samples and files what it saw. Who reads those?
+- Mostly, the next report closes the last one automatically. A maintainer closed two as completed.
+- So rejected does not mean wrong?
+- Here it mostly means replaced. The signal is the two a person acted on.
+
+#### Reading
+
+deck
+
+#### Visualization
+
+slide-type: data
+analytical-intent: part-to-whole
+narrative-pattern: reveal
+techniques: unit-chart
+composition: single
+animation: staged-transition
+devices: highlight
+
+### A digest only its successor closed {#summaries}
+
+#### Summary
+
+A daily file-summary digest built with one subagent per file runs cheaply and reliably, yet no one acted on its reports.
+
+#### Keywords
+
+file summarizer, subagents, fan-out, digest, adoption, unread reports
+
+#### Captions
+
+- Last test: a digest that fans out one subagent per file. Does it work?
+- It runs reliably and cheaply. Each summary is closed by the next one.
+- And did anyone use them?
+- No one acted on one. That is a question to ask, not a failure.
+
+#### Reading
+
+deck
+
+#### Visualization
+
+slide-type: data
+analytical-intent: temporal
+narrative-pattern: accumulation
+techniques: unit-chart, big-number
+composition: juxtaposed
+animation: progressive-reveal
+
+### Rig improves itself {#rig-improves-itself}
+
+#### Summary
+
+Band header (Rig improves itself): which agent pull requests to Rig get merged without a touch?
+
+#### Keywords
+
+pull requests, improvements, code changes, merges, samples
+
+#### Captions
+
+- Second band: Rig improves itself.
+- These agents open pull requests against Rig's own code. Which ones get merged as they are?
+
+#### Visualization
+
+slide-type: header
+
+### Eight small patches merged, then one open PR paused the loop {#claude-compat}
+
+#### Summary
+
+A daily compatibility fixer merges quickly, but its one-open-PR gate means a single slow review pauses the whole loop.
+
+#### Keywords
+
+Claude compatibility, skip-if-match, merge time, review throughput, small patches
+
+#### Captions
+
+- One agent fixes Claude compatibility, one small patch a day. How fast do they land?
+- Most merged within hours.
+- Then why did it stop?
+- Its gate lets only one PR wait at a time. One slow review paused the loop; throughput is set by review, not by the agent.
+
+#### Reading
+
+deck
+
+#### Visualization
+
+slide-type: data
+analytical-intent: temporal, comparison
+narrative-pattern: reveal
+techniques: bar-chart, timeline
+composition: single
+animation: staged-transition
+devices: annotation, evidence-drill
+
+### Nine runs, three PRs: the 10% gate decides, not the schedule {#header-chain}
+
+#### Summary
+
+A header-maintenance agent runs daily but proposes a change only when the API or a tenth of the header changed, so most days the right answer is no pull request.
+
+#### Keywords
+
+rig.ts header, change gate, ratio, last-analyzed, shallow checkout, noop
+
+#### Captions
+
+- This agent rewrites the summary header at the top of rig.ts every day. Does it open a PR daily?
+- No. Only when the API or a tenth of the header changed. Most days it stops.
+- And the ones it opened?
+- All merged. A few noops also exposed a shallow-checkout gap worth fixing.
+
+#### Reading
+
+deck
+
+#### Visualization
+
+slide-type: data
+analytical-intent: temporal, flow
+narrative-pattern: journey
+techniques: timeline, flow-diagram
+composition: sequential
+animation: progressive-reveal
+
+### 12 runs, 69% of all tokens, 21 samples {#task-generator}
+
+#### Summary
+
+One sample-generating workflow used most of the fleet's tokens, which makes cost per merged sample the number to discuss.
+
+#### Keywords
+
+task generator, token cost, samples, cache-memory, typecheck, spend concentration
+
+#### Captions
+
+- Where did the tokens go?
+- Mostly to one workflow. The task generator expands tasks into sample programs and typechecks them.
+- Was it worth it?
+- It merged a set of samples. Cost per merged sample is the number to argue about.
+
+#### Reading
+
+deck
+
+#### Visualization
+
+slide-type: data
+analytical-intent: part-to-whole, comparison
+narrative-pattern: contrast
+techniques: unit-chart
+composition: single
+animation: progressive-reveal
+devices: pictograms
+
+### Asked for tools it never had: 6 noops {#rule-miner}
+
+#### Summary
+
+A lint-rule miner followed instructions that required tools its configuration never exposed, so every successful run ended in a noop.
+
+#### Keywords
+
+ESLint rule miner, MCP tools, gh CLI, toolset, noop, missing capability
+
+#### Captions
+
+- This agent mines lint rules from failed runs. What happened?
+- Its prompt requires the Actions tools and forbids the gh CLI, and the toolset never exposed those tools. So it stopped every time.
+- Was that a bug in the agent?
+- No, it obeyed exactly. A correct guardrail and a missing capability produce the same silence.
+
+#### Reading
+
+deck
+
+#### Visualization
+
+slide-type: code
+analytical-intent: comparison
+narrative-pattern: contrast
+techniques: code-listing
+composition: juxtaposed
+animation: progressive-reveal
+devices: evidence-drill
+
+### Rig keeps itself running {#rig-keeps-itself-running}
+
+#### Summary
+
+Band header (Rig keeps itself running): who repairs, reviews and releases when nobody is watching?
+
+#### Keywords
+
+operations, repair, review, release, maintenance
+
+#### Captions
+
+- Third band: Rig keeps itself running.
+- Repairs, reviews, reports and releases, done by agents. Let's see what reached the repository.
+
+#### Visualization
+
+slide-type: header
+
+### One fix, refused nine times {#repair-loop}
+
+#### Summary
+
+A repair loop keeps diagnosing failures correctly, but fixes to workflow files cannot land without the workflows permission.
+
+#### Keywords
+
+action failure repair, permissions, workflows permission, model pin, push refused, loop
+
+#### Captions
+
+- Every two hours an agent picks a failed run and pushes a fix. How did it do?
+- A few repairs merged. But it kept proposing the same fix to a workflow file, and every push was refused.
+- Why refused?
+- The token lacked the workflows permission. A loop is only as strong as its narrowest permission.
+
+#### Reading
+
+deck
+
+#### Visualization
+
+slide-type: diagram
+analytical-intent: flow
+narrative-pattern: journey
+techniques: flow-diagram, swimlane
+composition: single
+animation: outcome-loop
+devices: annotation, evidence-drill
+
+### A 12-minute review, a merge in seconds {#reviewer}
+
+#### Summary
+
+An automated reviewer's comments were dropped when pull requests merged before its review arrived, so the trigger, not the boundary, was wrong.
+
+#### Keywords
+
+PR reviewer, ready_for_review, safe outputs, stale review, merge race, boundary
+
+#### Captions
+
+- An agent reviews every pull request marked ready. Did the reviews land?
+- Most did not. The PR merged within seconds, and the review took minutes.
+- So the safety boundary dropped them?
+- It did its job. The trigger was wrong for how this repo merges.
+
+#### Reading
+
+deck
+
+#### Visualization
+
+slide-type: diagram
+analytical-intent: flow, comparison
+narrative-pattern: contrast
+techniques: flow-diagram, unit-chart
+composition: single
+animation: progressive-reveal
+devices: annotation, evidence-drill
+
+### The same 49 PRs, 6 to 13 clusters in a week {#pr-clusters}
+
+#### Summary
+
+A pull-request clustering report tries a new strategy each run and gives a different answer each time, with no feedback about which one helped.
+
+#### Keywords
+
+PR clusters, clustering strategy, router, report, variety, feedback
+
+#### Captions
+
+- This agent clusters merged pull requests and files a report. Is it consistent?
+- By design, no. It tries a new strategy each run, so the same set of PRs gave very different cluster counts.
+- Which strategy won?
+- Nobody closed a report, so there is no signal yet.
+
+#### Reading
+
+deck
+
+#### Visualization
+
+slide-type: diagram
+analytical-intent: flow, part-to-whole
+narrative-pattern: rhythm
+techniques: flow-diagram, dot-plot
+composition: single
+animation: playhead
+
+### Six releases, six identical bills {#release-train}
+
+#### Summary
+
+The release workflow keeps the agent's job tiny, choosing a version number between plain build steps and a separate publishing job, so every run costs the same.
+
+#### Keywords
+
+create release, version bump, semver, publish, tokens, minimal agent
+
+#### Captions
+
+- Why are the release costs all the same?
+- Because the agent does one small thing: it reads the last tag and picks the next version.
+- What about building and publishing?
+- Plain steps build and test first, and a separate job alone can publish. The opposite design from the task generator.
+
+#### Reading
+
+deck
+
+#### Visualization
+
+slide-type: data
+analytical-intent: comparison, flow
+narrative-pattern: transformation
+techniques: bar-chart, flow-diagram
+composition: sequential
+animation: morph
+
+### The fleet {#the-fleet}
+
+#### Summary
+
+Band header (The fleet): does the whole fleet of agents hold together?
+
+#### Keywords
+
+fleet, hand-offs, guardrails, results, summary
+
+#### Captions
+
+- Final band: the fleet as a whole.
+- How the agents hand work along, what the rules held back, and what was kept.
+
+#### Visualization
+
+slide-type: header
+
+### Reports became releases through a person {#handoffs}
+
+#### Summary
+
+No workflow triggers another: every hand-off from report to fix to release went through the maintainer.
+
+#### Keywords
+
+hand-off, relay, assign to Copilot, merge, release, human in the loop
+
+#### Captions
+
+- Do the workflows trigger each other?
+- None does. Reports became fixes and releases only when the maintainer assigned, merged and released.
+- How long did that take?
+- Hours, not days. And the person in the middle was the link every time.
+
+#### Reading
+
+deck
+
+#### Visualization
+
+slide-type: data
+analytical-intent: temporal, flow
+narrative-pattern: journey
+techniques: timeline, swimlane
+composition: superposed
+animation: progressive-reveal
+
+### The rules held against the fleet's own repairs {#guardrails}
+
+#### Summary
+
+The fleet's safety lives in permissions, safe outputs and GitHub itself, and each rule shaped what reached the repository, including useful output it held back.
+
+#### Keywords
+
+guardrails, permissions, safe outputs, read-only, workflow protection, maintainer dispatch
+
+#### Captions
+
+- Where does the fleet's safety live?
+- Not in the prompts. In permissions, safe outputs and GitHub itself: read-only agents, one PR at a time, guarded workflow files.
+- Did the rules cost anything?
+- Yes. The refused repairs and dropped reviews were also some of the most useful output.
+
+#### Reading
+
+deck
+
+#### Visualization
+
+slide-type: guide
+analytical-intent: comparison
+techniques: table, big-number
+composition: single
+animation: progressive-reveal
+devices: evidence-drill
+
+### A month of agents: 31 outputs kept {#results}
+
+#### Summary
+
+Success rate and acceptance are different questions: a minority of agent outputs were kept, and one workflow used most of the tokens.
+
+#### Keywords
+
+results, acceptance, adoption, tokens, cost, dashboard, outcomes
+
+#### Captions
+
+- So what did a month of agents produce?
+- Some outputs kept, many with a person's action on record. Most rejections were reports replaced by the next report.
+- And the spend?
+- Concentrated in one workflow. Success rate and acceptance are not the same question.
+
+#### Reading
+
+deck
+
+#### Visualization
+
+slide-type: data
+analytical-intent: part-to-whole, comparison
+narrative-pattern: overview-to-detail
+techniques: big-number, stacked-bar
+composition: dashboard
+animation: progressive-reveal
+devices: highlight
+
+### 506 runs taught one thing: tighten the lines {#finale}
+
+#### Summary
+
+Coda: each next step pulls a slack line taut, from repair permissions and review triggers to hand-offs and unused workflows.
+
+#### Keywords
+
+next steps, coda, recommendations, permissions, triggers, hand-offs, thanks
+
+#### Captions
+
+- So what would you change?
+- Tighten the slack lines: give repairs the permission they need, fix the review trigger, and automate a hand-off or two.
+- And then?
+- Run it again next month and see which lines hold. Thanks for watching!
+
+#### Reading
+
+deck
+
+#### Visualization
+
+slide-type: concept
+narrative-pattern: accumulation
+techniques: illustration
+animation: progressive-reveal
