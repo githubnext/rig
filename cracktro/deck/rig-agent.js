@@ -81,7 +81,7 @@ window.CracktroDeck.slide({
       id: "rig-agent",
       group: "harness",
       notes:
-        "What: The README's first program on the left: one agent with a string input, an object output and one line of instructions. On the right, → walks the four things Rig does when it runs: render one prompt, ask an engine, parse and check the reply, return a typed value.\nWhy: Everything later in the talk is built from this. The fleet's agents write and run programs like this one, so a reader needs the contract first: the schema is the promise, and Rig checks the model kept it.\nWhen: First slide after the title. Source: README.md lines 21 to 36; renderPrompt, analyzeResponse and repair() in skills/rig/rig.ts at 564f52a. Defaults from SKILL.md: model small, maxTurns 4, no addons.",
+        "What: The README's first program on the left: one agent with a string input, an object output and one line of instructions. On the right, → walks the four things Rig does when it runs: render one prompt, ask an engine, parse and check the reply, return a typed value.\nWhy: Everything later in the talk is built from this. The fleet's agents write and run programs like this one, so a reader needs the contract first: the schema is the promise, and Rig checks the model kept it.\nWhen: After the skill slide. Source: README.md lines 21 to 36; renderPrompt, analyzeResponse and repair() in skills/rig/rig.ts at 564f52a. Defaults from SKILL.md: model small, maxTurns 4, no addons.",
       el,
       ...st,
       still: () => (body.dataset.step = "4", body.querySelectorAll("[data-at]").forEach(x => x.classList.add("on"))),

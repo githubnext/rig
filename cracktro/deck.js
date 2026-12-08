@@ -217,7 +217,7 @@
   const SOLO = { title: "Title", spark: "Interlude", finale: "Coda" };
   // name -> { title, summary, bands?, slides? }; open with #<id>&tour=<name>
   const TOURS = {
-    short: { title: "Five-minute tour", summary: "What Rig is, the setting, how a run works, one workflow per band and the coda", slides: ["title", "rig-agent", "context", "inventory", "spark", "run-flow", "engine-race", "claude-compat", "repair-loop", "handoffs", "finale"] },
+    short: { title: "Five-minute tour", summary: "What Rig is, the setting, how a run works, one workflow per band and the coda", slides: ["title", "rig-skill", "rig-agent", "context", "inventory", "spark", "run-flow", "engine-race", "claude-compat", "repair-loop", "handoffs", "finale"] },
     full: { title: "Full talk", summary: "What Rig is, every band, the interlude and the coda", bands: ["title", "harness", "intro", "spark", "selftest", "improve", "ops", "fleet", "finale"] },
   };
 

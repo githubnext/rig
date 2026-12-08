@@ -46,6 +46,37 @@ introduction, basics, overview, harness, typed agent
 
 slide-type: header
 
+### Rig is a harness as a skill {#rig-skill}
+
+#### Summary
+
+Rig ships as an agent skill: one gh skill install puts the runtime, launcher, SKILL.md, focused references, engine adapters and sample programs in a coding agent's skills folder, and the agent reads, writes and runs Rig programs from there.
+
+#### Keywords
+
+agent skill, gh skill install, SKILL.md, focused references, run.ts, launcher, harness, coding agent, samples
+
+#### Captions
+
+- So what is Rig, exactly?
+- Rig is a harness as a skill. You do not add a library; you run gh skill install, and your coding agent gets the whole harness in its skills folder.
+- How does the agent use it?
+- It reads a short SKILL.md, loads only the reference the task needs, then writes a program and runs it with the launcher that ships in the same folder.
+
+#### Reading
+
+deck
+
+#### Visualization
+
+slide-type: diagram
+analytical-intent: flow
+narrative-pattern: overview-to-detail
+techniques: tree-diagram, code-listing, flow-diagram
+composition: juxtaposed
+animation: progressive-reveal
+devices: highlight, evidence-drill
+
 ### An agent is a typed function {#rig-agent}
 
 #### Summary

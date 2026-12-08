@@ -4,6 +4,7 @@ window.CracktroDeck.slide({
   css: `
     .ti-cv { position: absolute; inset: 0; width: 100%; height: 100%; }
     .ti-veil { position: absolute; inset: 0; background: radial-gradient(closest-side at 50% 50%, #0d1117f2 0, #0d1117c0 40%, #0d111700 72%); }
+    .ti-sub { position: relative; line-height: 1.3; }
     .ti-cue { position: relative; margin-top: 18px; font: 500 24px/1 var(--mono); letter-spacing: .12em; text-transform: uppercase; color: #8b949e; }
   `,
   build: ({ h, letters, resetIndex, TITLE, DATA, measured, fmt }) => {
@@ -12,6 +13,8 @@ window.CracktroDeck.slide({
     const ctx = cv.getContext("2d");
     const runs = [];
     const days = DATA.daily.length;
+    // Horizontal stretch keeps the centred text block clear of the ring.
+    const SX = 1.85, SY = 0.94;
     DATA.daily.forEach(([, ok, fail], di) => {
       const n = ok + fail;
       for (let k = 0; k < n; k++) {
@@ -32,7 +35,7 @@ window.CracktroDeck.slide({
         ctx.globalAlpha = f === 0 ? 0 : p.ok ? 0.95 : 0.45;
         ctx.fillStyle = p.ok ? "#5fed83" : "#6e7681";
         ctx.beginPath();
-        ctx.arc(960 + r * Math.cos(a), 520 + r * Math.sin(a), p.ok ? 5 : 4, 0, 2 * Math.PI);
+        ctx.arc(960 + SX * r * Math.cos(a), 520 + SY * r * Math.sin(a), p.ok ? 5 : 4, 0, 2 * Math.PI);
         ctx.fill();
       }
       ctx.globalAlpha = 1;
@@ -46,7 +49,7 @@ window.CracktroDeck.slide({
       h("div", { class: "ti-veil", "aria-hidden": "true" }),
       h("div", { class: "kicker" }, "githubnext presents · a month of agentic workflows"),
       h("h1", {}, letters(TITLE, "l-grad")),
-      h("p", {}, "A TypeScript agent harness whose ", h("em", {}, "own agents test, improve and repair it"), "."),
+      h("p", { class: "ti-sub" }, "A TypeScript agent harness", h("br"), "whose ", h("em", {}, "own agents test, improve and repair it"), "."),
       h("div", { class: "ti-cue" }, "Press → to start"),
       measured("gh aw logs · one dot per run, clockwise by day · green = success")
     );
