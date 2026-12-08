@@ -14,7 +14,7 @@ import { scanTokens as scanPreferPGlobOverBashFind } from "./rules/prefer-p-glob
 import { scanTokens as scanNoInvalidAgentFields } from "./rules/no-invalid-agent-fields.js";
 import { scanTokens as scanNoHeterogeneousParallel } from "./rules/no-heterogeneous-parallel.js";
 
-const ignoredDirectories = new Set([".git", "node_modules"]);
+const ignoredDirectories = new Set([".git", "node_modules", ".agents", ".cracktro-work", "_cracktro-site", "cracktro"]);
 const tokenRules = [scanDefineToolArgCount, scanAgentsMustBeObject, scanNoObjectLiteralRecord, scanRepairNoArgs, scanAddonOrder, scanNoImplicitAnyInToolHandler, scanPreferPGlobOverBashFind, scanNoInvalidAgentFields, scanNoHeterogeneousParallel];
 
 function tokenize(source) {
