@@ -212,7 +212,22 @@ The loop stops when `done` is true, after `max` rounds, or after
 
 The rig primitives mirror the Claude Code dynamic-workflow globals (`meta`,
 `args`, `agent`, `parallel`, `pipeline`, `phase`, `log`, `budget`, nested
-`workflow`). See [Converting Claude dynamic workflows to rig](claude-workflow-conversion.md)
+`workflow`). Quick lookup for a Claude dynamic-workflow user:
+
+| Claude dynamic workflow | Rig (`workflow({ meta, input, body })`) |
+| --- | --- |
+| `meta` | `meta` option |
+| `args` | `input` schema, read as `body({ input })` |
+| `agent(prompt)` / `agent(prompt, { schema })` | `call.text(prompt)` / `call.json(prompt, schema)` |
+| `parallel`, `pipeline`, `phase`, `log`, `budget` | same names on the `body` context (`budget` counts agent calls, not tokens) |
+| nested `workflow(ref, args)` | `call.workflow(child, args)` |
+| `{ model: "sonnet" }` | `{ model: "claude-sonnet-4-5" }` with `anthropicEngine()` |
+
+A Rig call with no `model` sends `"small"`, not the session's Claude model, and
+the Anthropic API rejects it (`call` then returns `null`). Pass a Claude model id
+on every agent or call when running on `anthropicEngine()`.
+
+See [Converting Claude dynamic workflows to rig](claude-workflow-conversion.md)
 for the full mapping, schema translation table, and behavior differences.
 
 ## Example programs
