@@ -1,0 +1,203 @@
+{
+ "repository": "githubnext/rig",
+ "window": {
+  "start": "2026-11-09T09:02:46.563Z",
+  "end": "2026-12-09T09:02:46.563Z"
+ },
+ "runId": "48266547846",
+ "runAttempt": "1",
+ "runUrl": "https://github.com/githubnext/rig/actions/runs/48266547846",
+ "strategy": "tag-canonicalization-greedy-set-cover",
+ "strategyDescription": "A model assigns 3 open-vocabulary concern tags per PR (batches of 8, title plus 200-char URL-stripped body excerpt). One call canonicalizes the global tag vocabulary. TypeScript then runs greedy maximum-coverage: repeatedly picks the canonical tag covering the most still-uncovered PRs (size 2..40% of corpus), assigns those PRs to it and removes them; leftover PRs are unclassified. One call per cluster names it. 17 model calls.",
+ "nearestPriorStrategy": "closed-vocabulary-facet-extraction-area-partition (45361254701-1) and open-vocabulary-component-graph-label-propagation (46245325031-1)",
+ "noveltyRationale": "Facet extraction used a closed vocabulary and partitioned by one area; component propagation built a graph and propagated labels. Here tags are open-vocabulary, merged by a global canonicalization pass, and the partition comes from an iterative greedy set-cover over tags with a size cap, so each cluster is defined by one explicit shared tag and removal of covered PRs prevents multi-label overlap.",
+ "historyConsulted": [
+  "37680026048-1",
+  "38039912415-2",
+  "38126880290-1",
+  "40477786734-1",
+  "40661045982-1",
+  "45005503491-1",
+  "45361254701-1",
+  "45553032858-1",
+  "45581461634-1",
+  "45771811713-1",
+  "45970215617-1",
+  "46128492209-1",
+  "46245325031-1",
+  "46386695563-1",
+  "46612481419-1",
+  "46846850047-1",
+  "47071969616-1",
+  "47302690395-1",
+  "47501999428-1",
+  "47630851600-1",
+  "47785748257-1",
+  "48025133675-1"
+ ],
+ "attempts": [
+  {
+   "attempt": 1,
+   "file": "/tmp/gh-aw/agent/pr-tag-setcover.ts",
+   "source": "import { agent, s, workflow } from \"rig\";\nimport { readFileSync } from \"node:fs\";\n\ntype Pr = { number: number; title: string; body?: string };\n\n// Agent role: tag each PR with open-vocabulary concern tags ordered from most to least specific.\nconst tagPrs = agent({\n  name: \"tagPrs\",\n  model: \"small\",\n  input: s.object({ prs: s.string }),\n  output: s.object({ items: s.array(s.object({ pr: s.int, tags: s.array(s.string) })) }),\n  instructions:\n    \"Each line is 'number | title | excerpt'. For EVERY PR give 3 short lowercase concern tags (1-3 words each) naming the engineering concern or subsystem it addresses, e.g. 'ci reliability', 'sample catalog'. Ignore dates, versions and bot boilerplate. Return each PR number exactly once.\",\n});\n\n// Agent role: map synonymous tags onto one canonical tag.\nconst canonTags = agent({\n  name: \"canonTags\",\n  model: \"small\",\n  input: s.object({ tags: s.string }),\n  output: s.object({ items: s.array(s.object({ tag: s.string, canonical: s.string })) }),\n  instructions:\n    \"Each line is 'tag | count'. Map every tag to a canonical tag, reusing the same canonical string for tags that mean the same concern, and keeping distinct concerns distinct. Return every listed tag exactly once, copied verbatim.\",\n});\n\n// Agent role: name one cluster of PRs.\nconst describeCluster = agent({\n  name: \"describeCluster\",\n  model: \"small\",\n  input: s.object({ members: s.string }),\n  output: s.object({ label: s.string, summary: s.string }),\n  instructions:\n    \"Each line is 'number | title | tag'. Return a short thematic label (max 6 words) and a one-sentence summary grounded only in these members.\",\n});\n\nconst clean = (t = \"\") => t.replace(/https?:\\S+/g, \"\").replace(/[#>*|`]/g, \" \").replace(/\\s+/g, \" \").trim();\nconst norm = (t: string) => t.toLowerCase().replace(/[^a-z0-9 ]+/g, \" \").replace(/\\s+/g, \" \").trim();\nconst need = <T>(v: T | null | undefined, what: string): T => {\n  if (v === null || v === undefined) throw new Error(`missing ${what}`);\n  return v;\n};\n\n// Workflow role: model tags PRs, model canonicalizes tags, TypeScript greedy set cover builds the partition.\nexport default workflow({\n  meta: {\n    name: \"tag-greedy-set-cover\",\n    description: \"Open-vocabulary tags, canonicalization, then greedy maximum-coverage selection of tags as themes\",\n    phases: [\"Tag\", \"Canonicalize\", \"Cover\", \"Describe\", \"Validate\"],\n  },\n  body: async ({ call, phase }) => {\n    const corpus = JSON.parse(readFileSync(\"/tmp/gh-aw/agent/merged-prs.json\", \"utf8\"));\n    const prs: Pr[] = [...corpus.prs].sort((a: Pr, b: Pr) => a.number - b.number);\n    const byNum = new Map(prs.map((p) => [p.number, p]));\n    if (prs.length < 4 || byNum.size !== prs.length) throw new Error(\"bad corpus\");\n    let calls = 0;\n\n    phase(\"Tag\");\n    const batches: Pr[][] = [];\n    for (let i = 0; i < prs.length; i += 8) batches.push(prs.slice(i, i + 8));\n    const raw = new Map<number, string[]>();\n    for (let g = 0; g < batches.length; g += 3) {\n      const grp = batches.slice(g, g + 3);\n      const res = await Promise.all(\n        grp.map((b, i) => {\n          calls++;\n          return call(tagPrs, { prs: b.map((p) => `${p.number} | ${p.title} | ${clean(p.body).slice(0, 200)}`).join(\"\\n\") }, { label: `tag${g + i}` });\n        }),\n      );\n      res.forEach((r, i) => {\n        const want = new Set(grp[i].map((p) => p.number));\n        for (const it of need(r, `tag batch ${g + i}`).items) {\n          const tags = [...new Set(it.tags.map(norm).filter(Boolean))];\n          if (!want.delete(it.pr) || tags.length === 0) throw new Error(`bad tag item ${it.pr}`);\n          raw.set(it.pr, tags);\n        }\n        if (want.size) throw new Error(`incomplete tag batch ${g + i}`);\n      });\n    }\n\n    phase(\"Canonicalize\");\n    const freq = new Map<string, number>();\n    raw.forEach((ts) => ts.forEach((t) => freq.set(t, (freq.get(t) ?? 0) + 1)));\n    const listed = [...freq.keys()].sort();\n    calls++;\n    const canonRes = need(await call(canonTags, { tags: listed.map((t) => `${t} | ${freq.get(t)}`).join(\"\\n\") }, { label: \"canon\" }), \"canonicalization\");\n    const canon = new Map<string, string>();\n    for (const it of canonRes.items) {\n      const t = norm(it.tag);\n      const c = norm(it.canonical);\n      if (!freq.has(t) || canon.has(t) || !c) throw new Error(`bad canonical mapping ${it.tag}`);\n      canon.set(t, c);\n    }\n    if (canon.size !== freq.size) throw new Error(\"incomplete canonicalization\");\n    const prTags = new Map<number, string[]>(prs.map((p) => [p.number, [...new Set(raw.get(p.number)!.map((t) => canon.get(t)!))]]));\n\n    phase(\"Cover\");\n    const cap = Math.floor(prs.length * 0.4);\n    const uncovered = new Set(prs.map((p) => p.number));\n    const picked: { tag: string; prs: number[] }[] = [];\n    for (;;) {\n      const gain = new Map<string, number[]>();\n      for (const n of uncovered) for (const t of prTags.get(n)!) gain.set(t, [...(gain.get(t) ?? []), n]);\n      const best = [...gain.entries()]\n        .filter(([, m]) => m.length >= 2 && m.length <= cap)\n        .sort((a, b) => b[1].length - a[1].length || a[0].localeCompare(b[0]))[0];\n      if (!best) break;\n      const members = [...best[1]].sort((a, b) => a - b);\n      members.forEach((n) => uncovered.delete(n));\n      picked.push({ tag: best[0], prs: members });\n    }\n    const unclassified = [...uncovered]\n      .sort((a, b) => a - b)\n      .map((pr) => ({ pr, reason: \"None of its canonical tags was shared with at least one other uncovered PR during greedy coverage\" }));\n    if (calls + picked.length > 38) throw new Error(\"call budget exceeded\");\n\n    phase(\"Describe\");\n    const desc: { label: string; summary: string }[] = [];\n    for (let g = 0; g < picked.length; g += 3) {\n      const out = await Promise.all(\n        picked.slice(g, g + 3).map((c, i) => {\n          calls++;\n          return call(describeCluster, { members: c.prs.map((n) => `${n} | ${byNum.get(n)!.title} | ${c.tag}`).join(\"\\n\") }, { label: `describe${g + i}` });\n        }),\n      );\n      out.forEach((d, i) => desc.push(need(d, `description ${g + i}`)));\n    }\n    const clusters = picked\n      .map((c, i) => {\n        if (!desc[i].label.trim() || !desc[i].summary.trim()) throw new Error(\"empty label or summary\");\n        return { id: `t-${c.tag.replace(/ /g, \"-\")}`, tag: c.tag, label: desc[i].label.trim(), summary: desc[i].summary.trim(), prs: c.prs, size: c.prs.length };\n      })\n      .sort((x, y) => y.size - x.size || x.id.localeCompare(y.id));\n\n    phase(\"Validate\");\n    const seen = new Set<number>();\n    for (const n of [...clusters.flatMap((c) => c.prs), ...unclassified.map((u) => u.pr)]) {\n      if (!byNum.has(n) || seen.has(n)) throw new Error(`invalid or duplicate PR ${n}`);\n      seen.add(n);\n    }\n    if (seen.size !== prs.length) throw new Error(\"incomplete coverage\");\n    if (new Set(clusters.map((c) => c.id)).size !== clusters.length) throw new Error(\"duplicate cluster id\");\n\n    return {\n      repository: corpus.repository,\n      window: corpus.window,\n      strategy: \"Model-assigned concern tags, model canonicalization, and TypeScript greedy maximum-coverage selection of tags as disjoint themes\",\n      totalPrs: prs.length,\n      modelCalls: calls,\n      clusters,\n      topThree: clusters.slice(0, 3).map((c) => c.id),\n      unclassified,\n    };\n  },\n});\n",
+   "sha256": "32f78af6d9d2cbad07901daf8ccb05990baf6edc86bb0dec14914b82cd756cc0",
+   "lint": "passed",
+   "typecheck": "passed",
+   "execution": "succeeded (run_rig, 17 model calls)",
+   "errors": []
+  }
+ ],
+ "finalStatus": "success",
+ "validation": "Independent node check passed: window, 54/54 PRs covered once, known numbers, unique ids, nonempty clusters, size ranking and top three",
+ "clusters": [
+  {
+   "id": "t-documentation",
+   "tag": "documentation",
+   "label": "Rig documentation and samples updates",
+   "summary": "These documentation items cover Rig upkeep: new sample additions, header refreshes for rig.ts, repeated Claude dynamic-workflow compatibility improvements, and guidance on Gemini credentials, schemas, structured output, and a talk deck.",
+   "prs": [
+    734,
+    894,
+    906,
+    927,
+    949,
+    955,
+    961,
+    965,
+    973,
+    993,
+    1014,
+    1054,
+    1057
+   ],
+   "size": 13
+  },
+  {
+   "id": "t-ci-reliability",
+   "tag": "ci reliability",
+   "label": "CI and workflow reliability fixes",
+   "summary": "These PRs repair and harden CI and agentic workflows by fixing Copilot CLI installation, requiring integration coverage, pinning models and images, and adding an automated Actions failure-repair workflow along with the lint, timeout, and sample fixes it produced.",
+   "prs": [
+    888,
+    892,
+    914,
+    915,
+    931,
+    934,
+    935,
+    938,
+    948,
+    978
+   ],
+   "size": 10
+  },
+  {
+   "id": "t-dependencies",
+   "tag": "dependencies",
+   "label": "Dependency updates and package feed configuration",
+   "summary": "These PRs bump npm packages (undici, fast-uri, vitest) and adjust dependency setup, including the Microsoft approved npm feed, agent runtime refreshes, benchmark dependency preparation, and staged Rig dependency resolution.",
+   "prs": [
+    751,
+    754,
+    770,
+    831,
+    886,
+    917,
+    947
+   ],
+   "size": 7
+  },
+  {
+   "id": "t-samples",
+   "tag": "samples",
+   "label": "Rig sample additions and header updates",
+   "summary": "These PRs are automated maintenance for the rig repo: four add batches of new rig samples (2026-11-24 to 2026-11-26), and two refresh the rig.ts agentic file-summary header.",
+   "prs": [
+    744,
+    926,
+    945,
+    954,
+    964,
+    998
+   ],
+   "size": 6
+  },
+  {
+   "id": "t-claude-compatibility",
+   "tag": "claude compatibility",
+   "label": "Claude compatibility improvements for rig",
+   "summary": "All five members concern making rig work with Claude: one covers the direct Anthropic SDK contract, and four are repeated \"[rig-claude]\" items on improving Claude dynamic-workflow compatibility.",
+   "prs": [
+    891,
+    941,
+    981,
+    990,
+    1012
+   ],
+   "size": 5
+  },
+  {
+   "id": "t-model-selection",
+   "tag": "model selection",
+   "label": "Model selection fixes and updates",
+   "summary": "These items address model selection issues, including Pi judge reasoning effort for Copilot Responses, incomplete decomposition benchmark runs, a retired Sonnet model in integration samples, and acceptance of router-selected models in Pi integration results.",
+   "prs": [
+    893,
+    924,
+    933,
+    940
+   ],
+   "size": 4
+  },
+  {
+   "id": "t-copilot-sdk",
+   "tag": "copilot sdk",
+   "label": "Copilot SDK migration and integration",
+   "summary": "These PRs update Rig for the Microsoft Copilot SDK v2 and gh-aw v1.4.0, fix the SDK driver's tool definitions, and expose a bounded Rig runner to Monthly PR Clusters.",
+   "prs": [
+    905,
+    916,
+    923
+   ],
+   "size": 3
+  },
+  {
+   "id": "t-permissions",
+   "tag": "permissions",
+   "label": "Permissions in benchmark and fixtures",
+   "summary": "Both items deal with permissions: clarifying subprocess requirements for the decomposition benchmark and fixing temporary-directory permissions for the Codex fixture.",
+   "prs": [
+    946,
+    950
+   ],
+   "size": 2
+  },
+  {
+   "id": "t-sample-runner",
+   "tag": "sample runner",
+   "label": "Sample runner execution fixes",
+   "summary": "Both items fix problems that stop Rig sample programs from running correctly under the sample runner: one makes the Dockerfile audit sample runnable by the daily sampler, and the other fixes stdin execution of the fixture generator sample.",
+   "prs": [
+    932,
+    977
+   ],
+   "size": 2
+  }
+ ],
+ "unclassified": [
+  {
+   "pr": 890,
+   "reason": "None of its canonical tags was shared with at least one other uncovered PR during greedy coverage"
+  },
+  {
+   "pr": 910,
+   "reason": "None of its canonical tags was shared with at least one other uncovered PR during greedy coverage"
+  }
+ ],
+ "lessonsForNextRun": [
+  "run_rig succeeded first try; lint, typecheck, sha256 run as single node/bash commands; chained commands and python are denied; build records via .cjs created with the create tool.",
+  "Tag set-cover produced a broad 'documentation' cluster (13) mixing samples, headers, Claude compat and docs because generic tags win greedy coverage; the 40% cap did not prevent it. Penalize generic tags or prefer specific tags first.",
+  "Greedy cover split sample/header bot PRs across 't-documentation' and 't-samples'; tag canonicalization left near-synonyms apart.",
+  "No measured comparison with other strategies was made."
+ ]
+}
