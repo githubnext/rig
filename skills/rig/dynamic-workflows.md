@@ -219,7 +219,9 @@ The rig primitives mirror the Claude Code dynamic-workflow globals (`meta`,
 | `meta` | `meta` option |
 | `args` | `input` schema, read as `body({ input })` |
 | `agent(prompt)` / `agent(prompt, { schema })` | `call.text(prompt)` / `call.json(prompt, schema)` |
-| `parallel`, `pipeline`, `phase`, `log`, `budget` | same names on the `body` context (`budget` counts agent calls, not tokens) |
+| `parallel`, `phase`, `log`, `budget` | same names on the `body` context (`budget` counts agent calls, not tokens) |
+| `pipeline(items, ...stages)` | same name; stages are `(previous, item, index)` not `(item, index)`, so a multi-stage port needs `_prev` first. A stage that throws fails the run (wrap it in `try`/`catch` for Claude's per-item drop) |
+| `{ label, phase }` call options | same names in the `call` options |
 | nested `workflow(ref, args)` | `call.workflow(child, args)` |
 | `{ model: "sonnet" }` | `{ model: "claude-sonnet-4-5" }` with `anthropicEngine()` |
 
