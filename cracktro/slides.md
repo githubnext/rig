@@ -304,13 +304,13 @@ devices: direct-labels, highlight, evidence-drill
 
 #### Rank
 
-total: 72.7
-scores: thesis 2, arc 3, focus 3, encoding 2, evidence 1, voice 2, memorability 2
-fingerprint: 9eaa887e9e15
+total: 86.4
+scores: thesis 3, arc 3, focus 2, encoding 2, evidence 3, voice 3, memorability 2
+fingerprint: eae7142c4f97
 rubric: 1
 ranked: 2026-12-10
-why: The examples change schemas, so they demonstrate a recurring validation boundary, not one unchanged contract.
-fix: Direct labels: Add context and specialists without dropping validation.
+why: Accurate guaranteed-versus-requested ledger builds row by row to the await researcher peak.
+fix: Accent only the split specialist row at the peak and replace release tiles with one line.
 
 ### Declare the shape. Get checked data. {#sample-contract}
 
