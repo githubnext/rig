@@ -419,7 +419,7 @@ fix: Direct labeling: Rig's workflows test it, improve it, and keep it running.
 
 #### Summary
 
-One repair loop ran about three times as often as the next workflow, 29.6% of the downloaded workflow runs, a measure of activity rather than successful fixes or impact.
+One repair loop ran about three times as often as the next workflow, 29.6% of the downloaded workflow runs, yet only 21 of its 150 runs succeeded: activity is not impact.
 
 #### Keywords
 
@@ -428,11 +428,11 @@ runs, repair, denominator, unit chart, workflow volume, gh aw logs, show evidenc
 #### Captions
 
 - How busy was the fleet?
-- We downloaded 506 runs with artifacts. Each square is one of those runs, including failures. That's the denominator for this view, not every Actions run.
+- We downloaded 506 runs with artifacts, one cell each, one row per workflow. That's the denominator here, not every Actions run.
 - Which workflow was busiest?
-- Action Failure Repair, in green: about three times the runs of the next workflow, the Skills Reviewer. Then come the benchmark and PR clusters.
-- So how much of the month was Repair?
-- 29.6 percent of downloaded runs. But activity isn't impact: those runs include failures, not successful fixes. First, let's see the outage that shaped this month.
+- Action Failure Repair, in green: 29.6 percent of downloaded runs, about three times the next workflow, the Skills Reviewer.
+- All that repair activity. Did it work?
+- Mostly not. Only 21 of those 150 runs succeeded. Busy isn't fixed. First, let's see the outage that shaped this month.
 
 #### Reading
 
@@ -441,7 +441,7 @@ deck
 #### Visualization
 
 slide-type: data
-analytical-intent: part-to-whole
+analytical-intent: ranking, part-to-whole
 narrative-pattern: contextualization, reveal
 techniques: unit-chart, big-number
 composition: single
