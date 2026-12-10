@@ -1193,13 +1193,13 @@ devices: annotation, direct-labels, reference-line, perspective, evidence-drill
 
 #### Rank
 
-total: 56.1
-scores: thesis 1, arc 2, focus 2, encoding 2, evidence 1, voice 2, memorability 2
-fingerprint: 42b564003148
+total: 81.8
+scores: thesis 3, arc 2, focus 2, encoding 3, evidence 2, voice 3, memorability 2
+fingerprint: 45dfa43965c5
 rubric: 1
 ranked: 2026-12-10
-why: Token bars disappear, and the displayed values don't support identical bills.
-fix: Measured chart: The release agent picked a version in one turn on six successful runs.
+why: True measured finding with zero-baseline bars then a zoom on the 270-token spread and a one-turn mechanism; subtitle spoils the zoom and limits are unstated.
+fix: Hold the range until the zoom, add flow icons and a limits line.
 
 ### The fleet {#the-fleet}
 
