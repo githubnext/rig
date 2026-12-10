@@ -203,13 +203,13 @@ devices: highlight, evidence-drill
 
 #### Rank
 
-total: 71.2
-scores: thesis 3, arc 2, focus 1, encoding 2, evidence 2, voice 3, memorability 2
-fingerprint: 1a04e2fbcd49
+total: 86.4
+scores: thesis 3, arc 3, focus 2, encoding 2, evidence 3, voice 3, memorability 2
+fingerprint: b288dee22491
 rubric: 1
 ranked: 2026-12-10
-why: Dense code and four prose cards bury the validation payoff.
-fix: Code-to-consequence split: Rig returns a checked value or an error.
+why: Schema, two rejected replies, one typed reply and repair form an accurate arc matching rig.ts.
+fix: Draw replies through a schema gate with a repair loop and trim the final step below 120 words.
 
 ### Grow the program. Keep every contract. {#rig-parts}
 
