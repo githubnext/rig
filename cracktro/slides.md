@@ -27,6 +27,16 @@ slide-type: title
 techniques: unit-chart
 animation: ambient
 
+#### Rank
+
+total: 71.2
+scores: thesis 2, arc 1, focus 3, encoding 2, evidence 2, voice 3, memorability 3
+fingerprint: f1840fe85a26
+rubric: 1
+ranked: 2026-12-10
+why: The run ring shows activity and success but does not build to the self-testing twist.
+fix: Staged reveal: Rig's own agents test, improve, and repair it.
+
 ### What is Rig {#what-is-rig}
 
 #### Summary
@@ -45,6 +55,16 @@ introduction, basics, overview, harness, typed agent
 #### Visualization
 
 slide-type: header
+
+#### Rank
+
+total: 47.4
+scores: thesis 1, arc 2, focus 1, encoding 2, evidence -, voice 1, memorability 1
+fingerprint: 09db989f1ca0
+rubric: 1
+ranked: 2026-12-10
+why: Bright agenda overpowers the question; captions preview a different order.
+fix: Selective highlight: Rig turns agent instructions into typed calls.
 
 ### Rig is a harness as a skill {#rig-skill}
 
@@ -77,6 +97,16 @@ composition: juxtaposed
 animation: progressive-reveal
 devices: highlight, evidence-drill
 
+#### Rank
+
+total: 69.7
+scores: thesis 3, arc 2, focus 2, encoding 2, evidence 2, voice 1, memorability 2
+fingerprint: 7a7ce2ea1133
+rubric: 1
+ranked: 2026-12-10
+why: The file tree and cards repeat information; captions repeat the steps.
+fix: Trace across panels: One skill install gives agents the instructions and runtime.
+
 ### Agents write Rig, then run it {#rig-in-workflows}
 
 #### Summary
@@ -107,6 +137,16 @@ techniques: flow-diagram, big-number
 composition: sequential
 animation: playhead, progressive-reveal
 devices: evidence-drill
+
+#### Rank
+
+total: 66.7
+scores: thesis 2, arc 2, focus 1, encoding 2, evidence 3, voice 2, memorability 2
+fingerprint: a867e4a81967
+rubric: 1
+ranked: 2026-12-10
+why: Adoption and checked JSON compete as takeaways.
+fix: Rescaled big number: 13 of this repo's 16 workflows use or change Rig.
 
 ### An agent is a typed function {#rig-agent}
 
@@ -139,6 +179,16 @@ composition: juxtaposed
 animation: progressive-reveal
 devices: highlight, evidence-drill
 
+#### Rank
+
+total: 71.2
+scores: thesis 3, arc 2, focus 1, encoding 2, evidence 2, voice 3, memorability 2
+fingerprint: 1a04e2fbcd49
+rubric: 1
+ranked: 2026-12-10
+why: Dense code and four prose cards bury the validation payoff.
+fix: Code-to-consequence split: Rig returns a checked value or an error.
+
 ### Six parts cover most programs {#rig-parts}
 
 #### Summary
@@ -167,6 +217,16 @@ techniques: table, code-listing
 composition: single
 animation: progressive-reveal
 
+#### Rank
+
+total: 25.8
+scores: thesis 1, arc 0, focus 0, encoding 2, evidence 1, voice 1, memorability 0
+fingerprint: ea2f2141c1c8
+rubric: 1
+ranked: 2026-12-10
+why: Six dense rows are an inventory without an arc or takeaway.
+fix: Transform pipeline: Keep the typed contract as the review grows into a workflow.
+
 ### Rig in code {#rig-samples}
 
 #### Summary
@@ -185,6 +245,16 @@ samples, syntax, catalog, typed agent, prompt template, invocation, composition
 #### Visualization
 
 slide-type: header
+
+#### Rank
+
+total: 64.9
+scores: thesis 1, arc 2, focus 3, encoding 2, evidence -, voice 3, memorability 1
+fingerprint: 0074c9312a19
+rubric: 1
+ranked: 2026-12-10
+why: The generic heading and topic cards orient the audience but don't preview the answer.
+fix: Transform pipeline: Build a workflow from one checked agent.
 
 ### Declare the shape. Call the agent. {#sample-contract}
 
@@ -217,6 +287,16 @@ composition: juxtaposed
 animation: progressive-reveal
 devices: evidence-drill
 
+#### Rank
+
+total: 66.7
+scores: thesis 2, arc 2, focus 2, encoding 2, evidence 2, voice 3, memorability 1
+fingerprint: e22f8b90fe3f
+rubric: 1
+ranked: 2026-12-10
+why: The code's checked result is described rather than shown.
+fix: Code-to-consequence split: Declare the shape; get checked data back.
+
 ### Prompt templates carry intent {#sample-intents}
 
 #### Summary
@@ -247,6 +327,16 @@ techniques: code-listing
 composition: sequential
 animation: progressive-reveal
 devices: evidence-drill
+
+#### Rank
+
+total: 69.7
+scores: thesis 2, arc 2, focus 2, encoding 2, evidence 2, voice 3, memorability 2
+fingerprint: e9858dc3f3a2
+rubric: 1
+ranked: 2026-12-10
+why: The key distinction between requesting and executing a tool lands in a footnote.
+fix: Boundary map: Request shell work without running it in Rig.
 
 ### Keep the contract. Add a specialist. {#sample-compose}
 
@@ -279,6 +369,16 @@ composition: juxtaposed
 animation: progressive-reveal
 devices: evidence-drill
 
+#### Rank
+
+total: 75.8
+scores: thesis 2, arc 3, focus 2, encoding 2, evidence 2, voice 3, memorability 2
+fingerprint: 4122a2960dbf
+rubric: 1
+ranked: 2026-12-10
+why: The uneven code panels make readers infer the difference in control flow.
+fix: Swimlane hand-off: Delegate when useful; use await when order matters.
+
 ### The setting {#the-setting}
 
 #### Summary
@@ -297,6 +397,16 @@ context, scale, fleet, overview, inventory
 #### Visualization
 
 slide-type: header
+
+#### Rank
+
+total: 61.4
+scores: thesis 2, arc 2, focus 1, encoding 2, evidence -, voice 3, memorability 1
+fingerprint: a22e8d86d335
+rubric: 1
+ranked: 2026-12-10
+why: Bright navigation cards overpower the low-contrast framing question.
+fix: Direct labeling: Rig's workflows test it, improve it, and keep it running.
 
 ### A month, 506 agent runs, one small harness {#context}
 
@@ -327,6 +437,16 @@ narrative-pattern: contextualization
 techniques: big-number, bar-chart
 composition: dashboard
 animation: progressive-reveal
+
+#### Rank
+
+total: 65.2
+scores: thesis 2, arc 1, focus 1, encoding 3, evidence 2, voice 3, memorability 2
+fingerprint: ca56b2250263
+rubric: 1
+ranked: 2026-12-10
+why: Count-ups momentarily contradict the headline, and four KPIs compete with Repair's outlier.
+fix: Measured chart: Repair accounted for nearly 30% of Rig's 506 workflow runs.
 
 ### Two weeks of grey, then the fleet woke up {#outage}
 
@@ -359,6 +479,16 @@ composition: single
 animation: progressive-reveal
 devices: annotation, highlight
 
+#### Rank
+
+total: 78.8
+scores: thesis 2, arc 2, focus 2, encoding 3, evidence 2, voice 3, memorability 3
+fingerprint: 9d11b3b35104
+rubric: 1
+ranked: 2026-12-10
+why: The title's gray conflicts with install failure red; workflow mix changed between periods.
+fix: Anomaly pattern: After the CLI outage, workflow success rose from 10% to 53%.
+
 ### Sixteen workflows, fifteen ran {#inventory}
 
 #### Summary
@@ -389,6 +519,16 @@ techniques: table, timeline
 composition: juxtaposed
 animation: progressive-reveal
 
+#### Rank
+
+total: 42.4
+scores: thesis 2, arc 0, focus 0, encoding 2, evidence 2, voice 2, memorability 1
+fingerprint: 5c5a0934cba0
+rubric: 1
+ranked: 2026-12-10
+why: Static clock and dense cards obscure the sole idle workflow.
+fix: Stepped timeline: Rig automates three jobs, and 15 of its 16 workflows ran.
+
 ### A taut line carries the load {#spark}
 
 #### Notes
@@ -414,6 +554,16 @@ slide-type: concept
 techniques: illustration
 animation: ambient
 
+#### Rank
+
+total: 45.5
+scores: thesis 2, arc 1, focus 1, encoding 1, evidence 1, voice 2, memorability 2
+fingerprint: ccd6b435eebc
+rubric: 1
+ranked: 2026-12-10
+why: Overlapping lines obscure the taut/slack distinction; narration overclaims merge outcomes.
+fix: Juxtaposed contrast: Give each agent one file and one job.
+
 ### Rig tests itself {#rig-tests-itself}
 
 #### Summary
@@ -432,6 +582,16 @@ tests, integration tests, engines, benchmarks, reports
 #### Visualization
 
 slide-type: header
+
+#### Rank
+
+total: 61.4
+scores: thesis 2, arc 2, focus 1, encoding 2, evidence -, voice 2, memorability 2
+fingerprint: 1b95be354b01
+rubric: 1
+ranked: 2026-12-10
+why: Agenda cards dominate; labels don't show the shift from passing tests to using reports.
+fix: Direct labels and muted context: Rig tests itself, but who uses the results?
 
 ### Read-only agent, assert in plain code, write nothing {#run-flow}
 
@@ -464,6 +624,16 @@ composition: sequential
 animation: playhead
 devices: evidence-drill
 
+#### Rank
+
+total: 78.8
+scores: thesis 3, arc 2, focus 2, encoding 3, evidence 2, voice 1, memorability 3
+fingerprint: dffba9705dce
+rubric: 1
+ranked: 2026-12-10
+why: The run strip tells a second story that captions ignore; scope no-write to this fixture.
+fix: Boundary map: The agent runs the test; Node decides whether it passes.
+
 ### One fixture, four engines: only Codex ran green from day one {#engine-race}
 
 #### Summary
@@ -494,6 +664,16 @@ techniques: calendar-heatmap, small-multiples
 composition: juxtaposed
 animation: progressive-reveal
 devices: direct-labels, evidence-drill
+
+#### Rank
+
+total: 81.8
+scores: thesis 3, arc 2, focus 2, encoding 3, evidence 2, voice 2, memorability 3
+fingerprint: 6f64318e3439
+rubric: 1
+ranked: 2026-12-10
+why: Daily cells and all-run totals silently use different denominators.
+fix: Side-by-side race: Only Codex passed in the first 14 days of the same test.
 
 ### Two reports, then sixteen clean exits with nothing filed {#decomp-bench}
 
@@ -526,6 +706,16 @@ composition: panels
 animation: staged-transition
 devices: evidence-drill
 
+#### Rank
+
+total: 40.9
+scores: thesis 1, arc 2, focus 1, encoding 1, evidence 0, voice 1, memorability 3
+fingerprint: 6da8f2e52bb9
+rubric: 1
+ranked: 2026-12-10
+why: The title and arrow say 16; the final card says 14.
+fix: Stepped timeline with reconciled counts: The benchmark exited cleanly without filing a report.
+
 ### Sixteen reports; a person closed two, the next report closed the rest {#sample-report}
 
 #### Summary
@@ -557,6 +747,16 @@ composition: single
 animation: staged-transition
 devices: highlight
 
+#### Rank
+
+total: 68.2
+scores: thesis 1, arc 3, focus 2, encoding 2, evidence 1, voice 3, memorability 3
+fingerprint: fd937c7be176
+rubric: 1
+ranked: 2026-12-10
+why: The open issue contradicts the claim that the next report closed the rest.
+fix: Drillable unit chart: A maintainer closed two daily sample reports as completed.
+
 ### A digest only its successor closed {#summaries}
 
 #### Summary
@@ -587,6 +787,16 @@ techniques: unit-chart, big-number
 composition: juxtaposed
 animation: progressive-reveal
 
+#### Rank
+
+total: 39.4
+scores: thesis 2, arc 0, focus 1, encoding 1, evidence 1, voice 2, memorability 2
+fingerprint: b0e3050ef43d
+rubric: 1
+ranked: 2026-12-10
+why: Four simultaneous KPIs give the finding no reveal; closure does not prove use.
+fix: Drillable unit chart: The digest filed 16 summaries; none were closed as completed.
+
 ### Rig improves itself {#rig-improves-itself}
 
 #### Summary
@@ -605,6 +815,16 @@ pull requests, improvements, code changes, merges, samples
 #### Visualization
 
 slide-type: header
+
+#### Rank
+
+total: 57.9
+scores: thesis 2, arc 2, focus 1, encoding 2, evidence -, voice 2, memorability 1
+fingerprint: d68899b78fd2
+rubric: 1
+ranked: 2026-12-10
+why: Bright agenda cards overpower the question, and hands-free framing overclaims.
+fix: Selective highlight: Rig proposes its own fixes. What makes it through?
 
 ### Eight small patches merged, then one open PR paused the loop {#claude-compat}
 
@@ -637,6 +857,16 @@ composition: single
 animation: staged-transition
 devices: annotation, evidence-drill
 
+#### Rank
+
+total: 69.7
+scores: thesis 2, arc 3, focus 2, encoding 2, evidence 0, voice 3, memorability 3
+fingerprint: 30af166a52bf
+rubric: 1
+ranked: 2026-12-10
+why: The visual shows seven merge times and an eighth PR still open, not eight merges.
+fix: Event timeline with drill-in: One open PR paused the compatibility fixer for six days.
+
 ### Nine runs, three PRs: the 10% gate decides, not the schedule {#header-chain}
 
 #### Summary
@@ -666,6 +896,16 @@ narrative-pattern: journey
 techniques: timeline, flow-diagram
 composition: sequential
 animation: progressive-reveal
+
+#### Rank
+
+total: 62.1
+scores: thesis 2, arc 2, focus 1, encoding 2, evidence 2, voice 2, memorability 2
+fingerprint: 5e724fc08741
+rubric: 1
+ranked: 2026-12-10
+why: Dense flow and SHAs obscure a result driven by more than the 10% gate.
+fix: Funnel with evidence strip: Three of nine header runs opened PRs; all three merged.
 
 ### 12 runs, 69% of all tokens, 21 samples {#task-generator}
 
@@ -698,6 +938,16 @@ composition: single
 animation: progressive-reveal
 devices: pictograms
 
+#### Rank
+
+total: 59.1
+scores: thesis 1, arc 2, focus 1, encoding 2, evidence 2, voice 2, memorability 3
+fingerprint: 76edaedfdb0a
+rubric: 1
+ranked: 2026-12-10
+why: The headline lists numbers, and three panels compete; the per-sample figure is an average.
+fix: Rescaled big number: The task generator used 69% of fleet tokens to produce 21 merged samples.
+
 ### Asked for tools it never had: 6 noops {#rule-miner}
 
 #### Summary
@@ -729,6 +979,16 @@ composition: juxtaposed
 animation: progressive-reveal
 devices: evidence-drill
 
+#### Rank
+
+total: 57.6
+scores: thesis 3, arc 1, focus 0, encoding 1, evidence 2, voice 3, memorability 3
+fingerprint: 5eb398ba171d
+rubric: 1
+ranked: 2026-12-10
+why: Six bright logs are clipped before the missing-tool diagnosis.
+fix: Code-to-consequence split: The rule miner obeyed its guardrail and produced zero rules.
+
 ### Rig keeps itself running {#rig-keeps-itself-running}
 
 #### Summary
@@ -747,6 +1007,16 @@ operations, repair, review, release, maintenance
 #### Visualization
 
 slide-type: header
+
+#### Rank
+
+total: 57.9
+scores: thesis 2, arc 2, focus 1, encoding 2, evidence -, voice 2, memorability 1
+fingerprint: 3c6db7953869
+rubric: 1
+ranked: 2026-12-10
+why: Agenda cards overpower the question; the headline overstates autonomy.
+fix: Selective highlight: Permissions, timing and feedback shape what agent work lands.
 
 ### One fix, refused nine times {#repair-loop}
 
@@ -779,6 +1049,16 @@ composition: single
 animation: outcome-loop
 devices: annotation, evidence-drill
 
+#### Rank
+
+total: 74.2
+scores: thesis 3, arc 2, focus 1, encoding 2, evidence 2, voice 3, memorability 3
+fingerprint: 856a747c7056
+rubric: 1
+ranked: 2026-12-10
+why: The return path and 9x result are dim next to the rejection log.
+fix: Swimlane hand-off loop: A missing permission blocked the same repair nine times.
+
 ### A 12-minute review, a merge in seconds {#reviewer}
 
 #### Summary
@@ -810,6 +1090,16 @@ composition: single
 animation: progressive-reveal
 devices: annotation, evidence-drill
 
+#### Rank
+
+total: 68.2
+scores: thesis 2, arc 2, focus 1, encoding 2, evidence 2, voice 3, memorability 3
+fingerprint: 8ada2ca9f25d
+rubric: 1
+ranked: 2026-12-10
+why: Clock and axis disagree while the grid and log compete with the race.
+fix: Side-by-side race: PRs merged before 36 of 39 automated reviews arrived.
+
 ### The same 49 PRs, 6 to 13 clusters in a week {#pr-clusters}
 
 #### Summary
@@ -839,6 +1129,16 @@ narrative-pattern: rhythm
 techniques: flow-diagram, dot-plot
 composition: single
 animation: playhead
+
+#### Rank
+
+total: 56.1
+scores: thesis 3, arc 1, focus 1, encoding 1, evidence 2, voice 2, memorability 2
+fingerprint: f6584201bf24
+rubric: 1
+ranked: 2026-12-10
+why: The capture foregrounds a different 35-PR example instead of the fixed-input spread.
+fix: Dot plot: The same 49 PRs yielded 6 to 13 clusters.
 
 ### Six releases, six identical bills {#release-train}
 
@@ -870,6 +1170,16 @@ techniques: bar-chart, flow-diagram
 composition: sequential
 animation: morph
 
+#### Rank
+
+total: 56.1
+scores: thesis 1, arc 2, focus 2, encoding 2, evidence 1, voice 2, memorability 2
+fingerprint: 42b564003148
+rubric: 1
+ranked: 2026-12-10
+why: Token bars disappear, and the displayed values don't support identical bills.
+fix: Measured chart: The release agent picked a version in one turn on six successful runs.
+
 ### The fleet {#the-fleet}
 
 #### Summary
@@ -888,6 +1198,16 @@ fleet, hand-offs, guardrails, results, summary
 #### Visualization
 
 slide-type: header
+
+#### Rank
+
+total: 61.4
+scores: thesis 2, arc 2, focus 1, encoding 2, evidence -, voice 3, memorability 1
+fingerprint: 70cc9f066acf
+rubric: 1
+ranked: 2026-12-10
+why: Bright cards overpower the vague question.
+fix: Selective highlighting: Trace how agent work reaches a release.
 
 ### Reports became releases through a person {#handoffs}
 
@@ -919,6 +1239,16 @@ techniques: timeline, swimlane
 composition: superposed
 animation: progressive-reveal
 
+#### Rank
+
+total: 62.1
+scores: thesis 3, arc 1, focus 1, encoding 1, evidence 2, voice 3, memorability 3
+fingerprint: 7ae5faef4a16
+rubric: 1
+ranked: 2026-12-10
+why: Empty nodes and shortened traces obscure the hand-off; four cards compete with it.
+fix: Swimlane hand-off loop: The maintainer turned four agent reports into releases.
+
 ### The rules held against the fleet's own repairs {#guardrails}
 
 #### Summary
@@ -948,6 +1278,16 @@ techniques: table, big-number
 composition: single
 animation: progressive-reveal
 devices: evidence-drill
+
+#### Rank
+
+total: 40.9
+scores: thesis 2, arc 1, focus 1, encoding 1, evidence 0, voice 2, memorability 2
+fingerprint: 29b8c2fedddf
+rubric: 1
+ranked: 2026-12-10
+why: The capture shows zero dropped reviews against the callout's 36; the rows conflate controls and outcomes.
+fix: Code-to-consequence split: Guardrails stopped agent writes, even useful ones.
 
 ### A month of agents: 31 outputs kept {#results}
 
@@ -980,6 +1320,16 @@ composition: dashboard
 animation: progressive-reveal
 devices: highlight
 
+#### Rank
+
+total: 51.5
+scores: thesis 2, arc 1, focus 1, encoding 2, evidence 1, voice 2, memorability 2
+fingerprint: 89bf980d9cd9
+rubric: 1
+ranked: 2026-12-10
+why: Competing cards and unsettled counts obscure the 31 accepted outputs.
+fix: Measured chart: The fleet kept 31 of 85 outputs.
+
 ### 506 runs taught one thing: tighten the lines {#finale}
 
 #### Summary
@@ -1007,3 +1357,13 @@ slide-type: concept
 narrative-pattern: accumulation
 techniques: illustration
 animation: progressive-reveal
+
+#### Rank
+
+total: 42.4
+scores: thesis 2, arc 1, focus 1, encoding 1, evidence 1, voice 2, memorability 1
+fingerprint: 4b983f40f7ac
+rubric: 1
+ranked: 2026-12-10
+why: Four steps build a checklist, not a payoff; visible counts lack source and period.
+fix: Progressive reveal: Trigger reviews when PRs open, not after they merge.
