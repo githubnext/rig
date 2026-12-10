@@ -1,97 +1,95 @@
-// Coda: the interlude's rig returns; each next step, drawn from a measured gap, pulls one slack line taut
 window.CracktroDeck.slide({
   id: "finale",
   css: `
-    .fi { position: absolute; inset: 0; display: grid; align-content: center; gap: 30px; padding: 0 200px; }
-    .fi-cv { position: absolute; inset: 0; width: 100%; height: 100%; }
-    .fi h2 { position: relative; margin: 0; font: 700 76px/1.08 var(--display); font-variation-settings: "wght" 700, "wdth" var(--wdth); color: #f0f6fc; text-wrap: balance; }
-    .fi h2 em { font-style: normal; color: var(--ac); }
-    .fi ol { position: relative; margin: 0; padding: 0; list-style: none; display: grid; gap: 14px; max-width: 1380px; }
-    .fi li { display: grid; grid-template-columns: 56px 1fr; gap: 18px; align-items: baseline; padding: 14px 22px; border-radius: 14px; background: #0d1117d9; border: 1px solid #30363d; font: 500 28px/1.3 var(--sans); color: #6e7681; transition: color .4s, border-color .4s; }
-    .fi li b { font: 800 30px var(--mono); color: #30363d; transition: color .4s; }
-    .fi li small { display: block; font: 500 19px var(--mono); color: #6e7681; margin-top: 4px; }
-    .fi li.on { color: #e6edf3; border-color: #ff9bce88; }
-    .fi li.on b { color: #ff9bce; }
-    .fi-link { position: relative; font: 500 24px var(--mono); color: #9198a1; }
-    .fi-link a { color: var(--ac); }
-    @media (prefers-reduced-motion: reduce) { .fi li, .fi li b { transition: none; } }
+    .fi { position: absolute; inset: 100px 140px 150px; color: #e6edf3; }
+    .fi-kicker { font: 600 21px var(--mono); color: #9198a1; letter-spacing: .08em; }
+    .fi h2 { margin: 24px 0 52px; max-width: 1540px; font: 700 76px/1.1 var(--display); text-wrap: balance; }
+    .fi h2 em { color: var(--ac); font-style: normal; }
+    .fi-crossing { display: grid; grid-template-columns: 1fr 1.15fr 1fr; align-items: center; gap: 38px; min-height: 230px; }
+    .fi-bank { padding: 28px 0; border-top: 4px solid #6e7681; }
+    .fi-bank b { display: block; font: 700 37px/1.2 var(--display); }
+    .fi-bank span { display: block; margin-top: 14px; font: 500 25px/1.3 var(--sans); color: #9198a1; }
+    .fi-gap { border-bottom: 4px dashed var(--ac); padding: 0 0 28px; text-align: center; }
+    .fi-gap b { display: block; font: 800 72px/1 var(--display); color: var(--ac); }
+    .fi-gap span { display: block; margin-top: 12px; font: 500 25px/1.3 var(--sans); }
+    .fi-release { margin-top: 42px; }
+    .fi-release b { font: 700 45px/1.2 var(--display); color: var(--ac); }
+    .fi-release p { margin: 16px 0; font: 500 29px/1.3 var(--sans); }
+    .fi-release small { font: 500 20px var(--mono); color: #9198a1; }
+    .fi [data-at]:not(.on) { opacity: 0; visibility: hidden; }
+    .fi [data-at] { transition: opacity .35s; }
+    .fi-evidence { position: absolute; right: 140px; bottom: 106px; font: 500 21px/1.4 var(--sans); color: #c9d1d9; }
+    .fi-evidence summary { cursor: pointer; color: var(--ac); }
+    .fi-evidence:not([open]) > :not(summary) { display: none; }
+    .fi-evidence[open] { z-index: 5; width: 1400px; max-height: 720px; overflow-y: auto; padding: 28px 36px; border: 2px solid #30363d; border-radius: 16px; background: #0d1117; box-shadow: 0 12px 40px #0006; }
+    .fi-evidence p { margin: 14px 0; }
+    .fi-evidence a { color: var(--ac); }
+    @media (prefers-reduced-motion: reduce) { .fi [data-at] { transition: none; } }
   `,
-  build: ({ h, em, DATA, steps, sfx, fmt }) => {
+  build: ({ h, em, DATA, measured, sfx }) => {
     const { repair, reviewer } = DATA.wf;
-    const T = DATA.totals;
-    const next = [
-      [`Let repair hand off what it cannot push`, `${repair.publishFail} pushes refused for want of the workflows permission; fallback-as-issue is false, so none reached the repository`],
-      [`Review drafts, not merges`, `${reviewer.skipped} of ${reviewer.ran} reviews arrived after the merge; trigger on opened or on draft PRs`],
-      [`Wire the hand-off`, `reports reached Copilot only when the maintainer assigned them: ${DATA.handoffs.length} times, ${DATA.handoffs.length} releases`],
-      [`Schedule the sixteenth workflow`, `${T.defined} defined, ${T.ran} ran: the Gemini integration is dispatch-only and never ran; the other engines run daily`],
+    const period = `${DATA.window[0]} to ${DATA.window[1]}; snapshot ${DATA.snapshot}`;
+    const proof = [
+      ["repair-loop", "Repair", `${repair.publishFail} pushes refused for lack of workflows permission; fallback-as-issue was false, so those pushes did not reach the repository.`],
+      ["reviewer", "Review", `${reviewer.skipped} of ${reviewer.ran} output-producing runs had obsolete outputs dropped because the pull request had closed. The ready_for_review trigger could leave too little time; an earlier trigger was not tested.`],
+      ["handoffs", "Hand-off", `${DATA.handoffs.length} reports reached Copilot through maintainer assignment and led to ${DATA.handoffs.length} releases; this does not establish that automatic assignment would work.`],
+      ["inventory", "Coverage", `${DATA.totals.defined} workflows were defined and ${DATA.totals.ran} ran. Gemini integration was dispatch-only and never ran in this window; the other engine integrations ran daily.`],
     ];
-    const cv = h("canvas", { class: "fi-cv", width: 1920, height: 1080, "aria-hidden": "true" });
-    const ctx = cv.getContext("2d");
-    const lines = Array.from({ length: 13 }, (_, i) => ({ x0: 960 + (i - 6) * 22, x1: 180 + i * 130, slack: i % 3 === 1 ? 1 + ((i - 1) / 3) : 0, ph: i * 1.7 }));
-    let shown = 0,
-      pull = [0, 0, 0, 0, 0];
-    const draw = t => {
-      ctx.clearRect(0, 0, 1920, 1080);
-      ctx.lineCap = "round";
-      for (const l of lines) {
-        const k = l.slack ? 1 - pull[l.slack] : 0;
-        ctx.beginPath();
-        ctx.moveTo(l.x0, -20);
-        const sway = Math.sin(t / 900 + l.ph) * 120 * k;
-        ctx.quadraticCurveTo((l.x0 + l.x1) / 2 + sway, 560 + (90 + Math.cos(t / 700 + l.ph) * 30) * k, l.x1, 1100);
-        ctx.strokeStyle = k < 0.5 ? "#ff9bce40" : "#6e768140";
-        ctx.lineWidth = k < 0.5 ? 3 : 2;
-        ctx.stroke();
-      }
-    };
-    const items = next.map(([a, b], i) => h("li", {}, h("b", {}, String(i + 1)), h("div", {}, a, h("small", {}, b))));
-    const box = h(
-      "div",
-      { class: "fi" },
-      h("h2", {}, `${fmt(T.runs)} runs taught one thing: `, em("tighten the lines")),
-      h("ol", {}, items),
-      h("div", { class: "fi-link" }, "Build your own: ", h("a", { href: "https://github.github.com/gh-aw/", target: "_blank", rel: "noopener" }, "github.github.com/gh-aw"))
+    const evidence = h("details", { class: "fi-evidence", "data-cracktro-overlap": "ignore" },
+      h("summary", {}, "Show evidence · the observed gaps"),
+      h("p", {}, `MEASURED · gh aw logs · ${period}. Different populations, not additive counts.`),
+      proof.map(([id, label, text]) => h("p", {}, h("a", { href: `#${id}` }, `${label} evidence`), ` — ${text}`)),
+      h("p", {}, "Synthesis, not a measured intervention: design the route from agent output to useful repository action. This history does not prove a particular fix."),
+      h("a", { href: "https://github.github.com/gh-aw/", target: "_blank", rel: "noopener" }, "Build with GitHub Agentic Workflows")
     );
-    const st = steps(box, next.length, i => {
-      shown = i;
-      items.forEach((li, k) => li.classList.toggle("on", k < i));
-      if (i) sfx("chime");
-    });
-    let live = true,
-      last = 0;
-    const el = h("section", { class: "slide ct g-finale", role: "group", "aria-label": "Coda: four next steps, each from a measured gap. " + next.map(([a, b]) => `${a}: ${b}.`).join(" ") }, cv, box);
+    const gap = h("div", { class: "fi-gap", "data-at": "1" },
+      h("b", {}, `${reviewer.skipped} of ${reviewer.ran}`),
+      h("span", {}, "review outputs dropped"),
+      h("span", {}, "the PR had already closed")
+    );
+    const release = h("div", { class: "fi-release", "data-at": "2" },
+      h("b", {}, "Design the hand-off, not just the run."),
+      h("p", {}, "Who can act on this output — and when?"),
+      h("small", {}, "Design takeaway · not a tested intervention")
+    );
+    const box = h("div", { class: "fi" },
+      h("div", { class: "fi-kicker" }, "THE TAKEAWAY"),
+      h("h2", {}, "A finished run is not ", em("a finished hand-off.")),
+      h("div", { class: "fi-crossing" },
+        h("div", { class: "fi-bank" }, h("b", {}, "Agent writes output"), h("span", {}, "Work exists inside the run")),
+        gap,
+        h("div", { class: "fi-bank" }, h("b", {}, "Repository can use it"), h("span", {}, "Authority · timing · ownership"))
+      ),
+      release
+    );
+    const el = h("section", { class: "slide ct g-finale", role: "group", "aria-label": "Coda: a finished run is not a finished hand-off." }, box, evidence, measured());
+    let stage = 0;
+    const paint = n => {
+      stage = n;
+      box.dataset.step = String(n);
+      box.querySelectorAll("[data-at]").forEach(node => {
+        const visible = Number(node.dataset.at) <= n;
+        node.classList.toggle("on", visible);
+        node.setAttribute("aria-hidden", String(!visible));
+      });
+    };
+    paint(0);
     return {
       id: "finale",
       group: "finale",
-      notes: `What: The interlude's rig returns. Each → names one next step and pulls one slack line taut.\nWhy: Every step comes from a number already shown: refused repair pushes, reviews that arrived late, hand-offs that waited for a person, a dispatch-only workflow that never ran.\nWhen: Close the talk; four presses, then thanks. Measured: ${repair.publishFail} refused pushes, ${reviewer.skipped} of ${reviewer.ran} reviews dropped, ${DATA.handoffs.length} assigned reports, ${T.ran} of ${T.defined} workflows ran (gh aw logs, November 8 to December 7, 2026).`,
+      notes: `What: A conceptual crossing separates agent output from useful repository action; the dashed gap is not a time or quantity scale. Reveal the historical review failure, then the synthesis.\nWhy: ${reviewer.skipped} of ${reviewer.ran} output-producing review runs had obsolete outputs dropped after PR closure. Authority, timing and ownership connect the other observed gaps; they are not a ranked checklist of remedies.\nWhen: Close the talk with two presses. Ask who can act on the output and when. Earlier triggers, permission changes, automated assignment and scheduling were not tested fixes. MEASURED: gh aw logs, ${period}. Show evidence retains all four observations and links to their source slides.`,
       el,
-      ...st,
-      enter: dir => {
-        live = !window.CracktroDeck.reducedMotion();
-        last = 0;
-        st.enter(dir);
-        pull = pull.map((_, k) => (k && k <= shown ? 1 : 0));
-        draw(0);
-      },
-      tick: t => {
-        const dt = last ? Math.min(64, t - last) : 16;
-        last = t;
-        pull = pull.map((p, k) => {
-          const goal = k && k <= shown ? 1 : 0;
-          return live ? p + (goal - p) * Math.min(1, dt / 260) : goal;
-        });
-        draw(live ? t : 0);
-      },
-      still: () => {
-        live = false;
-        shown = next.length;
-        items.forEach(li => li.classList.add("on"));
-        box.dataset.step = String(next.length);
-        pull = pull.map((_, k) => (k ? 1 : 0));
-        draw(0);
-      },
+      enter: dir => { evidence.open = false; paint(dir < 0 ? 2 : 0); },
+      steps: () => [stage, 2],
+      onNext: () => { if (stage === 2) return false; paint(stage + 1); sfx("chime"); return true; },
+      onPrev: () => { if (!stage) return false; paint(stage - 1); return true; },
+      still: () => paint(2),
       reading: {
-        blocks: [{ type: "text", text: `What to change next, from the measurements: ${next.map(([a, b]) => `${a} (${b})`).join("; ")}. Agentic workflows documentation: https://github.github.com/gh-aw/.` }],
+        blocks: [
+          { type: "text", text: `A finished run is not a finished hand-off. A conceptual crossing separates agent output from useful repository action, not a measured timeline. ${reviewer.skipped} of ${reviewer.ran} output-producing review runs had obsolete outputs dropped because their pull request had closed. Measured from gh aw logs, ${period}. Design takeaway, not a tested intervention: design the hand-off, not just the run. Ask who can act on this output, and when.` },
+          { type: "text", text: proof.map(([id, label, text]) => `${label}: ${text} Evidence: #${id}.`).join(" ") },
+          { type: "text", text: "GitHub Agentic Workflows documentation: https://github.github.com/gh-aw/." },
+        ],
       },
     };
   },

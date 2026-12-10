@@ -1328,22 +1328,22 @@ ranked: 2026-12-10
 why: The live end state confirms 31 of 85, but five equal cards compete with the result and the inline labels clip.
 fix: Measured chart: The fleet kept 31 of 85 outputs.
 
-### 506 runs taught one thing: tighten the lines {#finale}
+### A finished run is not a finished hand-off {#finale}
 
 #### Summary
 
-Coda: each next step pulls a slack line taut, from repair permissions and review triggers to hand-offs and unused workflows.
+Coda: useful repository action needs a hand-off beyond the agent's output. The historical review gap grounds a design question about authority, timing and ownership, not a claim that a particular fix was tested.
 
 #### Keywords
 
-next steps, coda, recommendations, permissions, triggers, hand-offs, thanks
+hand-off, coda, synthesis, authority, timing, ownership, stale reviews, evidence
 
 #### Captions
 
-- So what would you change?
-- Tighten the slack lines: give repairs the permission they need, fix the review trigger, and automate a hand-off or two.
-- And then?
-- Run it again next month and see which lines hold. Thanks for watching!
+- Host: What does this month leave us with?
+- Builder: A distinction between producing work and getting it used. Thirty-six of thirty-nine output-producing review runs lost their outputs because the pull request had already closed. That is the gap in the middle.
+- Host: So the lesson is not simply to run more agents?
+- Builder: Right. Ask who can act on the output, and when. Permissions, review timing and human assignment made that question concrete here. The evidence links keep those observations separate; they do not prove an earlier trigger or an automated hand-off would fix them. Thanks for watching.
 
 #### Reading
 
@@ -1351,10 +1351,13 @@ deck
 
 #### Visualization
 
-slide-type: concept
-narrative-pattern: accumulation
-techniques: illustration
+slide-type: data
+analytical-intent: flow
+narrative-pattern: reveal
+techniques: custom:handoff-gap
+composition: single
 animation: progressive-reveal
+devices: direct-labels, annotation, evidence-drill
 
 #### Rank
 
