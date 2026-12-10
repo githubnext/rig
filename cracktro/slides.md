@@ -750,22 +750,24 @@ ranked: 2026-12-10
 why: The open issue contradicts the claim that the next report closed the rest.
 fix: Drillable unit chart: A maintainer closed two daily sample reports as completed.
 
-### A digest only its successor closed {#summaries}
+### Sixteen summaries filed. No recorded completion. {#summaries}
 
 #### Summary
 
-A daily file-summary digest built with one subagent per file runs cheaply and reliably, yet no one acted on its reports.
+A daily file-summary digest demonstrates report creation, but automated closure is not a read receipt and the recorded outcomes do not establish use.
 
 #### Keywords
 
-file summarizer, subagents, fan-out, digest, adoption, unread reports
+file summarizer, subagents, fan-out, digest, adoption, recorded closure, readership unknown, show evidence
 
 #### Captions
 
-- Last test: a digest that fans out one subagent per file. Does it work?
-- It runs reliably and cheaply. Each summary is closed by the next one.
-- And did anyone use them?
-- No one acted on one. That is a question to ask, not a failure.
+- The sample reports had a human signal. What about the file-by-file digest?
+- It filed sixteen summaries. Fifteen appear in the historical adoption list, all closed as not planned. The evidence does not explain why the other output is absent.
+- How many were closed as completed?
+- Zero in those fifteen tracked issues. The workflow closes older reports and sets an expiry, so closure alone cannot tell us whether anyone read or used them.
+- So where does that leave the self-test?
+- Execution, output and use are different tests. We measured the first two; readership is still unknown.
 
 #### Reading
 
@@ -774,21 +776,13 @@ deck
 #### Visualization
 
 slide-type: data
-analytical-intent: temporal
-narrative-pattern: accumulation
-techniques: unit-chart, big-number
+analytical-intent: part-to-whole
+narrative-pattern: reveal
+techniques: unit-chart
 composition: juxtaposed
 animation: progressive-reveal
-
-#### Rank
-
-total: 39.4
-scores: thesis 2, arc 0, focus 1, encoding 1, evidence 1, voice 2, memorability 2
-fingerprint: b0e3050ef43d
-rubric: 1
-ranked: 2026-12-10
-why: Four simultaneous KPIs give the finding no reveal; closure does not prove use.
-fix: Drillable unit chart: The digest filed 16 summaries; none were closed as completed.
+devices: direct-labels, annotation, evidence-drill
+continuity: the preceding sample-report unit chart contrasts human closure with automated closure; this grid instead separates filed outputs from tracked closure and leaves readership unknown
 
 ### Rig improves itself {#rig-improves-itself}
 

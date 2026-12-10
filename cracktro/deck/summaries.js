@@ -1,58 +1,122 @@
-// A stack of daily summary issues, each stamped closed by the next; beside it, four facts about what the month of summaries cost and who read them
 window.CracktroDeck.slide({
   id: "summaries",
   css: `
-    .su { display: grid; grid-template-columns: 820px 1fr; gap: 70px; min-height: 0; align-items: center; }
-    .su .fm-svg { width: 100%; height: auto; overflow: visible; }
-    .su-fig { position: relative; height: 500px; }
-    .su-fig .sh { position: absolute; left: calc(var(--i) * 22px); top: calc(var(--i) * 16px); width: 480px; padding: 18px 22px; border-radius: 14px; background: #161b22; border: 1px solid #30363d; box-shadow: 0 10px 30px #0008; font: 500 18px/1.35 var(--mono); color: #8b949e; }
-    .su-fig .sh b { display: block; font: 600 20px var(--sans); color: #c9d1d9; margin-bottom: 6px; }
-    .su-fig .sh s { position: absolute; right: 16px; top: 14px; padding: 3px 10px; border-radius: 999px; text-decoration: none; font: 600 15px var(--mono); color: #f0f6fc; background: #57606a; }
-    .su-fig .sh.top { border-color: var(--ac); }
-    .su-f { display: grid; gap: 22px; margin: 0; padding: 0; list-style: none; counter-reset: f; }
-    .su-f li { display: grid; grid-template-columns: 200px 1fr; gap: 26px; align-items: baseline; padding-bottom: 18px; border-bottom: 1px solid #ffffff14; }
-    .su-f li b { font: 800 60px/1 var(--display); font-variation-settings: "wght" 800, "wdth" var(--wdth); color: var(--ac); font-variant-numeric: tabular-nums; }
-    .su-f li span { font-size: 27px; line-height: 1.3; color: #c9d1d9; }
+    .su-slide { gap: 30px; }
+    .su-slide h2 { font-size: 72px; }
+    .su { display: grid; grid-template-columns: 920px 1fr; gap: 24px 70px; align-content: start; min-height: 0; }
+    .su-label { display: flex; justify-content: space-between; align-items: baseline; margin: 0 0 18px; font: 500 23px/1.3 var(--mono); color: #c9d1d9; }
+    .su-label a { font-size: 20px; color: var(--ac); }
+    .su-grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 14px; }
+    .su-unit { display: grid; align-content: center; gap: 6px; min-height: 83px; padding: 12px 18px; border: 2px solid var(--ac); border-radius: 9px; background: #79c0ff18; color: #e6edf3; text-align: left; font: 600 25px/1.1 var(--mono); transition: border-color .3s, background .3s; }
+    button.su-unit { cursor: pointer; }
+    .su-unit small { font: 500 15px/1.2 var(--mono); letter-spacing: .03em; color: #c9d1d9; }
+    .su-slide:not([data-step="0"]) .su-unit { border-color: #6e7681; background: #161b22; }
+    .su-slide:not([data-step="0"]) .su-unit.su-unknown { border-style: dashed; background: transparent; }
+    .su-unit:focus-visible { outline: 4px solid var(--ac); outline-offset: 3px; }
+    .su-inspect { display: flex; flex-wrap: wrap; align-items: baseline; gap: 8px 18px; min-height: 62px; margin-top: 18px; font-size: 22px; color: #c9d1d9; }
+    .su-inspect a { color: var(--ac); }
+    .su-inspect a[hidden] { display: none; }
+    .su-aside { position: relative; min-height: 375px; }
+    .su-question { margin: 0 0 22px; max-width: 580px; font: 600 37px/1.25 var(--display); color: #c9d1d9; }
+    .su-policy { position: absolute; bottom: 0; display: flex; align-items: center; gap: 18px; font-size: 23px; color: #c9d1d9; }
+    .su-peak { position: absolute; inset: 0; }
+    .su-zero { margin: 0; font: 800 174px/1.25 var(--display); color: var(--ac); font-variant-numeric: tabular-nums; }
+    .su-result { margin: 14px 0 20px; font: 600 34px/1.2 var(--display); color: #f0f6fc; }
+    .su-limit { margin: 0; font-size: 24px; line-height: 1.4; color: #c9d1d9; }
+    .su-release { grid-column: 1 / -1; margin: 4px 0 0; padding-top: 20px; border-top: 1px solid #6e7681; font-size: 31px; color: #c9d1d9; }
+    .su-release b { color: var(--ac); font-weight: 600; }
+    .su-stage { transition: opacity .3s; }
+    .su-stage[aria-hidden="true"] { opacity: 0; visibility: hidden; pointer-events: none; }
+    @media (prefers-reduced-motion: reduce) { .su-unit, .su-stage { transition: none; } }
   `,
-  build: ({ h, head, em, DATA, measured, table, mtok, fmt }) => {
-    const { aw, s } = window.CracktroDeck;
+  build: ({ h, head, em, DATA, measured, table, fmt }) => {
     const w = DATA.wf.summarizer;
     const tracked = w.reports.length;
-    const show = w.reports.slice(-8);
-    const nodes = aw.svg(
-      { cls: "fm-svg", viewBox: "0 0 820 110", label: "Daily Rig File Summarizer: a Copilot agent runs a Rig program that summarizes each source file and files one issue." },
-      s("defs", {}, aw.arrows("suA")),
-        aw.edges([["su-e", "M 330 55 L 600 55", "p", "create-issue", 465, 34]], { prefix: "suA" }),
-        aw.agent({ id: "su-agent", x: 50, y: 55, w: 240, label: "per-file Rig", engine: "copilot", tooltip: { title: "One subagent per file", text: "A Rig program gives each TypeScript source file to a file-summarizer subagent through the Copilot SDK, then synthesizes one project summary." } }),
-        aw.box({ id: "su-issue", x: 650, y: 55, icon: "issue", evidence: { kind: "yaml", title: "Daily Rig File Summarizer: its one safe output", file: ".github/workflows/daily-rig-file-summarizer.md", first: 37, lines: ["safe-outputs:","  create-issue:","    title-prefix: \"[rig-summarizer] \"","    labels: [automation, ai-agent]","    close-older-issues: true","    expires: 7d"], mark: [38,39,41], note: "One issue per run with this prefix. close-older-issues closes the previous summary as not planned when the next one lands.", href: "https://github.com/githubnext/rig/blob/564f52a1111710fa71a2976d47cbeb16abbd38dd/.github/workflows/daily-rig-file-summarizer.md?plain=1#L37-L42" } })
-    );
-    const fig = h(
-      "div",
-      { class: "su-fig", role: "img", "aria-label": `A stack of the last ${show.length} summary issues; each is stamped closed, not planned.` },
-      show.map(([n, d, s], i) => h("div", { class: "sh" + (i === show.length - 1 ? " top" : ""), style: `--i:${i}`, "aria-hidden": "true" }, h("b", {}, `#${n} · [rig-summarizer]`), `Project summary · ${d}`, h("s", {}, s === "rejected" ? "not planned" : s)))
-    );
-    const facts = [
-      [String(w.issues), `summary issues from ${w.runs} runs, one a day once the CLI install outage lifted`],
-      [`${tracked}/${tracked}`, "tracked summaries closed as not planned by the next day's issue"],
-      ["0", "summaries accepted: none closed as completed in the adoption data"],
-      [mtok(w.tokens), `tokens for the month, about ${fmt(Math.round(w.tokens / w.ok / 100) * 100)} per report`],
-    ];
-    const el = h(
-      "section",
-      { class: "slide ct g-selftest" },
-      head("Daily Rig File Summarizer", ["A digest ", em("only its successor"), " closed"], "Rig fans out one subagent per file and files a daily summary. Nobody acted on one."),
-      h("div", { class: "su" }, h("div", {}, nodes, fig), h("ul", { class: "su-f" }, facts.map(([b, s]) => h("li", {}, h("b", {}, b), h("span", {}, s))))),
-      measured()
-    );
+    const completed = w.reports.filter(([, , status]) => status === "accepted").length;
+    const notPlanned = w.reports.filter(([, , status]) => status === "rejected").length;
+    const unlisted = w.issues - tracked;
+    const evidence = window.CracktroDeck.evidence({
+      kind: "yaml",
+      title: "Closing older digests is configured, not a read receipt",
+      file: ".github/workflows/daily-rig-file-summarizer.md",
+      first: 37,
+      lines: ["safe-outputs:", "  create-issue:", '    title-prefix: "[rig-summarizer] "', "    labels: [automation, ai-agent]", "    close-older-issues: true", "    expires: 7d"],
+      mark: [41, 42],
+      note: `The workflow closes older issues and sets a seven-day expiry. The historical adoption list records ${notPlanned} not-planned closures and ${completed} completed closures. It does not record readership or establish every closure's cause.`,
+      href: "https://github.com/githubnext/rig/blob/564f52a1111710fa71a2976d47cbeb16abbd38dd/.github/workflows/daily-rig-file-summarizer.md?plain=1#L37-L42",
+    });
+    const detail = h("span", {}, "Select a dated tile to inspect its recorded status.");
+    const issueLink = h("a", { hidden: true, target: "_blank", rel: "noopener noreferrer" }, "Open source issue");
+    const inspect = h("div", { class: "su-inspect", "aria-live": "polite" }, detail, issueLink);
+    const units = w.reports.map(([number, day, status]) => {
+      const state = status === "rejected" ? "not planned" : status === "accepted" ? "completed" : status;
+      return h("button", {
+        type: "button", class: "su-unit",
+        "aria-label": `Inspect summary issue ${number}, ${day}, recorded ${state}`,
+        onclick: event => {
+          event.stopPropagation();
+          detail.textContent = `${day} / issue #${number} / recorded ${state}`;
+          issueLink.href = `https://github.com/githubnext/rig/issues/${number}`;
+          issueLink.hidden = false;
+        },
+      }, day, h("small", { "data-closure": state.toUpperCase() }, "FILED"));
+    });
+    for (let i = 0; i < unlisted; i++) {
+      units.push(h("div", { class: "su-unit su-unknown", "aria-label": "Filed output without an issue identity in the historical adoption list" },
+        "?", h("small", { "data-closure": "NOT IN LIST" }, "FILED")));
+    }
+    const grid = h("div", { class: "su-grid", role: "group" }, units);
+    const policy = h("div", { class: "su-policy" }, h("span", {}, "Auto-close older issues + 7-day expiry"), evidence);
+    const question = h("div", {}, h("p", { class: "su-question" }, "The report exists. What records its use?"));
+    const peak = h("div", { class: "su-peak su-stage", "data-from": 2 },
+      h("p", { class: "su-zero" }, String(completed)),
+      h("p", { class: "su-result" }, `closed as completed`, h("br"), `in ${tracked} tracked summaries`),
+      h("p", { class: "su-limit" }, `${notPlanned} closed as not planned.`, h("br"), "Closure is not a read receipt."));
+    const release = h("p", { class: "su-release su-stage", "data-from": 3 },
+      h("b", {}, "Creation is measured. Reading is not. "), "A clean run is only the first test.");
+    const limit = h("p", { class: "su-limit su-stage", "data-from": 1 },
+      `${tracked}/${w.issues} outputs tracked. The historical evidence does not explain the missing output.`);
+    const title = head("Daily Rig File Summarizer / recorded outcomes",
+      ["The digest filed ", em(`${w.issues} summaries`), "."],
+      "One Rig subagent per file; one project digest per output.");
+    const el = h("section", { class: "slide ct g-selftest su-slide" }, title,
+      h("div", { class: "su" },
+        h("div", {}, h("p", { class: "su-label" }, `${w.issues} filed outputs / one tile per summary`,
+          h("a", { href: "https://github.com/githubnext/rig/blob/6f33177b09f705a1a0dbe47bf098d2c4588f378d/cracktro/deck.js?plain=1#L92", target: "_blank", rel: "noopener noreferrer" }, "Snapshot data")),
+        grid, inspect, limit),
+        h("div", { class: "su-aside" }, question, peak, policy),
+        release),
+      measured("gh aw logs + adoption"));
+    let step = 0;
+    const paint = () => {
+      el.dataset.step = String(step);
+      el.querySelectorAll("[data-from]").forEach(node => node.setAttribute("aria-hidden", String(step < Number(node.dataset.from))));
+      el.querySelectorAll("[data-closure]").forEach(node => { node.textContent = step ? node.dataset.closure : "FILED"; });
+      question.hidden = step >= 2;
+      title.querySelector("h2").replaceChildren(...(step >= 2
+        ? [`${w.issues} summaries filed. `, em("No recorded completion.")]
+        : ["The digest filed ", em(`${w.issues} summaries`), "."]));
+      grid.setAttribute("aria-label", step
+        ? `Unit chart of ${w.issues} filed summaries: ${notPlanned} recorded not planned, ${completed} completed in ${tracked} tracked issues, ${unlisted} output absent from the adoption list. Readership was not measured.`
+        : `Unit chart: ${w.issues} identical tiles represent ${w.issues} filed summaries. Each dated tile opens a recorded issue; the question-mark tile has no mapped issue identity.`);
+    };
+    paint();
     return {
       id: "summaries",
       group: "selftest",
-      notes: `What: The last ${show.length} summary issues stacked, each closed by the next, and four facts about the month.\nWhy: A passing run is not the same as a used result. This is the cheapest output-producing workflow in the fleet and also the one with the least human signal; that is a question to ask, not a failure.\nWhen: Closes the "Rig tests itself" band and answers its question: the engines run, and almost nobody reads the reports. Measured: ${w.issues} issues from ${w.runs} runs, ${tracked} of ${tracked} tracked issues closed as not planned, ${mtok(w.tokens)} tokens (gh aw logs, November 8 to December 7, 2026).`,
       el,
+      enter(dir) { step = dir < 0 ? 3 : 0; paint(); },
+      steps: () => [step, 3],
+      onNext() { if (step === 3) return false; step++; paint(); return true; },
+      onPrev() { if (!step) return false; step--; paint(); return true; },
+      still() { step = 3; paint(); },
+      notes: `What: ${w.issues} tiles are filed digest outputs. Reveal ${notPlanned} not-planned closures, then ${completed} completed closures in ${tracked} tracked issues.\nWhy: Auto-close and expiry are configured; closure is not evidence that a report was unread. The historical evidence does not explain the ${unlisted} output absent from the adoption list or every closure's cause.\nWhen: Close the self-test band by separating successful execution, report creation and demonstrated use. Measured: ${w.runs} runs, ${w.issues} issues, ${fmt(w.tokens)} tokens; November 8 to December 7, 2026, snapshot December 8 (gh aw logs + adoption). Readership was not measured.`,
       reading: {
         blocks: [
-          { type: "text", text: `Daily Rig File Summarizer ran ${w.runs} times between November 8 and December 7, 2026 and filed ${w.issues} issues using ${fmt(w.tokens)} tokens. All ${tracked} issues tracked from November 24 were closed as not planned when the next summary arrived; none shows a human action (gh aw logs adoption).` },
-          table("File summary issues (gh aw logs adoption)", ["Issue", "Day", "Status"], w.reports.map(([n, d, s]) => [`#${n}`, d, s])),
+          { type: "text", text: `Daily Rig File Summarizer ran ${w.runs} times and filed ${w.issues} summary issues using ${fmt(w.tokens)} tokens, November 8 to December 7, 2026; snapshot December 8. The adoption list contains ${tracked} issue records, all closed as not planned, none as completed. Tracking is documented as starting November 24, but the historical evidence does not establish why ${unlisted} filed output is absent from that list. Do not assign the missing output a date, issue identity or closure status.` },
+          { type: "text", text: "The workflow configures close-older-issues and seven-day expiry. Those settings explain why a closed report need not signal human use, but do not prove the cause of every closure. Readership was not measured; no recorded completion does not mean nobody read or used a report." },
+          table("Historical adoption records (gh aw logs adoption)", ["Issue", "Day", "Recorded closure"], w.reports.map(([n, d, status]) => [`#${n}`, d, status === "rejected" ? "not planned" : status === "accepted" ? "completed" : status])),
+          table("Run context (gh aw logs)", ["Measure", "Value"], [["Runs", String(w.runs)], ["Successful runs", String(w.ok)], ["CLI-install outage runs", String(w.outage)], ["Filed issues", String(w.issues)], ["Tokens", fmt(w.tokens)], ["Tokens per successful run (rounded)", fmt(Math.round(w.tokens / w.ok / 100) * 100)]]),
         ],
       },
     };
