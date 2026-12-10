@@ -533,7 +533,7 @@ ranked: 2026-12-10
 why: Static clock and dense cards obscure the sole idle workflow.
 fix: Stepped timeline: Rig automates three jobs, and 15 of its 16 workflows ran.
 
-### A taut line carries the load {#spark}
+### Give each agent one file and one job {#spark}
 
 #### Notes
 
@@ -541,22 +541,28 @@ illustrative
 
 #### Summary
 
-Interlude: scoped agents that change one file and a small patch carry the load, while broad ones mostly make noise.
+Interlude, illustrative: picture each agent as a line between a task and its result; a narrow job pulls it taut enough to hold a review, an open brief leaves it slack.
 
 #### Keywords
 
-interlude, metaphor, rigging, scope, focus, theme
+interlude, metaphor, rigging, scope, focus, review, illustrative
 
 #### Captions
 
-- Before the numbers, one picture to carry through the talk.
-- A taut line carries the load; a slack one only sways. Agents scoped to one file got merged, and broad ones produced reports nobody kept.
+- Before the numbers, one picture to carry through the talk. It is a metaphor, not data.
+- Narrow the job and the line goes taut. Hang a review on it and it holds; the open brief drops its report on the floor. The next bands check whether the real runs look like this.
+
+#### Reading
+
+deck
 
 #### Visualization
 
 slide-type: concept
 techniques: illustration
-animation: ambient
+composition: juxtaposed
+animation: staged-transition
+devices: direct-labels, highlight, annotation
 
 #### Rank
 
