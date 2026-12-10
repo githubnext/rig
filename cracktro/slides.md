@@ -1160,22 +1160,22 @@ ranked: 2026-12-10
 why: The capture foregrounds a different 35-PR example instead of the fixed-input spread.
 fix: Dot plot: The same 49 PRs yielded 6 to 13 clusters.
 
-### Six releases, six identical bills {#release-train}
+### Six releases, all within 270 tokens {#release-train}
 
 #### Summary
 
-The release workflow keeps the agent's job tiny, choosing a version number between plain build steps and a separate publishing job, so every run costs the same.
+The release workflow keeps the agent's job tiny, choosing a version number between plain build steps and a separate publishing job, so every release costs about the same and takes one agent turn.
 
 #### Keywords
 
-create release, version bump, semver, publish, tokens, minimal agent
+create release, version bump, semver, publish, tokens, token spread, one turn, minimal agent
 
 #### Captions
 
-- Why are the release costs all the same?
-- Because the agent does one small thing: it reads the last tag and picks the next version.
-- What about building and publishing?
-- Plain steps build and test first, and a separate job alone can publish. The opposite design from the task generator.
+- Seven release dispatches. What did each one cost?
+- From zero, every successful bar stands at the same height, close to nine thousand tokens.
+- Zoom in on the tops and they spread from 8,697 to 8,967 tokens: 270 apart, a three percent wobble.
+- It stays that steady because the agent does one thing in one turn: read the last tag and apply the bump. Plain steps build first, and a separate job alone publishes.
 
 #### Reading
 
@@ -1184,11 +1184,12 @@ deck
 #### Visualization
 
 slide-type: data
-analytical-intent: comparison, flow
-narrative-pattern: transformation
-techniques: bar-chart, flow-diagram
-composition: sequential
-animation: morph
+analytical-intent: distribution, comparison
+narrative-pattern: overview-to-detail, reveal
+techniques: bar-chart, strip-plot, flow-diagram
+composition: nested
+animation: progressive-reveal
+devices: annotation, direct-labels, reference-line, perspective, evidence-drill
 
 #### Rank
 
