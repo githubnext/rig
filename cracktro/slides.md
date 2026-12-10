@@ -189,11 +189,11 @@ ranked: 2026-12-10
 why: Dense code and four prose cards bury the validation payoff.
 fix: Code-to-consequence split: Rig returns a checked value or an error.
 
-### Six parts cover most programs {#rig-parts}
+### Grow the program. Keep the contract. {#rig-parts}
 
 #### Summary
 
-Most Rig programs combine six parts: schemas, prompt intents, subagents, workflows, addons and engines, with a sample library showing each.
+Rig programs can grow from one prompted agent into composed work while keeping schema-defined input and checked output boundaries; add delegation, turn guidance and engine choice only when needed.
 
 #### Keywords
 
@@ -201,10 +201,10 @@ s.*, schema helpers, prompt intents, p.bash, subagents, workflow, call, pipeline
 
 #### Captions
 
-- Beyond a single agent, what do you build with?
-- Six parts. Schemas for the contract, prompt intents to tell the model what to read or run, subagents, plain TypeScript workflows, addons around each turn, and engines.
-- Is that a big API to learn?
-- Not really. Each row is one line of code, and hundreds of sample programs show them in use.
+- Does a bigger job mean learning a different kind of program?
+- No. Begin with the small function you just saw. When the work grows, you can coordinate calls yourself or make specialists available to the model.
+- And what stays dependable as the inside changes?
+- The boundary: declare what goes in and check what comes back. That is the point of the enclosing lines. You do not need every capability on day one; the runnable progression lets you add them as the need appears.
 
 #### Reading
 
@@ -212,20 +212,13 @@ deck
 
 #### Visualization
 
-slide-type: guide
-techniques: table, code-listing
+slide-type: diagram
+analytical-intent: hierarchy
+narrative-pattern: accumulation, reveal
+techniques: illustration
 composition: single
 animation: progressive-reveal
-
-#### Rank
-
-total: 25.8
-scores: thesis 1, arc 0, focus 0, encoding 2, evidence 1, voice 1, memorability 0
-fingerprint: ea2f2141c1c8
-rubric: 1
-ranked: 2026-12-10
-why: Six dense rows are an inventory without an arc or takeaway.
-fix: Transform pipeline: Keep the typed contract as the review grows into a workflow.
+devices: annotation, direct-labels, highlight
 
 ### Rig in code {#rig-samples}
 
