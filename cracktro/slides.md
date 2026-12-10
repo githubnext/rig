@@ -1019,16 +1019,19 @@ fix: Shrink the contract to the highlighted noop clause linked to the unit chart
 
 #### Summary
 
-Band header (Rig keeps itself running): who repairs, reviews and releases when nobody is watching?
+Band header (Rig keeps itself running): permissions, triggers, feedback and scope set each operations loop's outcome: a missing permission refuses one fix, a ready-for-review trigger loses the race to the merge, reports with no verdict cannot pick a winning strategy, and a narrow scope keeps every release's cost steady.
 
 #### Keywords
 
-operations, repair, review, release, maintenance
+operations, repair, review, release, maintenance, permission, trigger, feedback, scope
 
 #### Captions
 
-- Third band: Rig keeps itself running.
-- Repairs, reviews, reports and releases, done by agents. Let's see what reached the repository.
+- Four agents keep Rig running: one repairs, one reviews, one reports and one releases. Each does its own part.
+- So does their work land?
+- Mostly not as planned. One fix was refused nine times, almost every review was dropped, and seven strategies produced no winner. Only the releases stayed steady.
+- What decided that?
+- The setup around each agent: a permission, a trigger, missing feedback, and a deliberately narrow scope. First up, the repair loop that diagnosed the failure and still could not land its fix.
 
 #### Visualization
 

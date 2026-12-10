@@ -168,6 +168,52 @@
     body.light .bh.ct-impbh .bh-row li { background: transparent; border-color: var(--ib-line); }
     body.light .bh.ct-impbh .bh-row li:hover .bh-t { color: #1f2328; }
     body.light .bh.ct-impbh .bh-row li:hover { border-color: #818b98; }
+    /* band header #rig-keeps-itself-running only: the runtime builds it, deck.js tags it .ct-opsbh and adds the setup matrix */
+    .bh.ct-opsbh { --ob-ink: var(--bh); --ob-hi: #e6edf3; --ob-mid: #9198a1; --ob-mute: #8b949e; --ob-line: #3d444d; }
+    .bh.ct-opsbh .l-grad .ch { background-image: linear-gradient(#9198a1, #9198a1); }
+    .bh.ct-opsbh .bh-head { top: 150px; width: 1300px; }
+    .bh.ct-opsbh .bh-head h2 { margin-top: 18px; font-size: 52px; }
+    .bh.ct-opsbh .bh-sub { margin-top: 22px; font: 700 68px/1.06 var(--display); font-variation-settings: "wght" 700, "wdth" var(--wdth); color: #f0f6fc; }
+    .bh.ct-opsbh .bh-sub em { font-style: normal; text-decoration: underline; text-decoration-thickness: 4px; text-underline-offset: 10px; text-decoration-color: var(--ob-line); transition: text-decoration-color .5s ease; }
+    .ct-opsbh:is([data-rs="2"], [data-rs="3"]) .bh-sub em { text-decoration-color: var(--ob-ink); }
+    .bh.ct-opsbh .bh-map { opacity: .5; }
+    .bh.ct-opsbh .bh-mrow.on i { background: #6e7681; box-shadow: none; }
+    .bh.ct-opsbh .bh-mrow.on i.hd { background: transparent; box-shadow: inset 0 0 0 2px #6e7681; }
+    .ct-opsbh-map { position: absolute; left: 140px; top: 496px; width: 1640px; height: 310px; margin: 0; display: grid; grid-template-columns: 250px 390px 420px 580px; grid-auto-rows: 52px; align-items: center; row-gap: 4px; }
+    .ct-opsbh-map .ax { align-self: start; font: 600 18px/1 var(--mono); letter-spacing: .12em; text-transform: uppercase; color: var(--ob-mute); white-space: nowrap; }
+    .ct-opsbh-map .who { font: 600 24px/1 var(--sans); color: var(--ob-mid); white-space: nowrap; }
+    .ct-opsbh-map .did, .ct-opsbh-map .got, .ct-opsbh-map .set { font: 500 24px/1 var(--sans); white-space: nowrap; }
+    .ct-opsbh-map .did { color: var(--ob-mid); }
+    .ct-opsbh-map .got { color: var(--ob-hi); }
+    .ct-opsbh-map .set { color: var(--ob-mid); }
+    .ct-opsbh-map .set b { font-weight: 700; color: var(--ob-ink); }
+    .ct-opsbh-map .set b::before { content: ""; display: inline-block; width: 12px; height: 12px; margin-right: 12px; border-radius: 50%; vertical-align: 3px; background: var(--ob-ink); box-shadow: 0 0 16px color-mix(in srgb, var(--ob-ink) 60%, transparent); }
+    .ct-opsbh-map .key { grid-column: 1 / -1; align-self: end; font: 500 19px/1 var(--mono); color: var(--ob-mute); white-space: nowrap; }
+    .ct-opsbh-next { position: absolute; left: 140px; bottom: 74px; margin: 0; font: 500 26px/1.2 var(--sans); color: var(--ob-mid); }
+    .bh.ct-opsbh .bh-row { bottom: 140px; gap: 18px; }
+    .bh.ct-opsbh .bh-row li { height: 84px; padding: 14px 22px; justify-content: center; background: transparent; border: 1px solid var(--ob-line); }
+    .bh.ct-opsbh .bh-row li:hover { border-color: #8b949e; }
+    .bh.ct-opsbh .bh-n { display: none; }
+    .bh.ct-opsbh .bh-t { font-size: 22px; padding-bottom: .2em; margin-bottom: -.2em; color: var(--ob-mid); font-variation-settings: "wght" 500, "wdth" var(--wdth); }
+    .bh.ct-opsbh .bh-row li:hover .bh-t { color: #f0f6fc; }
+    .active.ct-opsbh .bh-row li { animation: none; }
+    .ct-opsbh-map .got, .ct-opsbh-map .set, .ct-opsbh-map .ax.c3, .ct-opsbh-map .ax.c4 { transition: opacity .4s ease calc(var(--i, 0) * 120ms), transform .45s cubic-bezier(.2,.9,.2,1) calc(var(--i, 0) * 120ms); }
+    .ct-opsbh-map, .bh.ct-opsbh .bh-row, .ct-opsbh-next { transition: opacity .5s ease, transform .5s cubic-bezier(.2,.9,.2,1), visibility .5s; }
+    .ct-opsbh[data-rs="0"] .ct-opsbh-map :is(.got, .ax.c3) { opacity: 0; transform: translateX(-14px); }
+    .ct-opsbh:is([data-rs="0"], [data-rs="1"]) .ct-opsbh-map :is(.set, .ax.c4) { opacity: 0; transform: translateX(-14px); }
+    .ct-opsbh[data-rs="3"] .ct-opsbh-map { opacity: .8; }
+    .ct-opsbh[data-rs="3"] .ct-opsbh-map .who { color: #c9d1d9; }
+    .ct-opsbh[data-rs="3"] .ct-opsbh-map :is(.did, .ax:nth-child(2)) { opacity: .55; }
+    .ct-opsbh-map .did, .ct-opsbh-map .ax:nth-child(2) { transition: opacity .4s ease; }
+    body.light .ct-opsbh[data-rs="3"] .ct-opsbh-map .who { color: #424a53; }
+    .ct-opsbh:not([data-rs="3"]) .bh-row, .ct-opsbh:not([data-rs="3"]) .ct-opsbh-next { opacity: 0; visibility: hidden; transform: translateY(18px); }
+    @media (prefers-reduced-motion: reduce) { .ct-opsbh-map .did, .ct-opsbh-map .got, .ct-opsbh-map .set, .ct-opsbh-map .ax, .ct-opsbh-map, .bh.ct-opsbh .bh-row, .ct-opsbh-next { transition: none; } }
+    body.light .bh.ct-opsbh { --ob-ink: #9a6700; --ob-hi: #1f2328; --ob-mid: #59636e; --ob-mute: #59636e; --ob-line: #d1d9e0; }
+    body.light .bh.ct-opsbh .l-grad .ch { background-image: linear-gradient(#59636e, #59636e); }
+    body.light .bh.ct-opsbh .bh-sub { color: #1f2328; }
+    body.light .bh.ct-opsbh .bh-row li { background: transparent; border-color: var(--ob-line); }
+    body.light .bh.ct-opsbh .bh-row li:hover .bh-t { color: #1f2328; }
+    body.light .bh.ct-opsbh .bh-row li:hover { border-color: #818b98; }
   `;
 
   // ---------- measured data (gh aw logs) ----------
@@ -325,7 +371,7 @@
     intro: ["The setting", "What does a TypeScript agent harness need automated?", "the-setting"],
     selftest: ["Rig tests itself", "Can four engines run the skill every day, and who reads the result?", "rig-tests-itself"],
     improve: ["Rig improves itself", "Rig's agents work on Rig itself. Each loop is limited somewhere different.", "rig-improves-itself"],
-    ops: ["Rig keeps itself running", "Who repairs, reviews and releases when nobody is watching?", "rig-keeps-itself-running"],
+    ops: ["Rig keeps itself running", "Permissions, triggers, feedback and scope set each loop's outcome.", "rig-keeps-itself-running"],
     fleet: ["The fleet", "Does it hold together?", "the-fleet"],
   };
   const SOLO = { title: "Title", spark: "Interlude", finale: "Coda" };
@@ -511,6 +557,86 @@
       head.classList.add("ct-impbh");
       head.querySelector(".bh-head").after(map);
       head.append(el("p", "ct-impbh-next", "Next: the fixer whose one open PR paused the loop."));
+      const N = 3;
+      let i = 0;
+      const paint = () => (head.dataset.rs = String(i));
+      const slide = slides?.find(s => s.el === head);
+      if (slide)
+        Object.assign(slide, {
+          enter(dir = 1) { i = dir < 0 ? N : 0; paint(); },
+          steps: () => [i, N],
+          onNext() { if (i >= N) return false; i++; paint(); return true; },
+          onPrev() { if (i <= 0) return false; i--; paint(); return true; },
+        });
+      else i = N;
+      paint();
+    }
+  }
+
+  // #rig-keeps-itself-running header: what each ops agent did, what came of it, then (accent) the setup around the agent
+  // that decided it, and release to the chapter tiles. Every number comes from DATA, the same source as the chapter slides.
+  {
+    const head = [...document.querySelectorAll("section.slide.bh")].find(s => s.querySelector(".bh-mrow.on .bh-ml")?.textContent === BANDS.ops[0]);
+    if (head) {
+      const el = (tag, cls, ...kids) => {
+        const n = document.createElement(tag);
+        if (cls) n.className = cls;
+        n.append(...kids);
+        return n;
+      };
+      const sub = head.querySelector(".bh-sub"),
+        key = "Permissions, triggers, feedback and scope",
+        at = sub.textContent.indexOf(key);
+      if (at >= 0) sub.replaceChildren(sub.textContent.slice(0, at), el("em", "", key), sub.textContent.slice(at + key.length));
+      const { repair, reviewer, clusters, release } = DATA.wf;
+      const [fix, refused] = repair.rejected.reduce((a, b) => (b[1] > a[1] ? b : a));
+      const week = clusters.runsByDay.filter(r => r[1] === 49).map(r => r[3]);
+      const verdicts = clusters.runsByDay.filter(r => r[1] === 49).filter(r => (clusters.reports.find(x => x[1] === r[0]) || [])[2] !== "pending").length;
+      const bills = release.perRun.filter(r => r[2]).map(r => r[2]);
+      const spread = Math.max(...bills) - Math.min(...bills);
+      const rows = [
+        ["Repair loop", "diagnoses a failure, pushes a fix", `the same fix refused ${refused} times`, "Permission", ": no workflows scope"],
+        ["Reviewer", `writes a ${Math.round(reviewer.reviewMinutes)}-minute review`, `${reviewer.skipped} of ${reviewer.ran} reviews dropped`, "Trigger", ": on ready, but PRs merge in seconds"],
+        ["PR clusters", "tries a new strategy each day", `${week.length} strategies, no winner`, "Feedback", `: ${verdicts ? `${verdicts} of ${week.length}` : "no"} report got a verdict`],
+        ["Release train", "picks the next version", `${bills.length} releases within ${spread.toLocaleString("en-US")} tokens`, "Scope", ": one turn, one string"],
+      ];
+      const map = el("div", "ct-opsbh-map", el("span", "ax", ""), el("span", "ax", "The agent"), el("span", "ax c3", "What came of it"), el("span", "ax c4", "Decided by its setup"));
+      rows.forEach(([who, did, got, lim, why], r) => {
+        const g = el("span", "got", got),
+          s = el("span", "set", el("b", "", lim), why);
+        g.style.setProperty("--i", r);
+        s.style.setProperty("--i", r);
+        map.append(el("span", "who", who), el("span", "did", did), g, s);
+      });
+      map.append(el("p", "key", "Measured with gh aw logs, November 8 to December 7, 2026. Each chapter slide shows the runs."));
+      map.setAttribute("role", "img");
+      map.setAttribute(
+        "aria-label",
+        `Four operations loops. The repair loop diagnoses failures and pushes fixes; the same fix was refused ${refused} times because its token lacks the workflows permission. The reviewer writes a ${Math.round(reviewer.reviewMinutes)}-minute review; ${reviewer.skipped} of ${reviewer.ran} reviews were dropped because it triggers on ready for review and most pull requests merged seconds later. PR clusters tries a new strategy each day; ${verdicts ? `${verdicts} of ${week.length}` : "none"} of its ${week.length} December reports got a verdict, so no strategy wins. The release train picks the next version; ${bills.length} releases within ${spread.toLocaleString("en-US")} tokens, because its scope is one turn and one string.`
+      );
+      const slides = window.CracktroDeck.deck()?.slides;
+      const heading = s => {
+        const h2 = s?.el.querySelector("h2")?.cloneNode(true);
+        h2?.querySelectorAll("br").forEach(br => br.replaceWith(" "));
+        return h2?.textContent.replace(/\s+/g, " ").trim();
+      };
+      const settled = s => {
+        if (typeof s?.still !== "function" || typeof s.enter !== "function") return heading(s);
+        s.still();
+        const t = heading(s);
+        s.enter(1);
+        return t;
+      };
+      for (const li of head.querySelectorAll(".bh-row li")) {
+        const t = li.querySelector(".bh-t"),
+          h2 = settled(slides?.[+li.dataset.go]);
+        if (!t || !h2) continue;
+        li.title = li.title.replace(t.textContent, h2);
+        t.textContent = h2;
+      }
+      head.classList.add("ct-opsbh");
+      head.querySelector(".bh-head").after(map);
+      head.append(el("p", "ct-opsbh-next", `Next: the repair loop, and the one fix refused ${refused} times.`));
       const N = 3;
       let i = 0;
       const paint = () => (head.dataset.rs = String(i));
