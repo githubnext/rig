@@ -220,20 +220,20 @@ composition: single
 animation: progressive-reveal
 devices: annotation, direct-labels, highlight
 
-### Rig in code {#rig-samples}
+### Build on one contract {#rig-samples}
 
 #### Summary
 
-Band header (Rig in code): catalog-backed examples turn Rig's vocabulary into runnable contracts, prompt intents and multi-agent programs.
+Band header (Build on one contract): three catalog-backed samples grow one program in order — declare a checked output contract, add workspace context through prompt intents, then hand part of the work to a specialist — while the validated shape stays the boundary at every step.
 
 #### Keywords
 
-samples, syntax, catalog, typed agent, prompt template, invocation, composition
+samples, syntax, catalog, typed agent, contract, prompt template, prompt intents, context, specialist, composition
 
 #### Captions
 
-- How much code does it take to put those parts together?
-- Let's build up from a checked review record to workspace context, then give an agent a specialist.
+- So what does adding one capability at a time look like in code?
+- Three runnable catalog samples, in order: declare the checked shape, give the agent workspace context, then hand part of the work to a specialist. The contract never moves.
 
 #### Visualization
 
