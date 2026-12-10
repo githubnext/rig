@@ -6,51 +6,104 @@ Reading (optional; `deck` when the slide supplies `reading.blocks`), Visualizati
 Band headers are generated from `BANDS` in deck.js; they are listed too, with a Summary starting `Band header (<band>):`.
 Add, remove or move a section together with its `deck/<id>.js` file and its `<script>` tag in index.html.
 
-### Rig {#title}
+### Rig's own agents test, improve and repair it {#title}
 
 #### Summary
 
-Title slide: Rig is a TypeScript agent harness whose own agentic workflows test it, improve it and keep it running.
+Title slide: Rig is a TypeScript harness for typed agents whose own agentic workflows test it, improve it and repair it, and the talk asks what stops their runs from succeeding.
 
 #### Keywords
 
-rig, typed agents, agent harness, TypeScript, gh-aw, agentic workflows, run ring
+rig, typed agents, agent harness, TypeScript, gh-aw, agentic workflows, run ring, test, improve, repair, success rate, unit chart
 
 #### Captions
 
-- Welcome! Today's story is Rig, a small TypeScript harness for typed agents.
-- And the twist: most of the agents working on Rig are written with Rig, so the repository is its own test bed.
+- Welcome! Today's story is Rig, a small TypeScript harness for typed agents. Before any code, what's this ring of dots around the name?
+- Every dot is one agentic workflow run in Rig's own repository over the past month. No sample data, just the project's logs.
+- So what are those runs actually doing to Rig?
+- Sorted by job, three groups fall out: agents that test Rig, agents that improve it, and one that repairs failed workflows. The harness is its own first customer.
+- Nice. And did they actually work?
+- Fewer than half did. Count a run as a success only when it finishes cleanly, and most of the ring goes grey.
+- What about the repair agent, the busiest one?
+- It barely lights up, about one run in seven. Why is what the rest of this talk is about.
+
+#### Reading
+
+deck
 
 #### Visualization
 
 slide-type: title
+analytical-intent: part-to-whole, comparison
+narrative-pattern: reveal
 techniques: unit-chart
-animation: ambient
+composition: single
+animation: morph, progressive-reveal
+devices: direct-labels, highlight
+
+#### Rank
+
+total: 95.5
+scores: thesis 3, arc 3, focus 2, encoding 3, evidence 3, voice 3, memorability 3
+fingerprint: b9ff98c84681
+rubric: 1
+ranked: 2026-12-10
+why: A run-level unit ring builds from 506 runs to role groups to clean finishes and peaks on repair at 14%, with source and caveats.
+fix: Remove the duplicate repair sublabel at the peak so the center line carries the message alone.
 
 ### What is Rig {#what-is-rig}
 
 #### Summary
 
-Band header (What is Rig): what a small typed agent harness gives you before any workflow runs it.
+Band header (What is Rig): stop parsing prose. An illustrative mechanism contrasts a bare prompt's free text with a Rig agent's schema-checked value or clear error, then releases to the four chapters: install the skill, 13 of 16 workflows install Rig or may edit it, only a matching reply gets through, and programs grow without losing contracts.
 
 #### Keywords
 
-introduction, basics, overview, harness, typed agent
+introduction, basics, overview, harness, typed agent, checked value, schema, structured output, illustrative mechanism
 
 #### Captions
 
-- First, what Rig actually is, before we look at the agents that use it.
-- Three slides: one agent, the parts you build with, and how workflows run it.
+- Host: What does a bare prompt hand back to your code?
+- Builder: Prose. Something like "Sure, looks like a bug", and now your code has to dig the answer out of a sentence. This is an illustrative shape, not a recorded run.
+- Host: And the same request through Rig?
+- Builder: It comes back as a Triage value that already passed its schema check. If the reply is still wrong after a repair, your code gets an error, never a guess. That orange box is the whole point.
+- Host: So where does this part go from here?
+- Builder: Four chapters. You install the instructions and get the harness; 13 of 16 workflows in this repository install Rig or may edit it; only a reply that matches the declared shape reaches your code; and a program can grow while every contract still holds.
+
+#### Reading
+
+[
+  {
+    "type": "text",
+    "text": "Stop parsing prose. A labelled illustrative mechanism, not a measured run, sets two calls side by side. A bare prompt, triage issue #42, returns free text such as Sure, looks like a bug, which code must parse. The same issue through a Rig agent returns a Triage value that passed its schema check, or a clear error after a repair attempt; the accented box marks that checked value. The release lists the four chapters in order: “Install the instructions. Get the harness.”; “13 of 16 workflows install Rig or may edit it”; “Only a reply that matches reaches your code”; and “Grow the program. Keep every contract.” The source line says these are illustrative shapes, not recorded output, and that measured evidence lives in each chapter."
+  }
+]
 
 #### Visualization
 
 slide-type: header
+analytical-intent: comparison
+narrative-pattern: contrast
+techniques: custom:illustrative-call-contrast
+composition: single
+animation: progressive-reveal
+devices: annotation, highlight, direct-labels
 
-### Rig is a harness as a skill {#rig-skill}
+#### Rank
+
+total: 84.8
+scores: thesis 3, arc 2, focus 3, encoding 2, evidence 3, voice 3, memorability 2
+fingerprint: d8520502553a
+rubric: 1
+ranked: 2026-12-10
+why: Action title holds while the prose-versus-checked-value contrast peaks on Triage and releases to four correctly titled chapter cards.
+fix: Add a build step giving the repair-then-error branch equal weight before the release.
+
+### Install the instructions. Get the harness. {#rig-skill}
 
 #### Summary
 
-Rig ships as an agent skill: one gh skill install puts the runtime, launcher, SKILL.md, focused references, engine adapters and sample programs in a coding agent's skills folder, and the agent reads, writes and runs Rig programs from there.
+Rig distributes construction guidance and executable harness code together as an agent skill. A coding agent reads the instructions, writes a program and launches it through the bundled runtime; SDK dependencies and engine access are provisioned separately.
 
 #### Keywords
 
@@ -58,10 +111,12 @@ agent skill, gh skill install, SKILL.md, focused references, run.ts, launcher, h
 
 #### Captions
 
-- So what is Rig, exactly?
-- Rig is a harness as a skill. You do not add a library; you run gh skill install, and your coding agent gets the whole harness in its skills folder.
-- How does the agent use it?
-- It reads a short SKILL.md, loads only the reference the task needs, then writes a program and runs it with the launcher that ships in the same folder.
+- A checked value sounds useful. How does a coding agent learn to build one?
+- Give it the skill. The entry point routes it to the guidance for this task, rather than asking it to digest the whole reference library.
+- And after it has written a program, is that where the documentation stops?
+- No. The manual ships with the machine. The launcher and the code that checks the answer arrive together. This sketch leaves the program body out; the next example will show the actual contract.
+- Does that install make the environment ready to call a model?
+- It copies files, not dependencies or credentials. Provision those separately. Now, who uses that same skill in this repository?
 
 #### Reading
 
@@ -71,28 +126,122 @@ deck
 
 slide-type: diagram
 analytical-intent: flow
-narrative-pattern: overview-to-detail
-techniques: tree-diagram, code-listing, flow-diagram
+narrative-pattern: journey, reveal
+techniques: custom:skill-folder-trace, code-listing
+composition: single
+animation: progressive-reveal
+devices: highlight, evidence-drill
+
+#### Rank
+
+total: 80.3
+scores: thesis 3, arc 2, focus 2, encoding 2, evidence 3, voice 3, memorability 2
+fingerprint: c9441f1b0ea0
+rubric: 1
+ranked: 2026-12-10
+why: Clear two-part thesis; flow arc lands on the manual-ships-with-the-machine peak; evidence labelled as a schematic with stated limits.
+fix: Draw review.ts outside the installed folder frame and reveal the provisioning caveat as a separate release step.
+
+### 13 of 16 workflows install Rig or may edit it {#rig-in-workflows}
+
+#### Summary
+
+The agents in Rig's own repository are Rig users: most of its agentic workflows install the Rig skill the way any user would, and a few more list Rig's files in their pull-request allow-lists.
+
+#### Keywords
+
+skill install, skills frontmatter, gh skill install, allowed-files, safe outputs, workflow frontmatter, run_rig, launcher, dogfooding, unit chart
+
+#### Captions
+
+- So who actually installs that skill?
+- Start with every workflow in this repository, one tile each, names only. Before I sort them, guess how many touch Rig at all.
+- Which ones install it?
+- Ten. Seven list it under skills in their frontmatter, three run gh skill install. Three more never install it, but their pull-request allow-lists name Rig's own files, so they may edit it.
+- So the blank in the title is thirteen?
+- Thirteen of sixteen, by configuration. And five of those installers are Rig testing itself: each runs a three-judge test through a different engine adapter. Rig's own agents are its users, so what do they actually write?
+
+#### Reading
+
+deck
+
+#### Visualization
+
+slide-type: data
+analytical-intent: part-to-whole, comparison
+narrative-pattern: reveal, transformation
+techniques: unit-chart, big-number
+composition: single
+animation: morph, progressive-reveal
+devices: predict-reveal, direct-labels, highlight, perspective, evidence-drill
+
+#### Rank
+
+total: 80.3
+scores: thesis 2, arc 2, focus 2, encoding 3, evidence 3, voice 3, memorability 2
+fingerprint: a2bd657b2925
+rubric: 1
+ranked: 2026-12-10
+why: Accurate sourced predict-reveal unit chart sorts 16 workflows to 13 that install or may edit Rig; title merges two relations and the peak and engine callout land together.
+fix: Split the five-engine callout into its own release step and drop the duplicate big number.
+
+### Only a reply that matches reaches your code {#rig-agent}
+
+#### Summary
+
+A Rig agent declares an output schema, and Rig checks every model reply against it: a reply that is not JSON or breaks the schema throws an AgentError, and only a matching reply comes back as a typed value; repair() can re-ask up to maxTurns before throwing.
+
+#### Keywords
+
+agent(), s.object, s.enum, output schema, analyzeResponse, AgentError, invalid JSON, validation failed, repair, maxTurns, typed value
+
+#### Captions
+
+- So what does a Rig program look like?
+- One file. The part that matters is the output block: that is the promise the model has to keep before anything comes back.
+- Watch three replies hit it. Chatty prose bounces. Valid JSON with a made-up risk level bounces too. Only the third one gets through, and that's the one your code ever sees.
+- Note what it checks: shape, not truth. Rig can't tell you the risk is right, only that it's one you planned for. Repair just buys a few more tries.
+
+#### Reading
+
+deck
+
+#### Visualization
+
+slide-type: code
+analytical-intent: flow
+narrative-pattern: contrast
+techniques: code-listing, flow-diagram
 composition: juxtaposed
 animation: progressive-reveal
 devices: highlight, evidence-drill
 
-### Agents write Rig, then run it {#rig-in-workflows}
+#### Rank
+
+total: 86.4
+scores: thesis 3, arc 3, focus 2, encoding 2, evidence 3, voice 3, memorability 2
+fingerprint: b288dee22491
+rubric: 1
+ranked: 2026-12-10
+why: Schema, two rejected replies, one typed reply and repair form an accurate arc matching rig.ts.
+fix: Draw replies through a schema gate with a repair loop and trim the final step below 120 words.
+
+### Grow the program. Keep every contract. {#rig-parts}
 
 #### Summary
 
-Rig ships as a skill: a workflow agent reads it, writes a Rig program and runs it through a launcher, and most of this repository's workflows either use the skill or change Rig itself.
+As a Rig program grows from one agent into a workflow with delegated specialists, addons and a chosen engine, every agent keeps its own typed input and schema-checked output, so composition adds capability without removing a check.
 
 #### Keywords
 
-skill install, SKILL.md, run_rig, launcher, Copilot SDK, session, safe outputs, workflow frontmatter, imports
+s.*, schema helpers, prompt intents, p.bash, subagents, workflow, call, pipeline, parallel, addons, steering, engines, defineTool, samples
 
 #### Captions
 
-- How do agentic workflows use Rig?
-- The workflow installs the Rig skill. Its agent reads the skill, writes a small program, and a launcher runs it, one model session per agent call.
-- And the result?
-- Checked JSON, which the workflow turns into a safe output. Most workflows here run the skill, and a few edit Rig's own code.
+- Once one agent is not enough, what changes in how you build?
+- Less than you might expect. The orchestration is ordinary TypeScript you already know, and a specialist is offered to the model, not wired in by hand.
+- Doesn't all that machinery dilute the guarantee you started with?
+- That is the surprise: the guarantee grows with the program. A bad reply is caught at the agent that produced it, before it can poison the next step. Let's earn that, one runnable program at a time.
 
 #### Reading
 
@@ -101,29 +250,156 @@ deck
 #### Visualization
 
 slide-type: diagram
-analytical-intent: flow, part-to-whole
-narrative-pattern: journey
-techniques: flow-diagram, big-number
-composition: sequential
-animation: playhead, progressive-reveal
-devices: evidence-drill
+analytical-intent: hierarchy
+narrative-pattern: accumulation, reveal
+techniques: illustration
+composition: single
+animation: progressive-reveal, morph
+devices: annotation, direct-labels, highlight
 
-### An agent is a typed function {#rig-agent}
+#### Rank
+
+total: 84.8
+scores: thesis 3, arc 2, focus 3, encoding 2, evidence 3, voice 3, memorability 2
+fingerprint: c40e6c51a9f1
+rubric: 1
+ranked: 2026-12-10
+why: Clear thesis, restrained live rendering, visible schematic/source attribution, and captions articulating the invariant; final topology asserts rather than demonstrates enforcement.
+fix: Retain typed-input and checked-output labels on one enlarged boundary, then repeat its check across the composition.
+
+### Know what's guaranteed {#rig-samples}
 
 #### Summary
 
-A Rig agent declares its input, output and instructions; Rig renders one prompt, asks an engine, checks the reply against the schema, and returns a typed value or an error.
+Band header (samples): each catalog sample adds one capability and marks a boundary. A declared output schema guarantees a matching value or an error, and explicit awaits guarantee order; prompt intents and registered specialists only request shell work and specialist calls from the model and engine. The samples declare different schemas, and a prompt-only form declares none.
 
 #### Keywords
 
-agent(), s.object, output schema, structured output, repair, maxTurns, validation, prompt rendering, README example
+samples, catalog, guarantee, request, output schema, validation, prompt intents, p.bash, specialist, agents, await, delegation, boundary
 
 #### Captions
 
-- So what does a Rig program look like?
-- Like this: an agent with a string input, an object output and one line of instructions. Calling it renders a prompt, asks the model, and checks the reply.
-- And if the reply does not match the schema?
-- With repair, Rig sends the error back and asks again, up to a turn limit. Either way, the caller gets a typed value or an error, never loose text.
+- Host: Three samples, three new capabilities. Which parts can my code actually count on?
+- Builder: Start with the output schema. A reply that fits comes back as a value; one that doesn't throws. What it can't promise is that the review is right.
+- Host: And asking for git diff?
+- Builder: Rig writes that request into the prompt. Whether git ever runs is up to the engine's tools and permissions.
+- Host: Then specialists. If I list a researcher, does it get called?
+- Builder: Only if the model chooses. Await it yourself and research comes first, every time. The await is your code's promise; the agents list is the model's choice.
+
+#### Reading
+
+[
+  {
+    "type": "text",
+    "text": "Each catalog sample adds one capability, and the ledger sorts what it declares into what the program can count on and what it only asks the model or engine to do. The third row is the peak: the same researcher and planner appear in both columns. The release keeps the ledger and adds the three chapter headings. Sources: 02-review-git-diff (TypeScript and Markdown), src/samples/36-subagent-delegation.ts, and skills/rig/rig.ts at a pinned commit; an illustrative mechanism, not a measured run. A matching shape does not make a review correct."
+  },
+  {
+    "type": "table",
+    "caption": "Guaranteed versus only requested",
+    "columns": [
+      "Sample",
+      "Guaranteed",
+      "Only requested"
+    ],
+    "rows": [
+      [
+        "Declare a shape (sample 02, TypeScript)",
+        "output: s.object(…) returns a matching value or throws an error",
+        "a correct review"
+      ],
+      [
+        "Add context (sample 02, Markdown)",
+        "p.bash(\"git diff --stat\") becomes an instruction in the prompt",
+        "git diff runs, if the engine's tools and permissions allow"
+      ],
+      [
+        "Add a specialist (sample 36, TypeScript)",
+        "await researcher(…) completes before the planner receives research",
+        "agents: { researcher, planner } lets the model call either specialist, or neither"
+      ]
+    ]
+  }
+]
+
+#### Visualization
+
+slide-type: header
+analytical-intent: comparison
+narrative-pattern: contrast, reveal
+techniques: table, custom:guarantee-ledger
+composition: single
+animation: progressive-reveal
+devices: direct-labels, highlight, evidence-drill
+
+#### Rank
+
+total: 86.4
+scores: thesis 3, arc 3, focus 2, encoding 2, evidence 3, voice 3, memorability 2
+fingerprint: eae7142c4f97
+rubric: 1
+ranked: 2026-12-10
+why: Accurate guaranteed-versus-requested ledger builds row by row to the await researcher peak.
+fix: Accent only the split specialist row at the peak and replace release tiles with one line.
+
+### Declare the shape. Get checked data. {#sample-contract}
+
+#### Summary
+
+A runnable adaptation of catalog sample 02 traces its output schema to a checked review result; a reply with a string where an optional number belongs throws instead of returning unchecked data. Shape validation does not establish review correctness.
+
+#### Keywords
+
+agent, s.object, s.array, s.optional, s.number, s.string, typed input, typed output, await, reviewDiff, sample 02, AgentError, validation
+
+#### Captions
+
+- Where would you start if another part of your program needs to consume the answer?
+- With the output contract. When the reply matches, await gives the caller an object, and the summary is ready to use.
+- What if the model writes a word where a line number should be?
+- That reply never becomes the result. Without repair installed, the call throws a validation error. Optional means you can leave the line out, not change its type.
+- So the shape is checked, but the review could still be wrong?
+- Exactly. Now let's replace that literal diff with a request for real workspace context.
+
+#### Reading
+
+deck
+
+#### Visualization
+
+slide-type: code
+analytical-intent: flow
+narrative-pattern: contrast, reveal
+techniques: code-listing, custom:checked-return
+composition: juxtaposed
+animation: progressive-reveal
+devices: evidence-drill
+
+#### Rank
+
+total: 86.4
+scores: thesis 3, arc 3, focus 2, encoding 2, evidence 3, voice 3, memorability 2
+fingerprint: b75d86ae7076
+rubric: 1
+ranked: 2026-12-10
+why: Action title holds as the code builds to a matching checked result, then a mismatch that throws, then the shape-is-not-correctness limit, with labelled illustrative replies and evidence; dense listing.
+fix: Dim all but the schema line and connect it to the mismatch card.
+
+### Request shell work without running it {#sample-intents}
+
+#### Summary
+
+Catalog sample 02 puts p.bash requests inside one runnable prompt template. Rig renders those intents into prompt instructions; execution belongs to the engine's tools and permissions, not template construction. This prompt-only program declares no output schema.
+
+#### Keywords
+
+p, prompt template, p.bash, intent, request, execution boundary, permissions, Markdown, sample 02, git diff
+
+#### Captions
+
+- How does the reviewer get the state of the workspace?
+- The catalog's prompt-only form asks for git diff and git status. Watch the first request leave the program as words, not as command output.
+- Does the template run those commands itself?
+- No. That is the boundary: the template requests; the engine's tools execute, if allowed. There is no local shell hidden inside the interpolation. And unlike the previous checked contract, this tiny form declares no output schema.
 
 #### Reading
 
@@ -134,27 +410,39 @@ deck
 slide-type: code
 analytical-intent: flow
 narrative-pattern: transformation
-techniques: code-listing, flow-diagram
+techniques: custom:request-execution-boundary, code-listing
 composition: juxtaposed
 animation: progressive-reveal
-devices: highlight, evidence-drill
+devices: annotation, direct-labels, evidence-drill
 
-### Six parts cover most programs {#rig-parts}
+#### Rank
+
+total: 81.8
+scores: thesis 3, arc 3, focus 2, encoding 2, evidence 2, voice 3, memorability 2
+fingerprint: f3c73ae93009
+rubric: 1
+ranked: 2026-12-10
+why: Steps build from code to rendered instruction to the engine boundary peak that the template requests but does not execute; subtitle pre-states the peak and only one request is shown rendered.
+fix: Show both requests rendered, draw the engine lane past a solid boundary, and drop the subtitle.
+
+### Await research when order matters. {#sample-compose}
 
 #### Summary
 
-Most Rig programs combine six parts: schemas, prompt intents, subagents, workflows, addons and engines, with a sample library showing each.
+A runnable adaptation of TypeScript catalog sample 36 shares the same typed researcher and planner between optional model-driven delegation and explicit awaited calls. Registering specialists makes them available; awaiting research before passing its result to the planner makes that successful handoff a prerequisite.
 
 #### Keywords
 
-s.*, schema helpers, prompt intents, p.bash, subagents, workflow, call, pipeline, parallel, addons, steering, engines, defineTool, samples
+agents, researcher, planner, subagent, delegation, composition, await, prerequisite, checked result, sample 36, TypeScript
 
 #### Captions
 
-- Beyond a single agent, what do you build with?
-- Six parts. Schemas for the contract, prompt intents to tell the model what to read or run, subagents, plain TypeScript workflows, addons around each turn, and engines.
-- Is that a big API to learn?
-- Not really. Each row is one line of code, and hundreds of sample programs show them in use.
+- Host: The template requests context. Who decides whether a specialist gets called?
+- Builder: Here are the same researcher and planner in both views. Registering them gives the root model a choice of tools, not an obligation to call either one.
+- Host: But what if planning needs the research result?
+- Builder: Follow that result through the explicit await. The researcher must return successfully before its object reaches the planner. If research throws, the sequence stops there.
+- Host: So naming a specialist doesn't make it a prerequisite?
+- Builder: Exactly. Available is not required. Use delegation for optional help, and ordinary TypeScript when that handoff must happen first.
 
 #### Reading
 
@@ -162,46 +450,93 @@ deck
 
 #### Visualization
 
-slide-type: guide
-techniques: table, code-listing
-composition: single
+slide-type: code
+analytical-intent: comparison
+narrative-pattern: contrast, reveal
+techniques: code-listing, custom:optional-required-handoff
+composition: juxtaposed
 animation: progressive-reveal
+devices: highlight, direct-labels, evidence-drill
+continuity: The band keeps runnable catalog code visible; this release contrasts two call sites over identical shared definitions, rather than repeating the previous intent-to-execution boundary.
+
+#### Rank
+
+total: 86.4
+scores: thesis 3, arc 3, focus 2, encoding 2, evidence 3, voice 3, memorability 2
+fingerprint: f08196f277fe
+rubric: 1
+ranked: 2026-12-10
+why: Clean progression from shared definitions to optional delegation to explicit await, peaking at Available is not required; evidence buttons back the code.
+fix: Fold shared definitions into a muted stub and draw the researcher-to-planner handoff as an arrow.
 
 ### The setting {#the-setting}
 
 #### Summary
 
-Band header (The setting): what a TypeScript agent harness needs automated, and the month of agent runs this talk measures.
+Band header (The setting): a run count is not a verdict. One scale of downloaded runs splits into three disjoint parts: one repair workflow with few successful conclusions, every other workflow, and the accented runs that failed at the CLI install step before any agent started. A muted coda names the manual-only workflow that sits outside the count.
 
 #### Keywords
 
-context, scale, fleet, overview, inventory
+context, run count, denominator, decomposition, repair loop, failure stage, CLI outage, manual dispatch, inventory, proportional bars
 
 #### Captions
 
-- Next, the setting: the repository and its month of agent runs.
-- We'll size the fleet, look at an outage that shaped the numbers, and map every workflow.
+- Host: Does a busy fleet mean its automation is working?
+- Builder: Not by itself. Here are 506 downloaded runs with artifacts on one scale. Watch what that one number is made of.
+- Host: Where do the runs go?
+- Builder: Almost a third, 150, are one repair workflow, and only 21 of those ended in a successful run conclusion. That's one in seven, and even those aren't verified repairs.
+- Host: And the rest?
+- Builder: 266 come from the 14 other workflows that ran. That leaves 90, nearly a fifth of the total, that failed installing the Copilot CLI in the first two weeks. None of them ever reached an agent, yet every one counts as activity.
+- Host: So what does 506 really say?
+- Builder: It hides at least 90 runs with no agent and 129 repair runs without a success, and it can't see the manual-only Gemini test at all, because nobody started it. The next three chapters open each of those.
+
+#### Reading
+
+[
+  {
+    "type": "text",
+    "text": "A run count is not a verdict. Bars on one scale start with 506 downloaded workflow runs with artifacts, not every Actions run. They split into three disjoint parts that sum to 506, each drawn where the previous one ends. Action Failure Repair has 150 runs, 30 percent of the total; 21 ended in a successful run conclusion, which is not a verified repair. The 14 other workflows that ran account for 266 runs, 53 percent, excluding the Copilot CLI install failures. The accented peak is the last 90 runs, 18 percent: they failed at the Install GitHub Copilot CLI step across 8 workflows, none of them Repair, during the first 14 days, so no agent started. The release reads: 506 runs hide at least 90 that never reached an agent and 129 repair runs without a success. A muted coda adds what the count cannot show: the Gemini integration test, 1 of 16 workflows, is manual dispatch only and had 0 runs. Three chapter cards then appear, each level with the part it opens: “15 of 16 workflows ran; nobody started the 16th” beside the total, “One repair loop outran every other workflow” beside Repair, and “90 runs failed before any agent started” beside the 90. Sources: gh aw logs and workflow frontmatter, November 8 to December 7, 2026 UTC; snapshot December 8, 2026. Show evidence opens the downloaded-run denominator, outage count and repair subset; each chapter provides its own detailed evidence."
+  }
+]
 
 #### Visualization
 
 slide-type: header
+analytical-intent: part-to-whole
+narrative-pattern: contextualization, reveal
+techniques: bar-chart, custom:proportional-decomposition
+composition: single
+animation: progressive-reveal
+devices: annotation, direct-labels, highlight, evidence-drill
 
-### A month, 506 agent runs, one small harness {#context}
+#### Rank
+
+total: 95.5
+scores: thesis 3, arc 3, focus 2, encoding 3, evidence 3, voice 3, memorability 3
+fingerprint: c72ae081d369
+rubric: 1
+ranked: 2026-12-10
+why: Offset bars on one 506 scale decompose total into Repair, others and the accented 90 pre-agent failures, then release on the finding.
+fix: Move the Gemini coda into the inventory card to cut the last step below 140 words.
+
+### One repair loop outran every other workflow {#context}
 
 #### Summary
 
-A month of agentic workflow runs against Rig, ranked by workflow and coloured by whether each tests Rig, improves it or runs the repository.
+One repair loop ran about three times as often as the next workflow, 29.6% of the downloaded workflow runs, yet only 21 of its 150 runs succeeded: activity is not impact.
 
 #### Keywords
 
-runs, tokens, Actions minutes, agent hours, ranking, workflow volume, gh aw logs
+runs, repair, denominator, unit chart, workflow volume, gh aw logs, show evidence
 
 #### Captions
 
 - How busy was the fleet?
-- Hundreds of runs in a month, tens of millions of tokens, and one repair loop running far more often than anything else.
-- So volume alone says little?
-- Right. The code-writing workflows ran a handful of times each, and they matter most.
+- We downloaded 506 runs with artifacts, one cell each, one row per workflow. That's the denominator here, not every Actions run.
+- Which workflow was busiest?
+- Action Failure Repair, in green: 29.6 percent of downloaded runs, about three times the next workflow, the Skills Reviewer.
+- All that repair activity. Did it work?
+- Mostly not. Only 21 of those 150 runs succeeded. Busy isn't fixed. First, let's see the outage that shaped this month.
 
 #### Reading
 
@@ -210,28 +545,41 @@ deck
 #### Visualization
 
 slide-type: data
-analytical-intent: ranking, comparison
-narrative-pattern: contextualization
-techniques: big-number, bar-chart
-composition: dashboard
+analytical-intent: ranking, part-to-whole
+narrative-pattern: contextualization, reveal
+techniques: unit-chart, big-number
+composition: single
 animation: progressive-reveal
+devices: highlight, direct-labels, perspective, evidence-drill
 
-### Two weeks of grey, then the fleet woke up {#outage}
+#### Rank
+
+total: 83.3
+scores: thesis 2, arc 3, focus 2, encoding 3, evidence 3, voice 2, memorability 2
+fingerprint: 75b987627bef
+rubric: 1
+ranked: 2026-12-10
+why: Ranked unit chart builds from fleet to Repair share to its 21 successful runs with labelled evidence; title states volume while the point is busy-is-not-fixed.
+fix: Title the peak, reserve the accent for successful cells, and give captions perspective instead of numbers.
+
+### 90 runs failed before any agent started {#outage}
 
 #### Summary
 
-For the first two weeks, nearly every Copilot-engine run failed while installing its CLI, so every success rate in the talk carries that outage.
+An install step, not the agents, failed most runs in the window's first two weeks, so every later success rate carries that outage and the recovery that followed is not a like-for-like gain.
 
 #### Keywords
 
-outage, CLI install failure, runs per day, success rate, timeline, infrastructure
+outage, CLI install failure, Install GitHub Copilot CLI, runs per day, success rate, recovery, stacked bar, timeline, gh aw logs, show evidence, Codex
 
 #### Captions
 
-- Why is the start of the window so grey?
-- Nearly every Copilot-engine run failed at one install step for two weeks, before the agent ever started.
-- And afterwards?
-- Most runs succeed. So when a later slide gives a success rate, it says how much of the miss is outage.
+- Host: Why is the start of the window almost all failures?
+- Builder: Ninety runs never reached the agent. The install step broke first.
+- Host: So nothing we built was even being tested?
+- Builder: Only Codex, because it ships its own CLI. That is the one success you see each day.
+- Host: Then when I quote a success rate later, what am I quoting?
+- Builder: A month with that hole in it. The rebound is real, but new workflows arrived at the same time, so don't read it as us getting better.
 
 #### Reading
 
@@ -242,27 +590,37 @@ deck
 slide-type: data
 analytical-intent: temporal, comparison
 narrative-pattern: anomaly
-techniques: stacked-bar, timeline
+techniques: stacked-bar, timeline, big-number
 composition: single
 animation: progressive-reveal
-devices: annotation, highlight
+devices: annotation, highlight, direct-labels, evidence-drill
 
-### Sixteen workflows, fifteen ran {#inventory}
+#### Rank
+
+total: 92.4
+scores: thesis 3, arc 3, focus 2, encoding 3, evidence 3, voice 2, memorability 3
+fingerprint: 1167d1e05ec9
+rubric: 1
+ranked: 2026-12-10
+why: Daily bars build to the orange install-failure wall at 90 of 124 failures, then a caveated recovery card.
+fix: Cut the peak card to the big number plus one line and keep the Codex explanation in narration.
+
+### 15 of 16 workflows ran; nobody started the 16th {#inventory}
 
 #### Summary
 
-The repository's agentic workflows group into those that test Rig, those that improve it and those that run the repository, with triggers, engines and usual start times.
+Rig's sixteen agentic workflows do three jobs, improving Rig, running the repository and testing Rig; every scheduled and event-driven one started in the month, and the one idle workflow is a manual-only test nobody dispatched.
 
 #### Keywords
 
-inventory, schedule, cron, triggers, engines, Codex, Copilot, DeepSeek, Pi, Claude, clock
+inventory, workflows, jobs, triggers, engines, Codex, Copilot, DeepSeek, Pi, Gemini, idle, manual dispatch
 
 #### Captions
 
-- Who is in the fleet?
-- Eight workflows test Rig, four improve it, four run the repository. Four different engines test the same skill.
-- And when do they run?
-- Mostly on daily schedules, spread around the clock; the repair loop runs every two hours.
+- Who is actually in this fleet?
+- Half of it tests Rig, five of those running the same skill test on different engines. The rest try to improve Rig or keep the repository running.
+- So does anything start them, or do they wait for us?
+- Fourteen start themselves, on a clock or a pull request, and every one of them fired. The Gemini test needs someone to start it and nobody did, so if its result matters, it needs a schedule or an owner.
 
 #### Reading
 
@@ -271,13 +629,24 @@ deck
 #### Visualization
 
 slide-type: data
-analytical-intent: part-to-whole, temporal
-narrative-pattern: overview-to-detail
-techniques: table, timeline
+analytical-intent: temporal, comparison
+narrative-pattern: overview-to-detail, anomaly
+techniques: calendar-heatmap, small-multiples
 composition: juxtaposed
 animation: progressive-reveal
+devices: highlight, annotation, direct-labels, predict-reveal, evidence-drill
 
-### A taut line carries the load {#spark}
+#### Rank
+
+total: 80.3
+scores: thesis 3, arc 2, focus 2, encoding 2, evidence 3, voice 3, memorability 2
+fingerprint: a10ea10d3541
+rubric: 1
+ranked: 2026-12-10
+why: Finding heading with accented peak clause; temporal small multiples truthfully encode the never-ran lane; dense grid and gated gaps compete with the anomaly.
+fix: Grey strips first, then trigger marks, then accent only the empty manual lane; mute gated gaps with one legend.
+
+### Give each agent one file and one job {#spark}
 
 #### Notes
 
@@ -285,58 +654,104 @@ illustrative
 
 #### Summary
 
-Interlude: scoped agents that change one file and a small patch carry the load, while broad ones mostly make noise.
+Interlude, illustrative: picture each agent as a line between a task and its result; a narrow job pulls it taut enough to hold a review, an open brief leaves it slack.
 
 #### Keywords
 
-interlude, metaphor, rigging, scope, focus, theme
+interlude, metaphor, rigging, scope, focus, review, illustrative
 
 #### Captions
 
-- Before the numbers, one picture to carry through the talk.
-- A taut line carries the load; a slack one only sways. Agents scoped to one file got merged, and broad ones produced reports nobody kept.
+- Before the numbers, one picture to carry through the talk. It is a metaphor, not data.
+- Narrow the job and the line goes taut. Hang a review on it and it holds; the open brief drops its report on the floor. The next bands check whether the real runs look like this.
+
+#### Reading
+
+deck
 
 #### Visualization
 
 slide-type: concept
 techniques: illustration
-animation: ambient
+composition: juxtaposed
+animation: staged-transition
+devices: direct-labels, highlight, annotation
+
+#### Rank
+
+total: 84.2
+scores: thesis 3, arc 2, focus 2, encoding 3, evidence -, voice 2, memorability 3
+fingerprint: de1baaf3645c
+rubric: 1
+ranked: 2026-12-10
+why: Actionable thesis and memorable taut/slack juxtaposition communicate scope visually; explanatory text repeats the metaphor. Explicitly illustrative.
+fix: Shorten subtitle, reveal outcome labels as release, and bridge captions into selftest.
 
 ### Rig tests itself {#rig-tests-itself}
 
 #### Summary
 
-Band header (Rig tests itself): can several engines run the Rig skill every day, and does anyone read the result?
+Band header (Rig tests itself): a green check isn't a read receipt. A staircase places each chapter at the strongest signal it shows: plain Node checks, filed issues (2 of 32 benchmark runs filed one, neither with a comparison), and a maintainer's action on 2 of 14 tracked sample reports. None of those signals proves readership.
 
 #### Keywords
 
-tests, integration tests, engines, benchmarks, reports
+tests, integration tests, engines, benchmarks, reports, filed issues, maintainer action, evidence staircase
 
 #### Captions
 
-- First band: Rig tests itself.
-- Several engines run the same skill every day. The question is whether they pass, and whether anyone reads what they file.
+- Host: Does a green check tell us anyone read the result?
+- Builder: No. Start on the lowest stair: plain Node checks one fixture across engines. That establishes a test result, not a reader.
+- Host: And the middle stair?
+- Builder: Output. Only 2 of 32 benchmark runs filed an issue, and neither issue holds a comparison. The digests were filed too, whether anyone opened them or not. Filing proves delivery.
+- Host: So what makes Human action the peak?
+- Builder: A maintainer marked 2 of 14 tracked sample reports completed. That's a stronger signal than delivery, but even that action isn't a read receipt. Keep that gap in mind as we open the integration test.
+
+#### Reading
+
+[
+  {
+    "type": "text",
+    "text": "The staircase places each chapter at the strongest evidence it shows; stair heights order signal types, not quantities. Check: Models vote; code judges the test, and One fixture, four engines: only Codex ran green from day one, use plain Node checks on the same fixture. Output: a strip of 32 benchmark runs marks the 2 that filed an issue; neither issue contains a comparison. Its evidence lists 14 CLI-install failures, issues 896 and 901, and 30 runs without a benchmark issue. The chapters are The agent exited cleanly. No report followed, and Filing is proven. Reading is unknown. Human action is the accented peak: a strip of 14 tracked sample reports marks the 2 a maintainer closed as completed, under the chapter A person got to 2 of 14 tracked reports first. Source: gh aw logs adoption, November 24 to December 7, 2026 UTC, snapshot December 8; earlier reports are outside this denominator. The release adds: closing an issue, by bot or by hand, doesn't prove it was read. Overall sources: gh aw logs, Actions and issues, November 8 to December 7, 2026 UTC."
+  }
+]
 
 #### Visualization
 
 slide-type: header
+narrative-pattern: contrast
+techniques: custom:evidence-staircase, unit-chart
+composition: single
+animation: progressive-reveal
+devices: direct-labels, highlight, evidence-drill
 
-### Read-only agent, assert in plain code, write nothing {#run-flow}
+#### Rank
+
+total: 81.8
+scores: thesis 3, arc 3, focus 2, encoding 2, evidence 2, voice 3, memorability 2
+fingerprint: 6c1116c8ad00
+rubric: 1
+ranked: 2026-12-10
+why: Evidence staircase builds from check to output to the human-action peak with current chapter headings.
+fix: Add a measured count to Check and label the stairs as ordinal evidence strength.
+
+### Models vote; code judges the test {#run-flow}
 
 #### Summary
 
-A test workflow runs Rig's skill with a read-only agent, and plain Node code outside the agent decides whether the run passes.
+In Rig's integration test the models only press run and vote: Rig's code counts the three judges' votes, the driver saves the result and a plain Node post-step decides pass or fail, so no model grades the test.
 
 #### Keywords
 
-integration test, three judges, post-step, assert, noop, read-only, safe outputs, Copilot SDK
+integration test, three judges, run_rig, driver, result.json, post-step, assert, noop, read-only, Copilot SDK, budget.spent, majority verdict, boundary map
 
 #### Captions
 
-- What does one Rig test workflow look like?
-- A schedule starts it, the agent runs Rig's three-judge fixture with only printf and node, and a plain Node step checks the result.
-- So the agent never grades itself?
-- Never. It cannot write either; its only output is a noop. Every test in this band has that shape.
+- Host: Rig is a model harness. So who decides whether its test passed?
+- Builder: Not a model. The agent is one, but it only presses run, once, with the fixture unchanged.
+- Host: Then where do the models get a say?
+- Builder: Three small judges each cast one vote. Rig's code counts them, and the driver writes the file.
+- Host: And the agent's own answer?
+- Builder: Cut off. A plain Node step reads the file and decides. The one hollow ✕ is a day the agent crashed before Node could check.
 
 #### Reading
 
@@ -346,11 +761,21 @@ deck
 
 slide-type: diagram
 analytical-intent: flow
-narrative-pattern: journey
-techniques: flow-diagram
+narrative-pattern: reveal
+techniques: flow-diagram, swimlane, unit-chart
 composition: sequential
-animation: playhead
-devices: evidence-drill
+animation: progressive-reveal
+devices: highlight, annotation, direct-labels, evidence-drill
+
+#### Rank
+
+total: 92.4
+scores: thesis 3, arc 3, focus 2, encoding 3, evidence 3, voice 2, memorability 3
+fingerprint: f78ccd180d33
+rubric: 1
+ranked: 2026-12-10
+why: One idea per step builds to the cut reply wire in the code lane, then releases on 15 of 16 measured runs.
+fix: Mute finished lanes at the final step and give captions perspective beyond visible labels.
 
 ### One fixture, four engines: only Codex ran green from day one {#engine-race}
 
@@ -383,53 +808,32 @@ composition: juxtaposed
 animation: progressive-reveal
 devices: direct-labels, evidence-drill
 
-### Two reports, then sixteen clean exits with nothing filed {#decomp-bench}
+#### Rank
+
+total: 81.8
+scores: thesis 3, arc 2, focus 2, encoding 3, evidence 2, voice 2, memorability 3
+fingerprint: 6f64318e3439
+rubric: 1
+ranked: 2026-12-10
+why: Daily cells and all-run totals silently use different denominators.
+fix: Side-by-side race: Only Codex passed in the first 14 days of the same test.
+
+### The agent exited cleanly. No report followed. {#decomp-bench}
 
 #### Summary
 
-The decomposition benchmark shows that a clean exit is not a result: its runs finished without filing the report they were asked for.
+The decomposition benchmark separates three signals: an agent can exit cleanly without filing its report, and a filed report can still contain no comparison.
 
 #### Keywords
 
-decomposition benchmark, missing safe output, noop, agent vs workflow, report, clean exit
+decomposition benchmark, missing terminal safe output, Actions artifacts, manual dispatch, report, exit code, show evidence
 
 #### Captions
 
-- The hardest test asks an agent to write and run a whole Rig program. How did it go?
-- It filed twice. After that, every run exited cleanly and filed nothing.
-- Green, but empty?
-- Exactly. The failure is in the agent's last step, not in Rig or the runner.
-
-#### Reading
-
-deck
-
-#### Visualization
-
-slide-type: diagram
-analytical-intent: flow, temporal
-narrative-pattern: reveal
-techniques: flow-diagram, timeline
-composition: panels
-animation: staged-transition
-devices: evidence-drill
-
-### Sixteen reports; a person closed two, the next report closed the rest {#sample-report}
-
-#### Summary
-
-Daily sample reports close their predecessors automatically, so the human signal is the few a maintainer acted on.
-
-#### Keywords
-
-sample runner, close-older-issues, adoption, not planned, completed, issue triage
-
-#### Captions
-
-- Each day an agent runs a few Rig samples and files what it saw. Who reads those?
-- Mostly, the next report closes the last one automatically. A maintainer closed two as completed.
-- So rejected does not mean wrong?
-- Here it mostly means replaced. The signal is the two a person acted on.
+- After the CLI outage, did the benchmark finally give us a winner?
+- The two issues tell us why it couldn't: one hit a TLS error; the other never picked a task.
+- Then the agent driver returned zero on all 16 later runs, but the expected output never arrived. What did Actions count?
+- It marked those workflows as failed. If you need a comparison, check both that an issue exists and what it actually contains.
 
 #### Reading
 
@@ -438,78 +842,40 @@ deck
 #### Visualization
 
 slide-type: data
-analytical-intent: part-to-whole
+analytical-intent: temporal, part-to-whole
 narrative-pattern: reveal
-techniques: unit-chart
+techniques: timeline, unit-chart
 composition: single
-animation: staged-transition
-devices: highlight
-
-### A digest only its successor closed {#summaries}
-
-#### Summary
-
-A daily file-summary digest built with one subagent per file runs cheaply and reliably, yet no one acted on its reports.
-
-#### Keywords
-
-file summarizer, subagents, fan-out, digest, adoption, unread reports
-
-#### Captions
-
-- Last test: a digest that fans out one subagent per file. Does it work?
-- It runs reliably and cheaply. Each summary is closed by the next one.
-- And did anyone use them?
-- No one acted on one. That is a question to ask, not a failure.
-
-#### Reading
-
-deck
-
-#### Visualization
-
-slide-type: data
-analytical-intent: temporal
-narrative-pattern: accumulation
-techniques: unit-chart, big-number
-composition: juxtaposed
 animation: progressive-reveal
+devices: direct-labels, annotation, evidence-drill
 
-### Rig improves itself {#rig-improves-itself}
+#### Rank
 
-#### Summary
+total: 95.5
+scores: thesis 3, arc 3, focus 2, encoding 3, evidence 3, voice 3, memorability 3
+fingerprint: f9495a40bf2d
+rubric: 1
+ranked: 2026-12-10
+why: The timeline distinguishes clean exit, report delivery and actual comparison with measured scope and limitations; issue details slightly dilute focus.
+fix: Direct-label hierarchy: Validate the report, not the exit code.
 
-Band header (Rig improves itself): which agent pull requests to Rig get merged without a touch?
-
-#### Keywords
-
-pull requests, improvements, code changes, merges, samples
-
-#### Captions
-
-- Second band: Rig improves itself.
-- These agents open pull requests against Rig's own code. Which ones get merged as they are?
-
-#### Visualization
-
-slide-type: header
-
-### Eight small patches merged, then one open PR paused the loop {#claude-compat}
+### A person got to 2 of 14 tracked reports first {#sample-report}
 
 #### Summary
 
-A daily compatibility fixer merges quickly, but its one-open-PR gate means a single slow review pauses the whole loop.
+Each daily sample report auto-closes the one before it, so most closures are the workflow tidying up; the human signal is the rare report a maintainer completed before the next one arrived.
 
 #### Keywords
 
-Claude compatibility, skip-if-match, merge time, review throughput, small patches
+sample runner, close-older-issues, adoption, denominator, not planned, completed, untracked, issue triage, unit chart
 
 #### Captions
 
-- One agent fixes Claude compatibility, one small patch a day. How fast do they land?
-- Most merged within hours.
-- Then why did it stop?
-- Its gate lets only one PR wait at a time. One slow review paused the loop; throughput is set by review, not by the agent.
+- The benchmark showed that filing isn't a result. This reporter files after every successful run, so does anyone act on what it files?
+- Sixteen landed. Adoption tracking only starts on November 24, so fourteen is the honest denominator; the first two have no recorded outcome.
+- Watch the arcs: each new report shuts yesterday's as not planned. Eleven of the fourteen went that way, and the newest was still open at the snapshot.
+- But the chain skips twice. A maintainer completed those two before the next report could close them. Two of fourteen.
+- And both turned into a merged Copilot pull request and a release. Rare, but a real human signal. Keep that bar in mind for the digests.
 
 #### Reading
 
@@ -518,59 +884,40 @@ deck
 #### Visualization
 
 slide-type: data
-analytical-intent: temporal, comparison
-narrative-pattern: reveal
-techniques: bar-chart, timeline
+analytical-intent: part-to-whole, temporal
+narrative-pattern: anomaly
+techniques: unit-chart, custom:supersede-arcs
 composition: single
-animation: staged-transition
-devices: annotation, evidence-drill
+animation: staged-transition, morph
+devices: highlight, direct-labels, annotation, evidence-drill
 
-### Nine runs, three PRs: the 10% gate decides, not the schedule {#header-chain}
+#### Rank
 
-#### Summary
+total: 95.5
+scores: thesis 3, arc 3, focus 2, encoding 3, evidence 3, voice 3, memorability 3
+fingerprint: d48a83211aeb
+rubric: 1
+ranked: 2026-12-10
+why: Filing-order unit strip builds from 16 filed to 14 tracked to 11 superseded to the 2 of 14 a person completed first, with measured period and evidence; final step stacks many labels.
+fix: Cut the repeated subtitle and quiet the untracked and open brackets.
 
-A header-maintenance agent runs daily but proposes a change only when the API or a tenth of the header changed, so most days the right answer is no pull request.
-
-#### Keywords
-
-rig.ts header, change gate, ratio, last-analyzed, shallow checkout, noop
-
-#### Captions
-
-- This agent rewrites the summary header at the top of rig.ts every day. Does it open a PR daily?
-- No. Only when the API or a tenth of the header changed. Most days it stops.
-- And the ones it opened?
-- All merged. A few noops also exposed a shallow-checkout gap worth fixing.
-
-#### Reading
-
-deck
-
-#### Visualization
-
-slide-type: data
-analytical-intent: temporal, flow
-narrative-pattern: journey
-techniques: timeline, flow-diagram
-composition: sequential
-animation: progressive-reveal
-
-### 12 runs, 69% of all tokens, 21 samples {#task-generator}
+### Filing is proven. Reading is unknown. {#summaries}
 
 #### Summary
 
-One sample-generating workflow used most of the fleet's tokens, which makes cost per merged sample the number to discuss.
+The digest passes the creation test, but its evidence stops there: no tracked summary was recorded as completed, and use, the band's real question, was not measured.
 
 #### Keywords
 
-task generator, token cost, samples, cache-memory, typecheck, spend concentration
+file summarizer, subagents, fan-out, digest, adoption, recorded closure, readership unknown, evidence staircase, show evidence
 
 #### Captions
 
-- Where did the tokens go?
-- Mostly to one workflow. The task generator expands tasks into sample programs and typechecks them.
-- Was it worth it?
-- It merged a set of samples. Cost per merged sample is the number to argue about.
+- The sample reports had a human signal. Does the file-by-file digest leave one?
+- Sixteen digests filed. Fifteen reached the adoption list, and the history does not say why one is missing.
+- Completion is where use would first show up. Watch the tracked bar fall away: not one is recorded as completed.
+- This workflow is set to auto-close and expire old reports, so a closure cannot answer the band's question. Reading is simply blank in this record.
+- That is unknown, not a verdict that nobody read them. Proving use needs a signal this record does not contain.
 
 #### Reading
 
@@ -580,17 +927,183 @@ deck
 
 slide-type: data
 analytical-intent: part-to-whole, comparison
-narrative-pattern: contrast
-techniques: unit-chart
-composition: single
+narrative-pattern: reveal
+techniques: bar-chart, funnel
+composition: juxtaposed
 animation: progressive-reveal
-devices: pictograms
+devices: direct-labels, annotation, evidence-drill
+continuity: the preceding sample-report unit chart asks who closed each report; this staircase measures how far the digests got through filed, tracked, completed and used, with the completion bar collapsing to zero and the use rung left unmeasured
 
-### Asked for tools it never had: 6 noops {#rule-miner}
+#### Rank
+
+total: 92.4
+scores: thesis 3, arc 3, focus 2, encoding 3, evidence 3, voice 3, memorability 2
+fingerprint: 30c18431b2bc
+rubric: 1
+ranked: 2026-12-10
+why: The staged reveal distinguishes zero completions from unmeasured readership with visible sources, denominators and limits; repeated caveats dilute focus.
+fix: Consolidate annotations: Filing proves production, not readership.
+
+### Rig improves itself {#rig-improves-itself}
 
 #### Summary
 
-A lint-rule miner followed instructions that required tools its configuration never exposed, so every successful run ended in a noop.
+Band header (Rig improves itself): Rig's own agents work on Rig itself, and each improvement loop is limited somewhere different: missing tools, its own change gate, a waiting review, or the token cost of what merges.
+
+#### Keywords
+
+pull requests, improvements, code changes, merges, samples, review, change gate, token cost, missing tools
+
+#### Captions
+
+- If agents work on Rig itself, does every change just flow from a scheduled run into main?
+- Three of these four do get work merged. But each loop is throttled somewhere else, and that's the interesting part.
+- Throttled where?
+- One never had the tools to start. One holds itself back by design most days. One waits on a single open review. And the one that merges the most also burns most of the tokens.
+- So what should we judge them by?
+- What lands, and what it costs to land. First up, the fixer that one open pull request paused.
+
+#### Visualization
+
+slide-type: header
+
+#### Rank
+
+total: 81.8
+scores: thesis 3, arc 3, focus 2, encoding 2, evidence 2, voice 3, memorability 2
+fingerprint: 69a056301e62
+rubric: 1
+ranked: 2026-12-10
+why: Action title holds while the stage grid builds to where each loop is limited, then releases to chapter cards; final step is wordy and one limit is encoded off-track.
+fix: Strip numbers from the release cards and give token cost its own column.
+
+### Seven patches merged in hours; one took 151.9h {#claude-compat}
+
+#### Summary
+
+Small compatibility patches can merge quickly; a long review wait can coincide with a gap in recorded runs under an open-PR gate.
+
+#### Keywords
+
+Claude compatibility, skip-if-match, merge time, review throughput, small patches, show evidence
+
+#### Captions
+
+- Host: Which agent patches get through review? Builder: This daily audit proposes one bounded Claude-compatibility fix at a time.
+- Host: Do the patches land? Builder: All eight detailed PRs merged. Seven took under four hours. That is a measured cohort, not a claim about every output.
+- Host: And the eighth? Builder: A patch of just twenty added lines and one deleted line took 151.9 hours to merge. It finally landed late on December seventh.
+- Host: What does the wait change? Builder: Six dates have no recorded run while that patch awaited merge, consistent with the open-PR gate. We did not audit each skip decision, or prove review was untouched. Should a maintenance run always propose a patch?
+
+#### Reading
+
+deck
+
+#### Visualization
+
+slide-type: data
+analytical-intent: temporal, comparison
+narrative-pattern: anomaly, overview-to-detail
+techniques: timeline, table
+composition: single
+animation: staged-transition
+devices: annotation, evidence-drill, direct-labels
+
+#### Rank
+
+total: 89.4
+scores: thesis 3, arc 3, focus 2, encoding 2, evidence 3, voice 3, memorability 3
+fingerprint: ba81dbc3671f
+rubric: 1
+ranked: 2026-12-10
+why: Steps build from seven fast merges with n and median to the 151.9h #1012 wait and the run gap beneath it, with measured source and evidence; last step carries two messages.
+fix: Draw every merge duration as a bar and trim the run-gap step.
+
+### All three patches merged. Four noops need an audit. {#header-chain}
+
+#### Summary
+
+A header-maintenance agent can deliver merged improvements without a PR every day, but its noops need auditing: missing history is not proof that a change gate worked.
+
+#### Keywords
+
+rig.ts header, change gate, ratio, last-analyzed, shallow checkout, noop, merged proposals, show evidence
+
+#### Captions
+
+- Does every daily maintenance run need to produce a patch? This one keeps the API summary at the top of rig.ts current.
+- Only three of nine recorded runs proposed a change. The other six ended without a pull request.
+- And all three proposals merged. That's acceptance of the output, not proof of fast or untouched review.
+- But four of those six noops reported missing history. Audit why an agent stopped before calling its restraint a success. What does a more prolific generator cost?
+
+#### Reading
+
+deck
+
+#### Visualization
+
+slide-type: data
+analytical-intent: flow
+narrative-pattern: reveal
+techniques: funnel, stacked-bar
+composition: single
+animation: progressive-reveal
+
+#### Rank
+
+total: 80.3
+scores: thesis 3, arc 2, focus 2, encoding 2, evidence 3, voice 3, memorability 2
+fingerprint: 41827ac75f0d
+rubric: 1
+ranked: 2026-12-10
+why: Accurate action titles and measured funnel from 9 runs to 3 merged patches, with the noop split relabelled as run outcome; peak jumps back after the merge step with no separate release.
+fix: Put the noop row before merges so the missing-SHA segment lands as the accent peak.
+
+### 2% of runs spent 69% of the fleet's tokens {#task-generator}
+
+#### Summary
+
+One sample-generating workflow ran a small share of the fleet's runs but spent most of its tokens; its pull requests merged, so the price of each merged sample is the open question.
+
+#### Keywords
+
+task generator, token cost, token share, samples, cost per merged sample, spend concentration
+
+#### Captions
+
+- Twelve runs out of five hundred. How much of the token bill can that be?
+- Sixty-nine percent. Each run expands up to ten tasks through a subagent and typechecks every program; on average one of its runs costs as much as ninety-three runs of the rest.
+- Did its pull requests get merged, like the compatibility and header fixes?
+- Four of five, carrying twenty-one samples. Acceptance was never the problem; the open question is the price, about one point three million tokens per merged sample.
+
+#### Reading
+
+deck
+
+#### Visualization
+
+slide-type: data
+analytical-intent: part-to-whole, comparison
+narrative-pattern: contrast, reveal
+techniques: stacked-bar, unit-chart
+composition: juxtaposed
+animation: staged-transition
+devices: highlight, direct-labels, annotation, evidence-drill
+
+#### Rank
+
+total: 95.5
+scores: thesis 3, arc 3, focus 2, encoding 3, evidence 3, voice 3, memorability 3
+fingerprint: 70a984ada843
+rubric: 1
+ranked: 2026-12-10
+why: Run-share to token-share ribbon reveals that 2% of runs spent 69% of tokens, then what it bought, with measured provenance and baseline; step 1 adds a second ratio.
+fix: Move the per-run ratio to captions and shorten the cost line.
+
+### The guardrail worked. The improvement loop did not. {#rule-miner}
+
+#### Summary
+
+A lint-rule miner obeyed its stop-without-evidence guardrail, but reported missing tools kept the improvement loop from producing rules.
 
 #### Keywords
 
@@ -598,10 +1111,12 @@ ESLint rule miner, MCP tools, gh CLI, toolset, noop, missing capability
 
 #### Captions
 
-- This agent mines lint rules from failed runs. What happened?
-- Its prompt requires the Actions tools and forbids the gh CLI, and the toolset never exposed those tools. So it stopped every time.
-- Was that a bug in the agent?
-- No, it obeyed exactly. A correct guardrail and a missing capability produce the same silence.
+- What does the expensive sample generator leave behind for another agent to learn from?
+- This miner is meant to turn recurring code mistakes from the Task Generator and Sampler logs into a safely autofixable lint rule. Six of eight runs completed successfully; two hit a CLI-install outage.
+- But every successful run reported that the required Actions tools were missing. The prompt explicitly ruled out the gh fallback.
+- Zero rules: all six successful runs stopped with noop, and none of the eight runs produced a PR. These are the agents' reports, not an independent tool probe.
+- So did the guardrail fail?
+- No. It refused to invent evidence. That is safe behavior, not a working improvement loop. Across these agents, judge the changes that land, not just the runs that finish.
 
 #### Reading
 
@@ -612,138 +1127,69 @@ deck
 slide-type: code
 analytical-intent: comparison
 narrative-pattern: contrast
-techniques: code-listing
+techniques: code-listing, unit-chart
 composition: juxtaposed
 animation: progressive-reveal
-devices: evidence-drill
+devices: annotation, direct-labels, evidence-drill
+
+#### Rank
+
+total: 86.4
+scores: thesis 3, arc 3, focus 2, encoding 2, evidence 3, voice 3, memorability 2
+fingerprint: b714bad27292
+rubric: 1
+ranked: 2026-12-10
+why: Action titles build from the log-reading contract to six safe NOOP stops and zero rules, with measured unit cells and visible evidence; code panel and footnotes add text load.
+fix: Shrink the contract to the highlighted noop clause linked to the unit chart.
 
 ### Rig keeps itself running {#rig-keeps-itself-running}
 
 #### Summary
 
-Band header (Rig keeps itself running): who repairs, reviews and releases when nobody is watching?
+Band header (Rig keeps itself running): permissions, triggers, feedback and scope set each operations loop's outcome: a missing permission refuses one fix, a ready-for-review trigger loses the race to the merge, reports with no verdict cannot pick a winning strategy, and a narrow scope keeps every release's cost steady.
 
 #### Keywords
 
-operations, repair, review, release, maintenance
+operations, repair, review, release, maintenance, permission, trigger, feedback, scope
 
 #### Captions
 
-- Third band: Rig keeps itself running.
-- Repairs, reviews, reports and releases, done by agents. Let's see what reached the repository.
+- Four agents keep Rig running: one repairs, one reviews, one reports and one releases. Each does its own part.
+- So does their work land?
+- Mostly not as planned. One fix was refused nine times, almost every review was dropped, and seven strategies produced no winner. Only the releases stayed steady.
+- What decided that?
+- The setup around each agent: a permission, a trigger, missing feedback, and a deliberately narrow scope. First up, the repair loop that diagnosed the failure and still could not land its fix.
 
 #### Visualization
 
 slide-type: header
 
-### One fix, refused nine times {#repair-loop}
+#### Rank
+
+total: 81.8
+scores: thesis 3, arc 3, focus 2, encoding 2, evidence 2, voice 3, memorability 2
+fingerprint: 91d620d78b97
+rubric: 1
+ranked: 2026-12-10
+why: Finding title builds from agents to sourced outcomes to the accented setup causes, releasing to chapter cards; still a text table without baselines.
+fix: Give each outcome a small mark so position carries the contrast.
+
+### Every refused repair lacked one permission {#repair-loop}
 
 #### Summary
 
-A repair loop keeps diagnosing failures correctly, but fixes to workflow files cannot land without the workflows permission.
+A repair agent's fixes to workflow files were refused at push because its token lacked the workflows permission, so it proposed the same model-pin fix over and over while only its code and test fixes merged.
 
 #### Keywords
 
-action failure repair, permissions, workflows permission, model pin, push refused, loop
+action failure repair, workflows permission, push refused, safe outputs, model pin, unit chart, repair loop
 
 #### Captions
 
-- Every two hours an agent picks a failed run and pushes a fix. How did it do?
-- A few repairs merged. But it kept proposing the same fix to a workflow file, and every push was refused.
-- Why refused?
-- The token lacked the workflows permission. A loop is only as strong as its narrowest permission.
-
-#### Reading
-
-deck
-
-#### Visualization
-
-slide-type: diagram
-analytical-intent: flow
-narrative-pattern: journey
-techniques: flow-diagram, swimlane
-composition: single
-animation: outcome-loop
-devices: annotation, evidence-drill
-
-### A 12-minute review, a merge in seconds {#reviewer}
-
-#### Summary
-
-An automated reviewer's comments were dropped when pull requests merged before its review arrived, so the trigger, not the boundary, was wrong.
-
-#### Keywords
-
-PR reviewer, ready_for_review, safe outputs, stale review, merge race, boundary
-
-#### Captions
-
-- An agent reviews every pull request marked ready. Did the reviews land?
-- Most did not. The PR merged within seconds, and the review took minutes.
-- So the safety boundary dropped them?
-- It did its job. The trigger was wrong for how this repo merges.
-
-#### Reading
-
-deck
-
-#### Visualization
-
-slide-type: diagram
-analytical-intent: flow, comparison
-narrative-pattern: contrast
-techniques: flow-diagram, unit-chart
-composition: single
-animation: progressive-reveal
-devices: annotation, evidence-drill
-
-### The same 49 PRs, 6 to 13 clusters in a week {#pr-clusters}
-
-#### Summary
-
-A pull-request clustering report tries a new strategy each run and gives a different answer each time, with no feedback about which one helped.
-
-#### Keywords
-
-PR clusters, clustering strategy, router, report, variety, feedback
-
-#### Captions
-
-- This agent clusters merged pull requests and files a report. Is it consistent?
-- By design, no. It tries a new strategy each run, so the same set of PRs gave very different cluster counts.
-- Which strategy won?
-- Nobody closed a report, so there is no signal yet.
-
-#### Reading
-
-deck
-
-#### Visualization
-
-slide-type: diagram
-analytical-intent: flow, part-to-whole
-narrative-pattern: rhythm
-techniques: flow-diagram, dot-plot
-composition: single
-animation: playhead
-
-### Six releases, six identical bills {#release-train}
-
-#### Summary
-
-The release workflow keeps the agent's job tiny, choosing a version number between plain build steps and a separate publishing job, so every run costs the same.
-
-#### Keywords
-
-create release, version bump, semver, publish, tokens, minimal agent
-
-#### Captions
-
-- Why are the release costs all the same?
-- Because the agent does one small thing: it reads the last tag and picks the next version.
-- What about building and publishing?
-- Plain steps build and test first, and a separate job alone can publish. The opposite design from the task generator.
+- Host: Every two hours an agent picks a failed run and pushes a fix. How many of its fixes actually landed? Builder: Over a month it pushed eighteen repairs, and three were merged by a person.
+- Host: And the other fifteen? Did reviewers say no? Builder: Nobody reviewed them. Each one was refused at the push, before a pull request existed, so the next run simply tried again.
+- Host: Tried again with what? Builder: Mostly the same thing. Nine of those fifteen were one fix, pinning the model in the decomposition benchmark, refused nine times.
+- Host: So why could that one never land? Builder: Every refusal says the same thing: no workflows permission. All fifteen edited a workflow file, and the three merges edited code and tests. A loop is only as strong as its narrowest permission.
 
 #### Reading
 
@@ -752,47 +1198,206 @@ deck
 #### Visualization
 
 slide-type: data
-analytical-intent: comparison, flow
-narrative-pattern: transformation
-techniques: bar-chart, flow-diagram
-composition: sequential
-animation: morph
+analytical-intent: part-to-whole
+narrative-pattern: reveal
+techniques: unit-chart, flow-diagram
+composition: single
+animation: progressive-reveal, morph
+devices: annotation, direct-labels, highlight, evidence-drill
+
+#### Rank
+
+total: 90.9
+scores: thesis 3, arc 3, focus 2, encoding 3, evidence 2, voice 3, memorability 3
+fingerprint: 36077adb0005
+rubric: 1
+ranked: 2026-12-10
+why: Four clear steps from 3 of 18 merged to 15 refused to one missing workflows permission, carried by unit squares and a retry arc.
+fix: Reveal only the flow and neutral squares at step 0 and add a one-line limit beside the source.
+
+### 36 of 39 outputs arrived after the PR closed {#reviewer}
+
+#### Summary
+
+An automated reviewer that starts when a pull request is marked ready loses the race to the PR closing, so almost all of its reviews arrive after the PR has closed and are dropped; the trigger, not the reviewer, is wrong.
+
+#### Keywords
+
+PR reviewer, ready_for_review, merge race, stale review, trigger timing, safe outputs, unit chart
+
+#### Captions
+
+- Host: This agent starts reviewing the moment a pull request is marked ready. So who finishes first, the review or the pull request? Builder: The pull request, by a mile. Almost every time, the pull request had closed within ninety seconds.
+- Host: And the review? Builder: A typical run needs about twelve minutes, so the median run ends more than ten minutes after that ninety-second mark.
+- Host: So were those reviews wasted? Builder: Of the thirty-nine runs that wrote one, thirty-six were dropped as obsolete and three posted. The trigger is the problem. The workflow already has a slash command, so start it when someone asks, not when the pull request is marked ready.
+
+#### Reading
+
+deck
+
+#### Visualization
+
+slide-type: data
+analytical-intent: comparison, part-to-whole
+narrative-pattern: contrast, reveal
+techniques: bar-chart, unit-chart
+composition: single
+animation: playhead, progressive-reveal
+devices: annotation, direct-labels, highlight, evidence-drill
+
+#### Rank
+
+total: 95.5
+scores: thesis 3, arc 3, focus 2, encoding 3, evidence 3, voice 3, memorability 3
+fingerprint: 6bc58b612488
+rubric: 1
+ranked: 2026-12-10
+why: Measured step titles race PR close against a 12.2 min median review on one axis, then a 49-run unit chart and the /matt trigger release, with source, period and limits; last step is wordy.
+fix: Dim the timeline at the release step and move the subtitle to captions.
+
+### Seven strategies, zero verdicts, no winner {#pr-clusters}
+
+#### Summary
+
+A pull-request clustering report tries a new strategy each day; output variety alone does not tell maintainers which strategy helped.
+
+#### Keywords
+
+PR clusters, clustering strategy, dot plot, report, variety, feedback
+
+#### Captions
+
+- Host: The reviewer's comments arrived after the merge. Does this report get any feedback at all? Builder: Let's check. This workflow writes a new clustering strategy every morning; take the seven December reports that each cover 49 merged PRs.
+- Host: What changes from day to day? Builder: Each dot is one report's cluster count on the same scale from zero, and the dots refuse to line up.
+- Host: Which day stands out? Builder: December 5: only six clusters, because just 26 of 49 PRs were classified. The coverage column keeps that visible, so a short answer cannot pass for a complete one.
+- Host: So which strategy helped? Builder: Nobody has said. On the same seven days, the sample report got a verdict six times and the file summarizer seven, but these cluster reports none. Without a verdict, variety cannot pick a winner. Next, the release workflow keeps the agent's decision deliberately narrow.
+
+#### Reading
+
+deck
+
+#### Visualization
+
+slide-type: data
+analytical-intent: comparison, distribution
+narrative-pattern: reveal
+techniques: dot-plot, bar-chart, unit-chart
+composition: single
+animation: progressive-reveal
+devices: direct-labels, annotation, highlight, evidence-drill
+
+#### Rank
+
+total: 86.4
+scores: thesis 3, arc 2, focus 2, encoding 3, evidence 3, voice 3, memorability 2
+fingerprint: 65b06d692960
+rubric: 1
+ranked: 2026-12-10
+why: Action titles end on zero verdicts; zero-based dot plot, coverage bars and verdict grid encode honestly with measured provenance; Dec 5 coverage step is a second peak.
+fix: Fold the Dec 5 outlier into the dot step and give the empty verdict column the single peak.
+
+### Six releases, all within 270 tokens {#release-train}
+
+#### Summary
+
+The release workflow keeps the agent's job tiny, choosing a version number between plain build steps and a separate publishing job, so every release costs about the same and takes one agent turn.
+
+#### Keywords
+
+create release, version bump, semver, publish, tokens, token spread, one turn, minimal agent
+
+#### Captions
+
+- Seven release dispatches. What did each one cost?
+- From zero, every successful bar stands at the same height, close to nine thousand tokens.
+- Zoom in on the tops and they spread from 8,697 to 8,967 tokens: 270 apart, a three percent wobble.
+- It stays that steady because the agent does one thing in one turn: read the last tag and apply the bump. Plain steps build first, and a separate job alone publishes.
+
+#### Reading
+
+deck
+
+#### Visualization
+
+slide-type: data
+analytical-intent: distribution, comparison
+narrative-pattern: overview-to-detail, reveal
+techniques: bar-chart, strip-plot, flow-diagram
+composition: nested
+animation: progressive-reveal
+devices: annotation, direct-labels, reference-line, perspective, evidence-drill
+
+#### Rank
+
+total: 81.8
+scores: thesis 3, arc 2, focus 2, encoding 3, evidence 2, voice 3, memorability 2
+fingerprint: 45dfa43965c5
+rubric: 1
+ranked: 2026-12-10
+why: True measured finding with zero-baseline bars then a zoom on the 270-token spread and a one-turn mechanism; subtitle spoils the zoom and limits are unstated.
+fix: Hold the range until the zoom, add flow icons and a limits line.
 
 ### The fleet {#the-fleet}
 
 #### Summary
 
-Band header (The fleet): does the whole fleet of agents hold together?
+Band header (The fleet): a finished run does not prove useful work. Hand-offs, publish-time checks and adoption records answer different questions about what happens to an output.
 
 #### Keywords
 
-fleet, hand-offs, guardrails, results, summary
+fleet, hand-offs, guardrails, results, adoption, authority, timing, ownership
 
 #### Captions
 
-- Final band: the fleet as a whole.
-- How the agents hand work along, what the rules held back, and what was kept.
+- Host: What does a finished run actually tell us about the fleet?
+- Builder: That execution ended. The chapters ask harder questions: was someone there to take the output forward, and could it be published?
+- Host: Where does that leave the evidence of value?
+- Builder: Adoption tracking kept thirty-one of eighty-five outputs from November twenty-fourth to December seventh. That is the peak distinction: a record of acceptance, not proof that the work was read or useful.
+- Host: So these are not stages of one funnel.
+- Builder: Right. Open the chapters for their separate populations and limits: the wait for a person, the publishing checks, then what was kept.
+
+#### Reading
+
+deck
 
 #### Visualization
 
 slide-type: header
+analytical-intent: comparison
+narrative-pattern: contrast, reveal
+techniques: custom:evidence-receipts, stacked-bar, big-number
+composition: juxtaposed
+animation: progressive-reveal
+devices: direct-labels, annotation, highlight, evidence-drill
 
-### Reports became releases through a person {#handoffs}
+#### Rank
+
+total: 84.8
+scores: thesis 3, arc 2, focus 3, encoding 2, evidence 3, voice 3, memorability 2
+fingerprint: 08157e732786
+rubric: 1
+ranked: 2026-12-10
+why: Action title holds as the finished receipt raises follow-up questions and lands on the measured 31 of 85 peak with source and limit; release swaps the visual for text cards.
+fix: Keep the receipt and bar beside the chapter claims at the release.
+
+### Agents worked minutes; hand-offs waited hours for a person {#handoffs}
 
 #### Summary
 
-No workflow triggers another: every hand-off from report to fix to release went through the maintainer.
+No workflow triggers another: every hand-off from an agent's report to a fix and a release went through the maintainer, and the agents' own work was a small fraction of the elapsed time.
 
 #### Keywords
 
-hand-off, relay, assign to Copilot, merge, release, human in the loop
+hand-off, relay, baton, swimlane, assign to Copilot, merge, Create Release, human in the loop, elapsed time
 
 #### Captions
 
-- Do the workflows trigger each other?
-- None does. Reports became fixes and releases only when the maintainer assigned, merged and released.
-- How long did that take?
-- Hours, not days. And the person in the middle was the link every time.
+- Host: Does the fleet hold together on its own? Does any workflow pass its work straight to another?
+- Builder: None does. Follow one report: the agent files it, the maintainer assigns Copilot, Copilot fixes it, the maintainer merges and starts the release. Three moves by a person, every time.
+- Host: Four reports made that whole trip. Where did the hours go?
+- Builder: Copilot needed two to seven minutes per fix, and each release run took four. Add it up and the agents held the baton for thirty-six minutes. The maintainer held it for almost fifty hours.
+- Host: So a faster agent would barely move the clock.
+- Builder: Thirty-six minutes, at most. The pace is set at the hand-off, which is also where someone decides what ships.
 
 #### Reading
 
@@ -801,28 +1406,39 @@ deck
 #### Visualization
 
 slide-type: data
-analytical-intent: temporal, flow
-narrative-pattern: journey
-techniques: timeline, swimlane
-composition: superposed
-animation: progressive-reveal
+analytical-intent: flow, part-to-whole
+narrative-pattern: journey, contextualization
+techniques: swimlane, timeline, stacked-bar
+composition: juxtaposed
+animation: progressive-reveal, ambient
+devices: direct-labels, annotation, perspective, evidence-drill
 
-### The rules held against the fleet's own repairs {#guardrails}
+#### Rank
+
+total: 95.5
+scores: thesis 3, arc 3, focus 2, encoding 3, evidence 3, voice 3, memorability 3
+fingerprint: f75040079e61
+rubric: 1
+ranked: 2026-12-10
+why: Relay swimlane builds per step to 36 agent minutes against 50 hours waiting on the maintainer, with measured n and an at-most limit; dense interval labels.
+fix: Mute swimlane interval labels after step 0.
+
+### Guardrails checked authority, not usefulness {#guardrails}
 
 #### Summary
 
-The fleet's safety lives in permissions, safe outputs and GitHub itself, and each rule shaped what reached the repository, including useful output it held back.
+Permissions and freshness checks can block a useful diagnosis without judging its value; blocked attempts are neither distinct fixes nor proof of useful work.
 
 #### Keywords
 
-guardrails, permissions, safe outputs, read-only, workflow protection, maintainer dispatch
+guardrails, permissions, safe outputs, read-only, workflow protection, stale reviews, repeated repairs, maintainer dispatch
 
 #### Captions
 
-- Where does the fleet's safety live?
-- Not in the prompts. In permissions, safe outputs and GitHub itself: read-only agents, one PR at a time, guarded workflow files.
-- Did the rules cost anything?
-- Yes. The refused repairs and dropped reviews were also some of the most useful output.
+- Host: The hand-offs went through a person. What stopped an agent write before it could even get that far?
+- Builder: Take the benchmark model pin. The repair configuration allowed workflow edits, but GitHub still required the token's workflows permission. Fifteen pushes were refused in total; nine repeated that one repair, not nine different fixes.
+- Host: The reviewer hit a different boundary. Its pull request had already merged. Safe outputs dropped thirty-six of thirty-nine output-producing runs as obsolete; three delivered. That is a freshness check, not a count of read-only runs or maintainer dispatches.
+- Builder: The model pin shows that a useful diagnosis can be stopped. It does not show that every blocked fix or late review was useful. These gates judge authority and timing; the next question is which outputs people actually kept.
 
 #### Reading
 
@@ -830,29 +1446,42 @@ deck
 
 #### Visualization
 
-slide-type: guide
-analytical-intent: comparison
-techniques: table, big-number
-composition: single
+slide-type: data
+analytical-intent: flow
+narrative-pattern: contrast, contextualization
+techniques: data-comic, big-number
+composition: panels
 animation: progressive-reveal
-devices: evidence-drill
+devices: direct-labels, annotation, evidence-drill
 
-### A month of agents: 31 outputs kept {#results}
+#### Rank
+
+total: 80.3
+scores: thesis 3, arc 2, focus 2, encoding 2, evidence 3, voice 3, memorability 2
+fingerprint: 33f173f1be58
+rubric: 1
+ranked: 2026-12-10
+why: Measured gate outcomes and caveats are well supported, but two dense cases divide attention and lack one dominant peak.
+fix: Data-comic gate sequence: Passing guardrails does not prove useful work.
+
+### 31 of 85 outputs were kept; most rejections were yesterday's reports {#results}
 
 #### Summary
 
-Success rate and acceptance are different questions: a minority of agent outputs were kept, and one workflow used most of the tokens.
+About a third of the agent outputs that adoption tracking saw were kept, most with a person's action on record; most rejections were daily reports superseded by the next day's report, not rejected fixes.
 
 #### Keywords
 
-results, acceptance, adoption, tokens, cost, dashboard, outcomes
+results, acceptance, adoption, kept outputs, rejected reports, human signal, unit chart, outcomes, show evidence
 
 #### Captions
 
-- So what did a month of agents produce?
-- Some outputs kept, many with a person's action on record. Most rejections were reports replaced by the next report.
-- And the spend?
-- Concentrated in one workflow. Success rate and acceptance are not the same question.
+- Host: The guardrails decided what could be published. Of what did get out, which outputs did people actually keep?
+- Builder: Adoption tracking began on November twenty-fourth and saw eighty-five agent outputs. Split by status: thirty-one accepted, thirty-three rejected, fifteen pending, six unknown.
+- Host: Thirty-three rejections sounds like a lot of bad work.
+- Builder: Mostly it isn't. Twenty-six were daily Sample Report and File Summarizer issues, closed as not planned once the next day's report replaced them. Yesterday's digest, not a rejected fix.
+- Host: So what did the fleet keep?
+- Builder: Thirty-one of eighty-five, about a third, and twenty-one of those have a person's action on record. That is the fleet's yield, counted by what people kept rather than by runs.
 
 #### Reading
 
@@ -862,28 +1491,38 @@ deck
 
 slide-type: data
 analytical-intent: part-to-whole, comparison
-narrative-pattern: overview-to-detail
-techniques: big-number, stacked-bar
-composition: dashboard
-animation: progressive-reveal
-devices: highlight
+narrative-pattern: overview-to-detail, reveal
+techniques: unit-chart
+composition: single
+animation: staged-transition
+devices: direct-labels, annotation, highlight, evidence-drill
 
-### 506 runs taught one thing: tighten the lines {#finale}
+#### Rank
+
+total: 95.5
+scores: thesis 3, arc 3, focus 2, encoding 3, evidence 3, voice 3, memorability 3
+fingerprint: d667721f74ae
+rubric: 1
+ranked: 2026-12-10
+why: Unit chart builds from 85 outputs to status split to 26 of 33 rejections being superseded digests, with measured footer and evidence; final callout repeats the headline.
+fix: Mark the 21 person-actioned kept squares and replace the duplicate callout.
+
+### A finished run is not a finished hand-off {#finale}
 
 #### Summary
 
-Coda: each next step pulls a slack line taut, from repair permissions and review triggers to hand-offs and unused workflows.
+Coda: useful repository action needs a hand-off beyond the agent's output. The historical review gap grounds a design question about authority, timing and ownership, not a claim that a particular fix was tested.
 
 #### Keywords
 
-next steps, coda, recommendations, permissions, triggers, hand-offs, thanks
+hand-off, coda, synthesis, authority, timing, ownership, stale reviews, evidence
 
 #### Captions
 
-- So what would you change?
-- Tighten the slack lines: give repairs the permission they need, fix the review trigger, and automate a hand-off or two.
-- And then?
-- Run it again next month and see which lines hold. Thanks for watching!
+- Host: What does this month leave us with?
+- Builder: A distinction between producing work and getting it used. Thirty-six of thirty-nine output-producing review runs lost their outputs because the pull request had already closed. That is the gap in the middle.
+- Host: So the lesson is not simply to run more agents?
+- Builder: Right. Ask who can act on the output, and when. Permissions, review timing and human assignment made that question concrete here. The evidence links keep those observations separate; they do not prove an earlier trigger or an automated hand-off would fix them. Thanks for watching.
 
 #### Reading
 
@@ -891,7 +1530,20 @@ deck
 
 #### Visualization
 
-slide-type: concept
-narrative-pattern: accumulation
-techniques: illustration
+slide-type: data
+analytical-intent: flow
+narrative-pattern: reveal
+techniques: custom:handoff-gap
+composition: single
 animation: progressive-reveal
+devices: direct-labels, annotation, evidence-drill
+
+#### Rank
+
+total: 90.9
+scores: thesis 3, arc 3, focus 3, encoding 2, evidence 3, voice 3, memorability 2
+fingerprint: 3357b818fe18
+rubric: 1
+ranked: 2026-12-10
+why: Establishes the hand-off, reveals the measured gap, then releases into a bounded design takeaway; spatial gap supports meaning but prose carries most explanation.
+fix: Use a broken-flow visual technique to make the failed transfer unmistakable.

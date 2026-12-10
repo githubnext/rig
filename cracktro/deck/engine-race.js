@@ -16,7 +16,7 @@ window.CracktroDeck.slide({
     @media (prefers-reduced-motion: reduce) { .er-c, .er-cut { transition: none; } }
   `,
   build: ({ h, head, em, DATA, measured, table, steps, sfx }) => {
-    const aw = window.CracktroDeck.aw;
+    const { aw, s } = window.CracktroDeck;
     const days = DATA.daily.map(d => d[0]);
     const OK = "#5fed83", BAD = "#f85149b0";
     const lanes = [
@@ -33,7 +33,7 @@ window.CracktroDeck.slide({
       {
         k: "deepseek",
         label: "DeepSeek",
-        node: y => aw.box({ id: "er-deepseek", x: 50, y, icon: "package", evidence: { kind: "yaml", title: "DeepSeek harness: the engine block", file: ".github/workflows/rig-skill-integration-deepseek.md", first: 13, lines: ["model: copilot/gpt-5.3-codex","engine:","  id: deepseek-harness","  version: \"0.2.0-rc.2\"","  cooldown: 3"], mark: [13,15,16], note: "This variant runs a release-candidate harness engine with a Copilot-hosted model and a cooldown between calls.", href: "https://github.com/githubnext/rig/blob/564f52a1111710fa71a2976d47cbeb16abbd38dd/.github/workflows/rig-skill-integration-deepseek.md?plain=1#L13-L17" } }) + `<text class="er-s" x="252" y="${y + 6}" style="text-anchor:end">DeepSeek</text>`,
+        node: y => [aw.box({ id: "er-deepseek", x: 50, y, icon: "package", evidence: { kind: "yaml", title: "DeepSeek harness: the engine block", file: ".github/workflows/rig-skill-integration-deepseek.md", first: 13, lines: ["model: copilot/gpt-5.3-codex","engine:","  id: deepseek-harness","  version: \"0.2.0-rc.2\"","  cooldown: 3"], mark: [13,15,16], note: "This variant runs a release-candidate harness engine with a Copilot-hosted model and a cooldown between calls.", href: "https://github.com/githubnext/rig/blob/564f52a1111710fa71a2976d47cbeb16abbd38dd/.github/workflows/rig-skill-integration-deepseek.md?plain=1#L13-L17" } }), s("text", { class: "er-s", x: 252, y: y + 6, style: "text-anchor:end" }, "DeepSeek")],
       },
       {
         k: "pi",
@@ -43,18 +43,18 @@ window.CracktroDeck.slide({
     ];
     const X0 = 300, CW = 40, GAP = 6, RY = 118, Y0 = 70;
     const cut = X0 + 14 * (CW + GAP) - GAP / 2;
-    let m = "";
+    const m = [];
     lanes.forEach((l, r) => {
       const y = Y0 + r * RY;
       const w = DATA.wf[l.k];
-      m += l.node(y);
+      m.push(l.node(y));
       [...w.days].forEach((c, i) => {
-        m += `<rect class="er-c a${i < 14 ? 1 : 2}" x="${X0 + i * (CW + GAP)}" y="${y - 30}" width="${CW}" height="60" rx="7" style="--d:${i};--f:${c === "+" ? OK : BAD}"><title>${l.label} ${days[i]}: ${c === "+" ? "passed" : "failed"}</title></rect>`;
+        m.push(s("rect", { class: `er-c a${i < 14 ? 1 : 2}`, x: X0 + i * (CW + GAP), y: y - 30, width: CW, height: 60, rx: 7, style: `--d:${i};--f:${c === "+" ? OK : BAD}` }, s("title", {}, `${l.label} ${days[i]}: ${c === "+" ? "passed" : "failed"}`)));
       });
-      m += `<text class="er-n" x="1790" y="${y + 6}">${w.ok}/${w.runs}</text><text class="er-s" x="1790" y="${y + 32}">passed</text>`;
+      m.push(s("text", { class: "er-n", x: 1790, y: y + 6 }, `${w.ok}/${w.runs}`), s("text", { class: "er-s", x: 1790, y: y + 32 }, "passed"));
     });
-    [0, 7, 14, 21, 29].forEach(i => (m += `<text class="er-d" x="${X0 + i * (CW + GAP) + CW / 2}" y="${Y0 + 4 * RY - 50}">${days[i]}</text>`));
-    m += `<line class="er-cut" x1="${cut}" y1="${Y0 - 50}" x2="${cut}" y2="${Y0 + 3 * RY + 40}"/>`;
+    [0, 7, 14, 21, 29].forEach(i => m.push(s("text", { class: "er-d", x: X0 + i * (CW + GAP) + CW / 2, y: Y0 + 4 * RY - 50 }, days[i])));
+    m.push(s("line", { class: "er-cut", x1: cut, y1: Y0 - 50, x2: cut, y2: Y0 + 3 * RY + 40 }));
     const fsvg = aw.svg({ cls: "fm-svg", viewBox: "0 0 1800 560", label: `Daily outcomes of four engines running the same Rig skill fixture. Codex passed ${DATA.wf.codex.ok} of ${DATA.wf.codex.runs} runs, the Copilot SDK ${DATA.wf.integration.ok} of ${DATA.wf.integration.runs}, DeepSeek ${DATA.wf.deepseek.ok} of ${DATA.wf.deepseek.runs} and Pi ${DATA.wf.pi.ok} of ${DATA.wf.pi.runs}.` }, m);
     const board = h("div", { class: "er" }, fsvg, h("div", { class: "er-key", "aria-hidden": "true" }, h("span", {}, h("i", { style: `background:${OK}` }), "day's last run passed"), h("span", {}, h("i", { style: `background:${BAD}` }), "failed"), h("span", {}, "→ first 14 days, then the rest")));
     const el = h(

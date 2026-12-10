@@ -5,29 +5,168 @@
 (() => {
   // this script's URL, readable only while it runs: lazily loaded engine files (pdf.js) sit beside it
   const RUNTIME_SRC = /** @type {HTMLScriptElement | null} */ (document.currentScript)?.src || "";
+  // Release identity: the release bundle and the scaffold (from installer metadata) stamp this line; null is unversioned.
+  const RELEASE = /** @type {CracktroDeck.Release | null} */ ({"repo":"githubnext/cracktro","tag":"v0.2.0"}); // cracktro-release
   // GitHub Pages serves every project site of an owner from one origin (owner.github.io/<repo>/), so saved viewer
   // preferences are keyed with the first path segment ("aw-skin@/repo/"); a deck at the site root keeps the bare name.
   // index.html's inline loader scripts (scaffold.mjs loaderBody, loaderAuto) apply the same rule.
   const STORE_SCOPE = /^\/([^/]+)\//.exec(globalThis.location?.pathname ?? "")?.[1];
   const storeKey = (/** @type {string} */ name) => (STORE_SCOPE ? `${name}@/${STORE_SCOPE}/` : name);
+  // ---------- diagnostics ----------
+  // Namespaced logging through debug.js (window.CracktroDebug, beside runtime.js). Without ?debug=, localStorage
+  // "debug" or window.DEBUG every logger is one shared no-op; with one, debug.js loads and the messages logged
+  // meanwhile replay through it in order.
+  const DEBUG_WANTED = (() => {
+    try {
+      return new URLSearchParams(location.search).has("debug") || !!localStorage.getItem("debug") || !!window.DEBUG;
+    } catch {
+      return false;
+    }
+  })();
+  /** @type {CracktroDeck.DebugLogger} */
+  const debugOff = Object.assign(() => {}, { enabled: false, namespace: "", extend: () => debugOff });
+  /** @type {[string, any[]][] | null} */
+  let debugQueue = null;
+  const debugLoad = () => {
+    debugQueue = [];
+    const s = document.createElement("script");
+    s.src = new URL("debug.js", RUNTIME_SRC || location.href).href;
+    s.async = true;
+    s.onload = s.onerror = () => {
+      const queued = debugQueue ?? [];
+      debugQueue = null;
+      const lib = window.CracktroDebug;
+      if (lib) for (const [ns, args] of queued) lib(ns)(...args);
+    };
+    document.head.append(s);
+  };
+  /** @returns {CracktroDeck.DebugLogger} */
+  const debugLog = (/** @type {string} */ namespace) => {
+    if (window.CracktroDebug) return window.CracktroDebug(namespace);
+    if (!DEBUG_WANTED) return debugOff;
+    if (!debugQueue) debugLoad();
+    /** @type {CracktroDeck.DebugLogger | null} */
+    let real = null;
+    const log = Object.assign((/** @type {any[]} */ ...args) => {
+      if ((real ??= window.CracktroDebug?.(namespace) ?? null)) real(...args);
+      else debugQueue?.push([namespace, args]);
+    }, { enabled: true, namespace, extend: (/** @type {string} */ sub, sep = ":") => debugLog(`${namespace}${sep}${sub}`) });
+    return log;
+  };
+  // Presentation-aware diagnostics (diagnose.js beside runtime.js, loaded by controller.diagnose()). Only ?diagnose
+  // (or window.CRACKTRO_DIAGNOSE) turns on the costly instrumentation: element creation sites and early errors.
+  const DIAGNOSE = (() => {
+    try {
+      return new URLSearchParams(location.search).has("diagnose") || !!(/** @type {any} */ (window).CRACKTRO_DIAGNOSE);
+    } catch {
+      return false;
+    }
+  })();
+  /** @type {WeakMap<Element, string>} */
+  const diagSites = new WeakMap();
+  /** @type {CracktroDeck.DiagnosticError[]} */
+  const diagErrors = [];
+  /** @type {Map<string, string>} */
+  const diagModules = new Map();
+  /** @type {Promise<CracktroDeck.Diagnostics> | null} */
+  let diagnoseApi = null;
+  if (DIAGNOSE) {
+    const E = /** @type {{ stackTraceLimit?: number }} */ (/** @type {unknown} */ (Error));
+    E.stackTraceLimit = Math.max(E.stackTraceLimit || 0, 30);
+    const where = (/** @type {any} */ t) => (t instanceof Element ? `${t.localName}${t.id ? `#${t.id}` : ""}` : undefined);
+    addEventListener("error", e => {
+      const t = /** @type {any} */ (e.target);
+      // the element rides along non-enumerably so diagnose.js can scope the error to its slide
+      if (t && t !== window && t instanceof Element) diagErrors.push(Object.defineProperty({ kind: "resource", message: `failed to load ${t.getAttribute("src") || t.getAttribute("href") || ""}`, target: where(t), url: /** @type {any} */ (t).currentSrc || /** @type {any} */ (t).src || /** @type {any} */ (t).href }, "element", { value: t }));
+      else diagErrors.push({ kind: "exception", message: String(e.message || e.error), source: e.filename ? `${e.filename}:${e.lineno}:${e.colno}` : undefined });
+    }, true);
+    addEventListener("unhandledrejection", e => diagErrors.push({ kind: "rejection", message: String(e.reason?.message ?? e.reason) }));
+  }
+  // The first stack frame outside runtime.js: where the deck asked for this element.
+  /** @template {Element} T @param {T} el @returns {T} */
+  const diagMark = el => {
+    const stack = new Error().stack?.split("\n") || [];
+    for (const line of stack) {
+      const m = /((?:https?|file):\/\/[^\s()]+):(\d+):(\d+)/.exec(line);
+      if (m && m[1] !== RUNTIME_SRC) {
+        diagSites.set(el, `${m[1]}:${m[2]}:${m[3]}`);
+        break;
+      }
+    }
+    return el;
+  };
+  const dbgNav = debugLog("cracktro:nav");
+  const dbgPdf = debugLog("cracktro:pdf");
   // ---------- helpers ----------
-  const h = (tag, attrs = {}, ...kids) => {
-    const el = document.createElement(tag);
+  const SVG_NS = "http://www.w3.org/2000/svg";
+  /** @template {HTMLElement | SVGElement} T @param {T} el */
+  const populateElement = (el, attrs, kids, svg = false) => {
     for (const [k, v] of Object.entries(attrs)) {
       if (k === "style" && typeof v === "object") for (const [p, x] of Object.entries(v)) p.startsWith("--") ? el.style.setProperty(p, x) : (el.style[p] = x);
       else if (k.startsWith("--")) el.style.setProperty(k, v);
-      else if (k in el && k !== "class") el[k] = v;
+      else if (k === "innerHTML" || k === "outerHTML") {
+        if (v !== "") throw new TypeError(`Pass DOM children instead of ${k}`);
+        if (k === "innerHTML") el.replaceChildren();
+        else el.remove();
+      }
+      else if (k === "textContent" || (!svg && k in el && k !== "class")) el[k] = v;
       else el.setAttribute(k, v);
     }
     el.append(...kids.flat(Infinity).filter(k => k != null));
     return el;
   };
+  // Fuzzy matching shared by the slide search and the graph viewer's node search (CracktroDeck.fuzzy). Both functions
+  // are self-contained (no outer references) so CracktroGraph can stringify them into its search worker.
+  // fuzzyBounds: tightest bounded window [start, end) of `text` holding the characters of `term` in order, or null.
+  // The window is at most one and a half times the term, so scattered letters never match.
+  function fuzzyBounds(text, term) {
+    const n = term.length,
+      max = n + Math.ceil(n / 2);
+    /** @type {[number, number] | null} */
+    let best = null;
+    for (let i = text.indexOf(term[0]); i >= 0; i = text.indexOf(term[0], i + 1)) {
+      let j = i,
+        k = 0;
+      for (; j < text.length && k < n && j - i < max; j++) if (text[j] === term[k]) k++;
+      if (k < n) continue;
+      let b = j - 1;
+      for (k = n - 1; k >= 0; b--) if (text[b] === term[k]) k--;
+      b++;
+      if (!best || j - b < best[1] - best[0] || (j - b === best[1] - best[0] && /\W/.test(text[b - 1] || " ") && !/\W/.test(text[best[0] - 1] || " "))) best = [b, j];
+      if (j - b === n && (b === 0 || /\W/.test(text[b - 1]))) break; // contiguous at a word start: cannot do better
+      i = Math.max(i, b);
+    }
+    return best;
+  }
+  // fuzzyScore: term length / window width, plus a word-start bonus and a small bonus for matching early.
+  function fuzzyScore(text, [b, e], n) {
+    return n / (e - b) + (b === 0 || /\W/.test(text[b - 1]) ? 0.5 : 0) + 0.25 * (1 - Math.min(b, 400) / 400);
+  }
+  const h = (tag, attrs = {}, ...kids) => populateElement(DIAGNOSE ? diagMark(document.createElement(tag)) : document.createElement(tag), attrs, kids);
+  /** @template {keyof SVGElementTagNameMap} K @param {K} tag @param {Record<string, any>} [attrs] @param {...CracktroDeck.Child} kids */
+  const svgElement = (tag, attrs = {}, ...kids) => {
+    const el = document.createElementNS(SVG_NS, tag);
+    return populateElement(DIAGNOSE ? diagMark(el) : el, attrs, kids, true);
+  };
+  const fragment = (...nodes) => {
+    const f = document.createDocumentFragment();
+    f.append(...nodes);
+    return f;
+  };
+  const strokeIcon = (attrs, ...kids) => svgElement("svg", { viewBox: "0 0 24 24", fill: "none", stroke: "currentColor", "stroke-width": 2, "stroke-linecap": "round", "stroke-linejoin": "round", ...attrs }, ...kids);
+  const path = (d, attrs = {}) => svgElement("path", { d, ...attrs });
   // Only runtime chrome uses this builder. Public h(), slide classes and author CSS stay verbatim.
   const chromeClass = name => /^(?:(?:prv|fz|smp|shr|tmr|lby|tourp|awd|evd|evb|cc|kb|ph|ct-a11y)(?:-[\w-]+)?|bg|gridc|wash|progress|skt|dots|drow|stp|vnb|vnb-t|arrows|notes|snd|fzb|smb|ntb|ksb|ccb|vcb|pwb|tmb|wzb|shb|mob|drb|ink|ink-pad|proto|xbadge)$/.test(name) && !["cc-on", "evd-hold", "tmr-vt"].includes(name) ? `cr-${name}` : name;
   const chromeClasses = names => String(names).replace(/\S+/g, chromeClass);
   const chromeSelector = selector => selector.replace(/\.([a-zA-Z_][\w-]*)/g, (_, name) => `.${chromeClass(name)}`);
   const chromeElement = (tag, attrs = {}, ...kids) => h(tag, attrs.class == null ? attrs : { ...attrs, class: chromeClasses(attrs.class) }, ...kids);
-  const deckElement = h;
+  /** @overload @param {"svg"} tag @param {Record<string, any>} [attrs] @param {...CracktroDeck.Child} kids @returns {SVGSVGElement} */
+  /** @template {keyof HTMLElementTagNameMap} K @overload @param {K} tag @param {Record<string, any>} [attrs] @param {...CracktroDeck.Child} kids @returns {HTMLElementTagNameMap[K]} */
+  /** @overload @param {string} tag @param {Record<string, any>} [attrs] @param {...CracktroDeck.Child} kids @returns {HTMLElement | SVGSVGElement} */
+  /** @param {string} tag @param {Record<string, any>} [attrs] @param {...CracktroDeck.Child} kids */
+  function deckElement(tag, attrs = {}, ...kids) {
+    return tag === "svg" ? svgElement(tag, attrs, ...kids) : h(tag, attrs, ...kids);
+  }
 
   // A desktop mobile layout viewport, not a change to the deck's authoring coordinates.
   const desktopViewport = (config, search) => {
@@ -96,6 +235,53 @@
       [...text].map((c, j) => (c === " " ? " " : h("span", { class: "ch", "--i": charIndex++, "--bx": `${-j * 120}px` }, c)))
     );
   const resetIndex = () => (charIndex = 0);
+
+  // Slide parts: key caps, a slide heading and a labelled card. Runtime CSS styles them at zero specificity (:where).
+  const kbd = key => h("kbd", { class: "cr-kbd" }, key);
+  const keys = (...ks) => h("span", { class: "cr-keys" }, ks.flat(Infinity).map(kbd));
+  const head = (kicker, title, lede) =>
+    h("header", { class: "cr-head" }, kicker ? h("div", { class: "kicker" }, kicker) : null, h("h2", {}, title), lede ? h("p", { class: "cr-lede" }, lede) : null);
+  const card = (label, title, ...body) =>
+    h("div", { class: "cr-card" }, label ? h("div", { class: "cr-card-label" }, label) : null, title ? h("h3", {}, title) : null, ...body);
+
+  /** @param {HTMLElement} el @param {number} [n] @param {CracktroDeck.RevealOptions} [options] @returns {CracktroDeck.Reveal} */
+  const reveal = (el, n = 0, options = {}) => {
+    if (!Number.isInteger(n) || n < 0) throw new Error("CracktroDeck.reveal: step count must be a nonnegative integer");
+    const { onStep } = options ?? {};
+    if (onStep != null && typeof onStep !== "function") throw new Error("CracktroDeck.reveal: onStep must be a function");
+    const valid = at => Number.isInteger(at) && at >= 0 && (n === 0 || at <= n);
+    const items = [...el.querySelectorAll("[data-step]")].map(node => {
+      const raw = node.getAttribute("data-step"), at = Number(raw);
+      if (!raw?.trim() || !valid(at)) throw new Error(`CracktroDeck.reveal: invalid data-step "${raw}" for ${n} steps`);
+      return { node, at };
+    });
+    // data-lit="1 3": lit (cr-reveal-lit) exactly at the listed steps, independent of the data-step reveal states.
+    const lit = [...el.querySelectorAll("[data-lit]")].map(node => {
+      const raw = node.getAttribute("data-lit") ?? "", at = raw.trim() ? raw.trim().split(/\s+/).map(Number) : [];
+      if (!at.every(valid)) throw new Error(`CracktroDeck.reveal: invalid data-lit "${raw}" for ${n} steps`);
+      return { node, at };
+    });
+    let i = 0;
+    const paint = () => {
+      for (const { node, at } of items) {
+        const state = n === 0 || at === i ? "current" : at < i ? "previous" : "future";
+        node.classList.add("cr-reveal-item");
+        for (const name of ["future", "current", "previous"]) node.classList.toggle(`cr-reveal-${name}`, name === state);
+      }
+      for (const { node, at } of lit) node.classList.toggle("cr-reveal-lit", at.includes(i));
+      if (el.dataset) el.dataset.step = String(i);
+      onStep?.(i, n);
+    };
+    const reset = (dir = 1) => { i = dir < 0 ? n : 0; paint(); };
+    reset();
+    return {
+      reset,
+      enter: reset,
+      steps: () => [i, n],
+      onNext() { if (i >= n) return false; i++; paint(); return true; },
+      onPrev() { if (i <= 0) return false; i--; paint(); return true; },
+    };
+  };
 
   // Show evidence: evidence(cfg) returns a button a slide places where its demo makes a claim. It opens a modal panel
   // with an excerpt bundled in the deck (no network request) while the slide's clock and CSS animations hold still;
@@ -196,8 +382,161 @@
       onclick: e => (e.stopPropagation(), evidenceShow?.(cfg, b)),
     });
     evidenceCfg.set(b, cfg);
-    b.innerHTML =
-      '<svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8zM14 3v5h5"/><path d="m10 12-2 2 2 2M14 12l2 2-2 2"/></svg>';
+    b.append(strokeIcon({ "aria-hidden": "true" }, path("M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8zM14 3v5h5"), path("m10 12-2 2 2 2M14 12l2 2-2 2")));
+    return b;
+  };
+
+  // Math: math(src) renders a small AsciiMath-style formula as native MathML (no library, no network). mathParse turns
+  // the source into a tree of [tag, ...children] arrays: numbers become <mn>, words <mi> (Greek names such as lambda,
+  // mu or rho become their letters), "quoted text" <mtext>, other symbols <mo> (* is a centred dot, xx a times sign,
+  // <= >= != ~~ -> => +- their glyphs). a/b is a fraction, x_i and x^2 are scripts (sum and prod take limits below and
+  // above), sqrt x is a root, and ( ) [ ] { } group; a group that is a fraction operand, a script or a root argument
+  // drops its brackets. explain(cfg) returns a button that opens the math behind a number in the Show evidence panel.
+  const MATH_NS = "http://www.w3.org/1998/Math/MathML";
+  const MATH_TOKEN = /\s+|"[^"]*"|\d+(?:\.\d+)?|\.\d+|[A-Za-z]+|<=|>=|!=|~~|->|=>|\+-|\.\.\.|[^\s]/gu;
+  const MATH_GREEK = Object.fromEntries(
+    "alpha α beta β gamma γ delta δ epsilon ε zeta ζ eta η theta θ kappa κ lambda λ mu μ nu ν xi ξ pi π rho ρ sigma σ tau τ phi φ chi χ psi ψ omega ω Gamma Γ Delta Δ Theta Θ Lambda Λ Pi Π Sigma Σ Phi Φ Psi Ψ Omega Ω oo ∞ infty ∞"
+      .split(" ")
+      .flatMap((w, i, a) => (i % 2 ? [] : [[w, a[i + 1]]]))
+  );
+  const MATH_OP = { "*": "⋅", xx: "×", "-": "−", "<=": "≤", ">=": "≥", "!=": "≠", "~~": "≈", "->": "→", "=>": "⇒", "+-": "±", "...": "…" };
+  const MATH_BIG = { sum: "∑", prod: "∏" };
+  const MATH_OPEN = { "(": ")", "[": "]", "{": "}" };
+  const MATH_CLOSE = new Set([")", "]", "}"]);
+  /** @param {string} src @returns {any[]} */
+  const mathParse = src => {
+    if (typeof src !== "string" || !src.trim()) throw new Error("CracktroDeck.math: a formula is a non-empty string");
+    const toks = (src.match(MATH_TOKEN) || []).filter(t => t.trim());
+    let i = 0;
+    const fail = why => {
+      throw new Error(`CracktroDeck.math: ${why} in "${src}"`);
+    };
+    const row = ns => (ns.length === 1 ? ns[0] : ["mrow", ...ns]);
+    // one operand: { n: node, bare?: node without its brackets, big?: a large operator taking limits }
+    const simple = () => {
+      const t = toks[i++];
+      if (t == null) fail("the formula ends early");
+      if (t in MATH_OPEN) {
+        const inner = expr();
+        if (toks[i++] !== MATH_OPEN[t]) fail(`missing "${MATH_OPEN[t]}"`);
+        return { n: ["mrow", ["mo", t], ...inner, ["mo", MATH_OPEN[t]]], bare: row(inner) };
+      }
+      if (MATH_CLOSE.has(t) || t === "_" || t === "^" || t === "/") fail(`unexpected "${t}"`);
+      if (t === "sqrt") {
+        const a = simple();
+        return { n: ["msqrt", a.bare ?? a.n] };
+      }
+      if (t[0] === '"') return { n: ["mtext", t.slice(1, -1)] };
+      if (/^\.?\d/.test(t)) return { n: ["mn", t] };
+      if (MATH_BIG[t]) return { n: ["mo", MATH_BIG[t]], big: true };
+      if (MATH_OP[t]) return { n: ["mo", MATH_OP[t]] };
+      if (/^[A-Za-z]+$/.test(t)) return { n: ["mi", MATH_GREEK[t] || t] };
+      if (/^\p{L}$/u.test(t)) return { n: ["mi", t] };
+      return { n: ["mo", t] };
+    };
+    const scripted = () => {
+      const a = simple();
+      let sub = null,
+        sup = null;
+      if (toks[i] === "_") (i++, (sub = simple()));
+      if (toks[i] === "^") (i++, (sup = simple()));
+      if (!sub && !sup) return a;
+      const tag = a.big ? (sub && sup ? "munderover" : sub ? "munder" : "mover") : sub && sup ? "msubsup" : sub ? "msub" : "msup";
+      return { n: [tag, a.n, ...[sub, sup].filter(Boolean).map(s => s.bare ?? s.n)] };
+    };
+    const expr = () => {
+      const out = [];
+      while (i < toks.length && !MATH_CLOSE.has(toks[i])) {
+        let a = scripted();
+        while (toks[i] === "/") {
+          i++;
+          const b = scripted();
+          a = { n: ["mfrac", a.bare ?? a.n, b.bare ?? b.n] };
+        }
+        out.push(a.n);
+      }
+      return out;
+    };
+    const out = expr();
+    if (i < toks.length) fail(`unexpected "${toks[i]}"`);
+    return row(out);
+  };
+  const mathNode = n => {
+    const el = document.createElementNS(MATH_NS, n[0]);
+    for (const k of n.slice(1)) el.append(typeof k === "string" ? k : mathNode(k));
+    return el;
+  };
+  /** @param {string} src @param {{ display?: boolean }} [o] */
+  const math = (src, { display = false } = {}) => {
+    const el = document.createElementNS(MATH_NS, "math");
+    if (display) el.setAttribute("display", "block");
+    el.setAttribute("alttext", src);
+    el.append(mathNode(mathParse(src)));
+    return el;
+  };
+  // A math config's formulas: a string, an array of strings, or a function returning either (called when the panel opens)
+  const mathLines = m => {
+    const v = typeof m === "function" ? m() : m;
+    const ls = Array.isArray(v) ? v : [v];
+    if (!ls.length || ls.some(l => typeof l !== "string" || !l.trim())) throw new Error("CracktroDeck.explain: math is a formula string or a non-empty array of them");
+    return ls;
+  };
+  // Explanations use plain text with optional Markdown-style inline code spans; build nodes, never HTML.
+  const evidenceText = text =>
+    text.split(/(`[^`]+`)/g).map(part =>
+      part.startsWith("`") && part.endsWith("`") ? chromeElement("code", { class: "evd-inline-code" }, part.slice(1, -1)) : part
+    );
+  const explainSteps = value => {
+    const steps = typeof value === "function" ? value() : value;
+    if (!Array.isArray(steps) || !steps.length) throw new Error("CracktroDeck.explain: steps must be a non-empty array");
+    let hasMath = false;
+    for (const step of steps) {
+      if (!step || typeof step.text !== "string" || !step.text.trim()) throw new Error("CracktroDeck.explain: every step needs explanatory text");
+      if (step.math != null) {
+        for (const line of mathLines(step.math)) mathParse(line);
+        hasMath = true;
+      }
+    }
+    if (!hasMath) throw new Error("CracktroDeck.explain: steps must include at least one formula");
+    return steps;
+  };
+  const explainStepNodes = steps =>
+    chromeElement(
+      "div",
+      { class: "evd-steps" },
+      explainSteps(steps).map(({ text, math: formulas }) =>
+        chromeElement(
+          "div",
+          { class: "evd-step" },
+          chromeElement("p", { class: "evd-note" }, evidenceText(text)),
+          formulas != null ? chromeElement("div", { class: "evd-math" }, mathLines(formulas).map(line => math(line, { display: true }))) : null
+        )
+      )
+    );
+  /** @param {CracktroDeck.Explain} cfg @param {string} [who] */
+  const explainCheck = (cfg, who = "CracktroDeck.explain") => {
+    const { title, text, math: m, steps } = cfg || /** @type {any} */ {};
+    if (typeof title !== "string" || !title.trim()) throw new Error(`${who}: title is required`);
+    if (text != null && (typeof text !== "string" || !text.trim())) throw new Error(`${who}: text is a non-empty string`);
+    if (steps != null && (m != null || text != null)) throw new Error(`${who}: steps cannot be combined with math or text`);
+    if (steps == null && m == null && text == null) throw new Error(`${who}: needs math, text or steps`);
+    if (steps != null && typeof steps !== "function") explainSteps(steps);
+    if (m != null && typeof m !== "function") for (const l of mathLines(m)) mathParse(l);
+  };
+  /** @param {CracktroDeck.Explain} cfg */
+  const explain = cfg => {
+    explainCheck(cfg);
+    if (cfg.math == null && cfg.steps == null) throw new Error("CracktroDeck.explain: math or formula steps are required");
+    const b = chromeElement("button", {
+      class: "evb evb-math",
+      type: "button",
+      "aria-haspopup": "dialog",
+      "aria-label": `Show the math: ${cfg.title}`,
+      title: `Show the math: ${cfg.title}`,
+      onclick: e => (e.stopPropagation(), evidenceShow?.(cfg, b)),
+    });
+    evidenceCfg.set(b, cfg);
+    b.append(strokeIcon({ "aria-hidden": "true" }, path("M18 5H6l6 7-6 7h12")));
     return b;
   };
 
@@ -366,6 +705,33 @@
       blend: "multiply",
     };
   };
+  // Machado et al. (2009), full-severity linear-sRGB simulation matrices. Redistribute the lost
+  // signal into the remaining channels (not a simulation filter), then retain the source luminance.
+  const VISION = {
+    protan: [[0.152286, 1.052583, -0.204868], [0.114503, 0.786281, 0.099216], [-0.003882, -0.048116, 1.051998]],
+    deutan: [[0.367322, 0.860646, -0.227968], [0.280085, 0.672501, 0.047413], [-0.011820, 0.042940, 0.968881]],
+    tritan: [[1.255528, -0.076749, -0.178779], [-0.078411, 0.930809, 0.147602], [0.004733, 0.691367, 0.303900]],
+  };
+  const visionRgb = (rgb, family) => {
+    const linear = rgb.map(v => v / 255 <= 0.04045 ? v / 255 / 12.92 : ((v / 255 + 0.055) / 1.055) ** 2.4);
+    const error = VISION[family].map((row, i) => linear[i] - row.reduce((sum, n, j) => sum + n * linear[j], 0));
+    const correction = family === "tritan" ? [error[0] + 0.7 * error[2], error[1] + 0.7 * error[2], 0] :
+      [0, error[1] + 0.7 * error[0], error[2] + 0.7 * error[0]];
+    const adjusted = linear.map((v, i) => {
+      const c = Math.max(0, Math.min(1, v + correction[i]));
+      return 255 * (c <= 0.0031308 ? 12.92 * c : 1.055 * c ** (1 / 2.4) - 0.055);
+    });
+    return withLuminance(adjusted, luminance(rgb));
+  };
+  const visionTheme = (th, family) => {
+    const hex = c => /^#(?:[0-9a-f]{3,4}|[0-9a-f]{6}|[0-9a-f]{8})$/i.test(c) ?
+      rgbHex(visionRgb(hexRgb(c), family)) + (c.length === 9 ? c.slice(7) : c.length === 5 ? c[4].repeat(2) : "") : c;
+    return {
+      ...th, base: visionRgb(th.base, family), pal: th.pal.map(hex), accent: th.accent.map(hex),
+      grid: [...visionRgb(th.grid.slice(0, 3), family), ...th.grid.slice(3)],
+      ...(th.wash ? { wash: th.wash.map(hex) } : {}),
+    };
+  };
   const PATTERNS = ["grid", "dots", "cross", "lines", "none"];
   const SKIN_KEY = storeKey("aw-skin");
   // A skin is a data-only overlay on the band themes (see resolveTheme in create); a deck lists them in config.skins.
@@ -441,9 +807,8 @@
 
   // ---------- agentic workflows ----------
   // CracktroDeck.aw: the kit every cracktro deck gets for drawing GitHub Agentic Workflows. It covers agentic engines
-  // (brands, marks, a seeded picker), Octicons, and SVG markup builders for flow nodes: engine agents, people
-  // (developer, maintainer, community), output boxes, pills, chips and wire markers. Builders return markup strings
-  // for an <svg>'s innerHTML, in that SVG's user units. Labels are SVG markup, so pass untrusted text through aw.esc.
+  // (brands, marks, a seeded picker), Octicons, and SVG DOM builders for flow nodes: engine agents, people
+  // (developer, maintainer, community), output boxes, pills, chips and wire markers. Labels are plain text.
   // The base fm-* classes they emit are styled in runtimeCss; a deck's own CSS overrides them.
   // Engines in AW_ENGINES order; the order seeds pickEngine, so append new engines at the end.
   /** @type {CracktroDeck.Engine[]} */
@@ -588,116 +953,112 @@
   const awGrid = n => AW_GRID[n] || 24;
   const awPaths = n => {
     if (!Object.hasOwn(AW_ICONS, n)) throw new Error(`CracktroDeck.aw: unknown icon "${n}"; known: ${Object.keys(AW_ICONS).join(", ")}`);
-    return AW_ICONS[n].map(d => `<path d="${d}"/>`).join("");
+    return AW_ICONS[n].map(d => path(d));
   };
   // fill null or "" omits the attribute so the mark inherits its group's fill.
   /** @param {string} n @param {number} x @param {number} y @param {number} sz @param {string | null} [fill] */
-  const awIcon = (n, x, y, sz, fill = "#f0f6fc") => `<g transform="translate(${x - sz / 2},${y - sz / 2}) scale(${sz / awGrid(n)})"${fill ? ` fill="${fill}"` : ""}>${awPaths(n)}</g>`;
-  const awIconSvg = (n, fill) => `<svg viewBox="0 0 ${awGrid(n)} ${awGrid(n)}"${fill ? ` fill="${fill}"` : ""}>${awPaths(n)}</svg>`;
+  const awIcon = (n, x, y, sz, fill = "#f0f6fc") => svgElement("g", { transform: `translate(${x - sz / 2},${y - sz / 2}) scale(${sz / awGrid(n)})`, ...(fill && { fill }) }, awPaths(n));
+  const awIconSvg = (n, fill) => svgElement("svg", { viewBox: `0 0 ${awGrid(n)} ${awGrid(n)}`, ...(fill && { fill }) }, awPaths(n));
   /** @param {{ x: number, y: number, w: number, label: string, cls?: string }} o */
-  const awPill = ({ x, y, w, label, cls = "" }) => `<g class="fm-pill${cls ? " " + cls : ""}"><rect x="${x}" y="${y - 25}" width="${w}" height="50" rx="25"/><text x="${x + 18 + w / 2}" y="${y + 8}">${label}</text></g>`;
+  const awPill = ({ x, y, w, label, cls = "" }) => svgElement("g", { class: `fm-pill${cls ? " " + cls : ""}` },
+    svgElement("rect", { x, y: y - 25, width: w, height: 50, rx: 25 }), svgElement("text", { x: x + 18 + w / 2, y: y + 8 }, label));
   // A node with `tooltip` or `evidence` becomes a focusable button that opens the Show evidence panel: a tooltip shows
   // its title and explanation, evidence its bundled excerpt, so each node in a flow can carry the concept or source
   // behind it. The entry stays in AW_TOOLTIP (keyed by data-aw-tooltip), out of the markup, so it survives cloning
   // without attribute escaping. Either way the node gets a halo (.fm-halo, drawn first so it sits behind) that lights
   // on hover and focus.
-  /** @type {Map<string, Readonly<{ title: string, text?: string, ev?: CracktroDeck.Evidence }>>} */
+  /** @type {Map<string, Readonly<{ title: string, text?: string, math?: CracktroDeck.Explain["math"], ev?: CracktroDeck.Evidence }>>} */
   const AW_TOOLTIP = new Map();
   let awTipN = 0;
   /** @param {CracktroDeck.AwTooltip | undefined} tooltip @param {CracktroDeck.Evidence | undefined} ev */
   const awTooltipAttrs = (tooltip, ev) => {
-    if (tooltip == null && ev == null) return "";
+    if (tooltip == null && ev == null) return null;
     if (tooltip != null && ev != null) throw new Error("CracktroDeck.aw: a node takes tooltip or evidence, not both");
     const key = `i${++awTipN}`;
+    const attrs = { "data-aw-tooltip": key, tabindex: 0, role: "button", "aria-haspopup": "dialog" };
     if (ev != null) {
       evidenceCheck(ev, "CracktroDeck.aw: evidence");
       AW_TOOLTIP.set(key, Object.freeze({ title: ev.title, ev }));
-      return ` data-aw-tooltip="${key}" tabindex="0" role="button" aria-haspopup="dialog" aria-label="Show evidence: ${awEsc(ev.title)}"`;
+      return { ...attrs, "aria-label": `Show evidence: ${ev.title}` };
     }
-    const { title, text } = /** @type {any} */ (tooltip);
-    if (typeof title !== "string" || !title.trim() || typeof text !== "string" || !text.trim()) throw new Error("CracktroDeck.aw: tooltip needs a non-empty title and text");
-    AW_TOOLTIP.set(key, Object.freeze({ title, text }));
-    return ` data-aw-tooltip="${key}" tabindex="0" role="button" aria-haspopup="dialog" aria-label="About ${awEsc(title)}"`;
+    const { title, text, math: m } = /** @type {any} */ (tooltip);
+    explainCheck({ title, text, math: m }, "CracktroDeck.aw: tooltip");
+    AW_TOOLTIP.set(key, Object.freeze({ title, text, math: m }));
+    return { ...attrs, "aria-label": `About ${title}` };
   };
   // halo: the shape's halo element, emitted only for an interactive node
-  /** @param {string} base @param {{ id?: string, cls?: string, tooltip?: CracktroDeck.AwTooltip, evidence?: CracktroDeck.Evidence }} o @param {string} [halo] */
-  const awNode = (base, { id, cls, tooltip, evidence: ev }, halo = "") => {
+  /** @param {string} base @param {{ id?: string, cls?: string, tooltip?: CracktroDeck.AwTooltip, evidence?: CracktroDeck.Evidence }} o @param {SVGElement} halo @param {...CracktroDeck.Child} children */
+  const awNode = (base, { id, cls, tooltip, evidence: ev }, halo, ...children) => {
     const ia = awTooltipAttrs(tooltip, ev);
-    return `<g class="${base}${ia ? " fm-tooltip" : ""}${ia && ev != null ? " fm-evidence" : ""}${cls ? " " + cls : ""}"${id ? ` id="${id}"` : ""}${ia}>${ia ? halo : ""}`;
+    return svgElement("g", { class: `${base}${ia ? " fm-tooltip" : ""}${ia && ev != null ? " fm-evidence" : ""}${cls ? " " + cls : ""}`, ...(id && { id }), ...ia }, ia ? halo : null, ...children);
   };
   // a ring around the disc, or a stadium around the disc and its label pill (x-34 .. x+w)
-  const awHaloDisc = (x, y, w) => (w ? `<rect class="fm-halo" x="${x - 48}" y="${y - 48}" width="${w + 62}" height="96" rx="48"/>` : `<circle class="fm-halo" cx="${x}" cy="${y}" r="48"/>`);
+  const awHaloDisc = (x, y, w) => w ? svgElement("rect", { class: "fm-halo", x: x - 48, y: y - 48, width: w + 62, height: 96, rx: 48 }) : svgElement("circle", { class: "fm-halo", cx: x, cy: y, r: 48 });
   // An engine disc with a centred mark: the engine's own mark (nudged 1 down) or any Octicon (centred, white).
   /** @param {CracktroDeck.AwBadge} o */
-  const awBadge = ({ x, y, r = 34, engine = "copilot", icon = engine, size = r + 4, dy = icon === engine ? 1 : 0, fill = icon === engine ? awFg(engine) : "#f0f6fc" }) =>
-    `<circle cx="${x}" cy="${y}" r="${r}" ${awDisc(engine)}/>${awIcon(icon, x, y + dy, size, fill)}`;
+  const awBadge = ({ x, y, r = 34, engine = "copilot", icon = engine, size = r + 4, dy = icon === engine ? 1 : 0, fill = icon === engine ? awFg(engine) : "#f0f6fc" }) => {
+    const { bg, ring } = awBrand(engine);
+    return fragment(svgElement("circle", { cx: x, cy: y, r, fill: bg, ...(ring && { stroke: ring, "stroke-width": 2 }) }), awIcon(icon, x, y + dy, size, fill));
+  };
   /** @param {CracktroDeck.AwAgent} o */
-  const awAgent = ({ id, x, y, w, label, engine = "copilot", cls, tooltip, evidence: ev }) => awNode("fm-task", { id, cls, tooltip, evidence: ev }, awHaloDisc(x, y, w)) + (w ? awPill({ x, y, w, label: label ?? AW_NAMES[engine] ?? engine }) : "") + awBadge({ x, y, engine }) + "</g>";
+  const awAgent = ({ id, x, y, w, label, engine = "copilot", cls, tooltip, evidence: ev }) => awNode("fm-task", { id, cls, tooltip, evidence: ev }, awHaloDisc(x, y, w),
+    w ? awPill({ x, y, w, label: label ?? AW_NAMES[engine] ?? engine }) : null, awBadge({ x, y, engine }));
   let awClipN = 0;
-  const awAvatarClip = id => `<clipPath id="${id}" clipPathUnits="objectBoundingBox"><circle cx=".5" cy=".5" r=".5"/></clipPath>`;
+  const awAvatarClip = id => svgElement("clipPath", { id, clipPathUnits: "objectBoundingBox" }, svgElement("circle", { cx: ".5", cy: ".5", r: ".5" }));
   /** @param {CracktroDeck.AwPerson} o */
   const awPerson = ({ id, x, y, w = 200, label, role = "developer", avatar, clip, cls, tooltip, evidence: ev }) => {
     const r = AW_ROLES[role];
     if (!r) throw new Error(`CracktroDeck.aw: unknown role "${role}"; known: ${Object.keys(AW_ROLES).join(", ")}`);
     const href = AW_AVATARS[avatar || r.avatar];
     if (!href) throw new Error(`CracktroDeck.aw: unknown avatar "${avatar}"; people are only the mascots ${Object.keys(AW_AVATARS).join(", ")}`);
-    const own = clip ? "" : awAvatarClip((clip = `awAvatar${++awClipN}`));
-    return (
-      awNode("fm-task", { id, cls, tooltip, evidence: ev }, awHaloDisc(x, y, w)) +
-      own +
-      (w ? awPill({ x, y, w, label: label ?? r.label, cls: r.pill }) : "") +
-      `<circle cx="${x}" cy="${y}" r="34" fill="#0d1117" stroke="${r.ring}" stroke-width="3"/><image href="${href}" x="${x - 31}" y="${y - 31}" width="62" height="62" clip-path="url(#${clip})"/></g>`
-    );
+    const own = clip ? null : awAvatarClip((clip = `awAvatar${++awClipN}`));
+    return awNode("fm-task", { id, cls, tooltip, evidence: ev }, awHaloDisc(x, y, w), own,
+      w ? awPill({ x, y, w, label: label ?? r.label, cls: r.pill }) : null,
+      svgElement("circle", { cx: x, cy: y, r: 34, fill: "#0d1117", stroke: r.ring, "stroke-width": 3 }),
+      svgElement("image", { href, x: x - 31, y: y - 31, width: 62, height: 62, "clip-path": `url(#${clip})` }));
   };
   /** @param {CracktroDeck.AwNode & { icon: string, fill?: string }} o */
   const awBox = ({ id, x, y, icon, fill, cls, tooltip, evidence: ev }) =>
-    awNode("fm-out", { id, cls, tooltip, evidence: ev }, `<rect class="fm-halo" x="${x - 50}" y="${y - 48}" width="100" height="96" rx="26"/>`) + `<rect x="${x - 36}" y="${y - 34}" width="72" height="68" rx="14"/>${awIcon(icon, x, y, 34, fill)}</g>`;
+    awNode("fm-out", { id, cls, tooltip, evidence: ev }, svgElement("rect", { class: "fm-halo", x: x - 50, y: y - 48, width: 100, height: 96, rx: 26 }),
+      svgElement("rect", { x: x - 36, y: y - 34, width: 72, height: 68, rx: 14 }), awIcon(icon, x, y, 34, fill));
   /** @param {{ cx: number, y: number, w: number, icon: string, label: string }} o */
-  const awChip = ({ cx, y, w, icon, label }) => `<rect x="${cx - w / 2}" y="${y - 26}" width="${w}" height="52" rx="14"/>${awIcon(icon, cx - w / 2 + 26, y, 24)}<text x="${cx - w / 2 + 46}" y="${y + 7}">${label}</text>`;
+  const awChip = ({ cx, y, w, icon, label }) => fragment(svgElement("rect", { x: cx - w / 2, y: y - 26, width: w, height: 52, rx: 14 }),
+    awIcon(icon, cx - w / 2 + 26, y, 24), svgElement("text", { x: cx - w / 2 + 46, y: y + 7 }, label));
   // Arrowhead <marker> for marker-end="url(#<id>)"; arrows(prefix) gives url(#<prefix>P) purple (agent work) and
   // url(#<prefix>B) blue (people and GitHub) for fm-wire edges.
   /** @param {string} id @param {string} fill @param {number} [size] */
-  const awArrow = (id, fill, size = 7) => `<marker id="${id}" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="${size}" markerHeight="${size}" orient="auto"><path d="M0 0L10 5L0 10z" fill="${fill}"/></marker>`;
-  const awArrows = prefix => awArrow(prefix + "P", "#ab7df8") + awArrow(prefix + "B", "#4493f8");
+  const awArrow = (id, fill, size = 7) => svgElement("marker", { id, viewBox: "0 0 10 10", refX: 9, refY: 5, markerWidth: size, markerHeight: size, orient: "auto" }, path("M0 0L10 5L0 10z", { fill }));
+  const awArrows = prefix => fragment(awArrow(prefix + "P", "#ab7df8"), awArrow(prefix + "B", "#4493f8"));
   /** @param {{ id?: string, d: string, color?: "p" | "b", prefix?: string }} o */
-  const awWire = ({ id, d, color = "p", prefix }) => `<path class="fm-wire ${color}"${id ? ` id="${id}"` : ""} d="${d}"${prefix ? ` marker-end="url(#${prefix}${color === "b" ? "B" : "P"})"` : ""}/>`;
-  // An <svg> for a flow: class, viewBox and accessible name set, markup as its children.
-  /** @param {{ cls?: string, viewBox?: string, label?: string }} o @param {string} [markup] */
-  const awSvg = ({ cls = "fm-svg", viewBox, label }, markup = "") => {
-    const svg = document.createElementNS("http://www.w3.org/2000/svg", "svg");
-    svg.setAttribute("class", cls);
-    if (viewBox) svg.setAttribute("viewBox", viewBox);
-    if (label) {
-      svg.setAttribute("role", "img");
-      svg.setAttribute("aria-label", label);
-    }
-    svg.innerHTML = markup;
-    return svg;
-  };
+  const awWire = ({ id, d, color = "p", prefix }) => path(d, { class: `fm-wire ${color}`, ...(id && { id }), ...(prefix && { "marker-end": `url(#${prefix}${color === "b" ? "B" : "P"})` }) });
+  /** @param {{ cls?: string, viewBox?: string, label?: string }} o @param {...CracktroDeck.Child} children */
+  const awSvg = ({ cls = "fm-svg", viewBox, label }, ...children) =>
+    svgElement("svg", { class: cls, ...(viewBox && { viewBox }), ...(label && { role: "img", "aria-label": label }) }, ...children);
 
   // Processes: a swimlane flow whose token (.fm-dot) walks a SEQ of edges, lighting each node (.on) and its lane on arrival.
   // Swimlane header: the band, a title per [x0, x1, title] (id `<id><i>`, .mra-lane lights with .on) and a divider at each inner x0.
   /** @param {readonly CracktroDeck.AwLane[]} rows @param {{ id: string, width: number, height: number }} o */
   const awLanes = (rows, { id, width, height }) => {
-    let g = `<rect class="fm-lane" x="0" y="0" width="${width}" height="60"/>`;
+    const g = fragment(svgElement("rect", { class: "fm-lane", x: 0, y: 0, width, height: 60 }));
     rows.forEach(([x0, x1, t], i) => {
-      g += `<text class="fm-lane-t mra-lane" id="${id}${i}" x="${(x0 + x1) / 2}" y="40">${t}</text>`;
-      if (x0) g += `<line class="fm-div" x1="${x0}" y1="0" x2="${x0}" y2="${height}"/>`;
+      g.append(svgElement("text", { class: "fm-lane-t mra-lane", id: `${id}${i}`, x: (x0 + x1) / 2, y: 40 }, t));
+      if (x0) g.append(svgElement("line", { class: "fm-div", x1: x0, y1: 0, x2: x0, y2: height }));
     });
     return g;
   };
-  // Edges: an .fm-wire per [id, path, class, label, lx, ly, anchor, labelClass], each followed by its .mra-l label (markup;
+  // Edges: an .fm-wire per [id, path, class, label, lx, ly, anchor, labelClass], each followed by its .mra-l label (text;
   // a list stacks tspans 26 apart; null omits it), so `.fm-wire.hot + .mra-l` lights it. `prefix` picks url(#<prefix>P) for classes
   // starting with p, else B; `marker(cls, edgeId)` returns any marker id, or "" for none; `id(edgeId)` maps element ids.
   /** @param {readonly CracktroDeck.AwEdge[]} rows @param {CracktroDeck.AwEdgeOptions} [o] */
   const awEdges = (rows, { prefix, marker, id = x => x } = {}) => {
     const mk = marker || (c => (prefix ? prefix + (c.startsWith("p") ? "P" : "B") : ""));
-    let g = "";
+    const g = fragment();
     for (const [eid, d, c, lab, lx, ly, an = "middle", extra] of rows) {
       const m = mk(c, eid);
-      g += `<path class="fm-wire ${c}" id="${id(eid)}" d="${d}"${m ? ` marker-end="url(#${m})"` : ""}/>`;
+      g.append(path(d, { class: `fm-wire ${c}`, id: id(eid), ...(m && { "marker-end": `url(#${m})` }) }));
       if (lab != null)
-        g += `<text class="mra-l ${c}${extra ? " " + extra : ""}" x="${lx}" y="${ly}" text-anchor="${an}">${typeof lab === "string" ? lab : lab.map((l, k) => `<tspan x="${lx}" dy="${k ? 26 : 0}">${l}</tspan>`).join("")}</text>`;
+        g.append(svgElement("text", { class: `mra-l ${c}${extra ? " " + extra : ""}`, x: lx, y: ly, "text-anchor": an },
+          typeof lab === "string" ? lab : lab.map((l, k) => svgElement("tspan", { x: lx, dy: k ? 26 : 0 }, l))));
     }
     return g;
   };
@@ -895,7 +1256,7 @@
       const m = typeof mascot === "string" ? { href: mascot } : mascot;
       const { width = 411, height = 565, rotate = 14 } = m;
       lean = h("div", { class: "cn-mascot", "aria-hidden": "true" });
-      lean.innerHTML = `<svg viewBox="0 0 ${width} ${height}"><image href="${awEsc(m.href)}" width="${width}" height="${height}" transform="rotate(${rotate} 120 ${height})"/></svg>`;
+      lean.append(svgElement("svg", { viewBox: `0 0 ${width} ${height}` }, svgElement("image", { href: m.href, width, height, transform: `rotate(${rotate} 120 ${height})` })));
     }
     /** @type {CracktroDeck.Slide} */
     const slide = {
@@ -934,10 +1295,10 @@
         const g = pick(glyphs);
         c.className = "cn-tile g" + (rand() < grey ? " grey" : "");
         c.style.background = "";
-        c.innerHTML = AW_ICONS[g] ? awIconSvg(g) : `<b>${awEsc(g)}</b>`;
+        c.replaceChildren(AW_ICONS[g] ? awIconSvg(g) : h("b", {}, g));
       } else {
         c.className = "cn-tile";
-        c.innerHTML = "";
+        c.replaceChildren();
         c.style.background = pick(palette);
       }
     };
@@ -1008,12 +1369,12 @@
         b.fill.style.width = `${ls >= slow.ms ? 100 : ((ls % fast.ms) / fast.ms) * 100}%`;
         const f = Math.min(max, Math.floor(ls / fast.ms));
         while (nB < f) {
-          b.tray.insertAdjacentHTML("beforeend", mark);
+          b.tray.append(mark.cloneNode(true));
           if (onFast) onFast(++nB);
           else nB++;
         }
         if (loop >= slow.ms && !nA) {
-          a.tray.insertAdjacentHTML("beforeend", mark);
+          a.tray.append(mark.cloneNode(true));
           nA = 1;
           if (onSlow) onSlow();
         }
@@ -1048,7 +1409,7 @@
   const awFace = (f, cls) => {
     if (f.kind === "engine") {
       const d = h("i", { class: `${cls} eng`, style: awAvatarStyle(f.engine || "copilot") });
-      d.innerHTML = awIconSvg(f.engine || "copilot", awFg(f.engine || "copilot"));
+      d.append(awIconSvg(f.engine || "copilot", awFg(f.engine || "copilot")));
       return d;
     }
     return h("img", { class: cls, src: f.src, alt: "", loading: "lazy", decoding: "async", referrerpolicy: "no-referrer" });
@@ -1466,8 +1827,8 @@
       weeks = Math.ceil((n + wd) / 7),
       w = weeks * step - gap,
       ht = 7 * step - gap;
-    const rects = counts.map((c, i) => `<rect class="ac-c off" x="${Math.floor((i + wd) / 7) * step}" y="${((i + wd) % 7) * step}" width="${cell}" height="${cell}" rx="2" fill="${colors[level(c)]}"/>`);
-    const svgEl = awSvg({ cls: "ac-g", viewBox: `0 0 ${w} ${ht}` }, rects.join(""));
+    const rects = counts.map((c, i) => svgElement("rect", { class: "ac-c off", x: Math.floor((i + wd) / 7) * step, y: ((i + wd) % 7) * step, width: cell, height: cell, rx: 2, fill: colors[level(c)] }));
+    const svgEl = awSvg({ cls: "ac-g", viewBox: `0 0 ${w} ${ht}` }, rects);
     svgEl.setAttribute("width", String(w));
     svgEl.setAttribute("height", String(ht));
     svgEl.setAttribute("aria-hidden", "true");
@@ -2044,6 +2405,22 @@
           }
         });
       },
+      // the break timer's sounds on the dry bus (no echo, outlives slide changes, past the in-slide cue window): a
+      // tick-tock `at` seconds ahead, brighter over the last ten seconds, and a rising bell chime at zero
+      clock:
+        spec.clock === false
+          ? undefined
+          : {
+              tick: (n = 0, at = 0) =>
+                play(t => {
+                  const s = t + Math.max(0, +at || 0),
+                    hi = n % 2 === 1,
+                    last = n > 0 && n <= 10;
+                  click(s, hi ? 3200 : 2400, last ? 0.11 : 0.08, 8, dry);
+                  osc("sine", (hi ? 1760 : 1320) * (last ? 1.5 : 1), s, 0.03, last ? 0.03 : 0.018, { dest: dry, a: 0.001 });
+                }),
+              ring: () => play(t => [84, 88, 91, 96].forEach((m, i) => bell(m, t + i * 0.16, 0.09, 1.8, dry))),
+            },
       // how many sounds were requested; create() compares it around a click to avoid doubling feedback
       get played() {
         return played;
@@ -2116,7 +2493,10 @@
   // The current slide's clock: performance.now() minus the time it spent parked off screen (a tour left by a jump and
   // resumed with B), so its timed steps continue from where they stopped. tick(t) gets the same clock.
   let clockOff = 0;
-  const now = () => performance.now() - clockOff;
+  // diagnose.js pins the clock to seek timed and tick-driven slides deterministically; null in normal presentation.
+  /** @type {number | null} */
+  let clockPin = null;
+  const now = () => clockPin ?? performance.now() - clockOff;
   const motionSubs = new Set();
   osReduced.addEventListener?.("change", () => motionSubs.forEach(f => f()));
   // Keep original media text so motion and explicit desktop viewport overrides can be combined safely.
@@ -2158,6 +2538,22 @@
 
   // ---------- runtime styles ----------
   const runtimeCss = (W, H) => chromeSelector(`
+    .cr-live { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+    .cr-reveal-item { transition: opacity .3s ease, transform .3s ease, outline-color .3s ease; }
+    .cr-reveal-item.cr-reveal-future { opacity: .16; transform: translateY(8px); }
+    .cr-reveal-item.cr-reveal-previous { opacity: 1; transform: none; }
+    .cr-reveal-item.cr-reveal-current { opacity: 1; transform: translateY(-4px); outline: 2px solid var(--ac, #79c0ff); outline-offset: 4px; }
+    @media (prefers-reduced-motion: reduce) { html .cr-reveal-item.cr-reveal-item { transition: none !important; transform: none; } }
+    :where(.cr-head) { display: grid; gap: 18px; align-content: start; }
+    :where(.cr-head > h2) { margin: 0; }
+    :where(.cr-lede) { margin: 0; max-width: 1380px; font-size: 34px; color: #c9d1d9; }
+    :where(.cr-card) { background: #151b23e0; border: 1px solid #30363d; border-radius: 22px; padding: 28px 34px; display: grid; gap: 14px; align-content: start; }
+    :where(.cr-card > h3) { margin: 0; font: 700 34px/1.2 var(--display); font-variation-settings: "wght" 700, "wdth" var(--wdth); color: #f0f6fc; }
+    :where(.cr-card p) { margin: 0; color: #c9d1d9; font-size: 28px; line-height: 1.4; }
+    :where(.cr-card-label) { font: 500 20px/1 var(--mono); letter-spacing: .1em; text-transform: uppercase; color: var(--ac, #79c0ff); }
+    :where(.cr-keys) { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+    :where(.cr-kbd) { display: inline-block; min-width: 1.6em; padding: 3px 12px 2px; border: 1px solid #3d444d; border-bottom-width: 4px; border-radius: 10px;
+      background: #0d1117; color: #f0f6fc; font: 500 24px/1.3 var(--mono); text-align: center; }
   /* safe-area insets (notch, home indicator) are 0 unless the page is drawn edge to edge (viewport-fit=cover) */
   :root { --mono: ui-monospace, Menlo, monospace; --sb: env(safe-area-inset-bottom, 0px); --sl: env(safe-area-inset-left, 0px); --sr: env(safe-area-inset-right, 0px); }
   /* chrome tokens for dark bands (body.light keeps its own greys); a skin's tokens override them inline on <html> */
@@ -2215,6 +2611,9 @@
   .ct-a11y::backdrop { background: #010409aa; }
   .ct-a11y h2 { margin: 0 0 .75rem; font-size: 1.4em; }
   .ct-a11y button { display: block; inline-size: 100%; margin-block-start: .75rem; }
+  .ct-a11y label { display: block; margin-block: 1rem .5rem; }
+  .ct-a11y select { inline-size: 100%; padding: .5rem; font: inherit; color: inherit; background: #151b23; border: 1px solid #9198a1; border-radius: .25rem; }
+  .ct-a11y p { font-size: .9em; line-height: 1.5; }
   .ct-a11y :is(button:hover, button[aria-pressed="true"]) { background: #30363d; }
   .ct-a11y-state { margin-inline-start: .5em; padding: .1em .3em; border: 1px solid; border-radius: .25em; }
   .cracktro-reader pre { white-space: pre-wrap; overflow-wrap: anywhere; padding: .75em; border: 1px solid; }
@@ -2251,6 +2650,16 @@
   canvas.gridc { position: fixed; inset: 0; width: 100vw; height: 100vh; pointer-events: none; }
   .wash.cover + canvas.gridc { z-index: 4; }
   .wash.on { opacity: 1; }
+  /* browser print (Ctrl/Cmd+P, Save as PDF): the current slide on one stage-sized page, unscaled, colours kept;
+     Share > PDF exports every slide; the reader keeps the browser's paper. The stage sits at the page origin, since
+     print fragments its untransformed box, and clips its overflow, which would otherwise shrink the page to fit. */
+  @page cracktro-slide { size: ${W}px ${H}px; margin: 0; }
+  @media print {
+    :root, *, *::before, *::after { -webkit-print-color-adjust: exact !important; print-color-adjust: exact !important; }
+    html:not(.cracktro-reading), body:not(.cracktro-reading) { width: ${W}px; height: ${H}px; overflow: hidden; page: cracktro-slide; }
+    body:not(.cracktro-reading) > :not(canvas.bg, .wash, canvas.gridc, .stage) { display: none !important; }
+    body:not(.cracktro-reading) > .stage { left: 0; top: 0; transform: none !important; transition: none !important; overflow: clip; }
+  }
   .wash::after { content: ""; position: absolute; inset: 0;
     background: radial-gradient(ellipse 55% 60% at 50% 58%, transparent 30%, var(--wash-4, #1c0204b0) 70%, var(--wash-5, #050000f0) 100%); }
   .wash.on::after { animation: omen 7s ease-in-out infinite; }
@@ -2346,6 +2755,9 @@
   .bh-head { position: absolute; left: 140px; top: 170px; width: 960px; }
   .bh-head h2 { margin: 26px 0 0; font-size: 150px; line-height: .95; }
   .bh-head h2 .line { display: inline-block; white-space: nowrap; }
+  .bh-many .bh-head { top: 140px; }
+  .bh-many .bh-head h2 { font-size: 130px; }
+  .bh-many .bh-sub { margin-top: 24px; font-size: 36px; line-height: 1.2; }
   .bh .l-grad .ch { background-image: linear-gradient(90deg, var(--bh), var(--bh2), #f0f6fc, var(--bh2), var(--bh)); }
   .active.bh .ch { animation: settle .7s cubic-bezier(.2,.9,.2,1) both calc(var(--i) * 30ms + .15s); }
   .bh-sub { margin: 34px 0 0; font-size: 40px; line-height: 1.25; color: #c9d1d9; font-variation-settings: "wght" 500, "wdth" var(--wdth); }
@@ -2394,7 +2806,7 @@
   .arrows button:disabled { opacity: .35; cursor: default; }
   .arrows svg { width: 100%; height: 100%; display: block; }
   body.compact-nav .dots { display: none; }
-  body.compact-nav .arrows { display: flex; }
+  body:is(.compact-nav, .step-nav) .arrows { display: flex; }
   /* compact dock: translucent after a few idle seconds (body.nav-idle); any touch, key or focus restores it. */
   body.compact-nav :is(.arrows, .stp, .vnb, .snd, .fzb, .smb, .ntb, .ksb, .wzb, .shb, .tmb, .drb, .tourp) { transition: opacity .4s, color .2s, border-color .2s, background .2s,
     transform .45s cubic-bezier(.2,.9,.2,1), bottom .45s cubic-bezier(.2,.9,.2,1); }
@@ -2799,16 +3211,28 @@
   .tmr-hint { margin: 0; font: 500 12px/1.4 var(--mono); color: #9198a1; text-align: center; }
   @media (prefers-reduced-motion: reduce) { .tmr-arc { transition: none; } .tmr.over .tmr-n { animation: none; } }
   /* opening and closing ride a View Transition where the browser has one (skipped under reduced motion or animations
-     off): like a next slide, the timer pushes in from the right over the live deck (whose own snapshot does not
-     crossfade) and slides back out to the right on close, with the slides' duration and easing */
+     off): the clock slides up into place from below while the title bar, controls and hint slide down into place
+     over a fading backdrop, the live deck staying put (its own snapshot does not crossfade); closing reverses it */
   .tmr[open] { view-transition-name: cracktro-timer; }
-  @keyframes tmr-in { from { transform: translateX(100%); } }
-  @keyframes tmr-out { to { transform: translateX(100%); } }
-  ::view-transition-new(cracktro-timer):only-child { animation: tmr-in .8s cubic-bezier(.26,.86,.44,.985) both; }
-  ::view-transition-old(cracktro-timer):only-child { animation: tmr-out .8s cubic-bezier(.26,.86,.44,.985) both; }
+  .tmr[open] .tmr-dial { view-transition-name: cracktro-timer-clock; }
+  .tmr[open] > .smp-bar { view-transition-name: cracktro-timer-head; }
+  .tmr[open] .tmr-bar { view-transition-name: cracktro-timer-controls; }
+  .tmr[open] .tmr-hint { view-transition-name: cracktro-timer-hint; }
+  @keyframes tmr-in { from { opacity: 0; } }
+  @keyframes tmr-out { to { opacity: 0; } }
+  @keyframes tmr-up { from { transform: translateY(100vh); } }
+  @keyframes tmr-sink { to { transform: translateY(100vh); } }
+  @keyframes tmr-down { from { transform: translateY(-80px); opacity: 0; } }
+  @keyframes tmr-lift { to { transform: translateY(-80px); opacity: 0; } }
+  ::view-transition-new(cracktro-timer):only-child { animation: tmr-in .5s ease-out both; }
+  ::view-transition-old(cracktro-timer):only-child { animation: tmr-out .5s ease-in both; }
+  ::view-transition-new(cracktro-timer-clock):only-child { animation: tmr-up .8s cubic-bezier(.26,.86,.44,.985) both; }
+  ::view-transition-old(cracktro-timer-clock):only-child { animation: tmr-sink .8s cubic-bezier(.26,.86,.44,.985) both; }
+  ::view-transition-new(cracktro-timer-head):only-child, ::view-transition-new(cracktro-timer-controls):only-child, ::view-transition-new(cracktro-timer-hint):only-child { animation: tmr-down .8s cubic-bezier(.26,.86,.44,.985) both; }
+  ::view-transition-old(cracktro-timer-head):only-child, ::view-transition-old(cracktro-timer-controls):only-child, ::view-transition-old(cracktro-timer-hint):only-child { animation: tmr-lift .8s cubic-bezier(.26,.86,.44,.985) both; }
   html.tmr-vt::view-transition-old(root) { display: none; }
   html.tmr-vt::view-transition-new(root) { animation: none; }
-  @media (prefers-reduced-motion: reduce) { ::view-transition-group(cracktro-timer), ::view-transition-old(cracktro-timer), ::view-transition-new(cracktro-timer) { animation: none; } }
+  @media (prefers-reduced-motion: reduce) { html.tmr-vt::view-transition-group(*), html.tmr-vt::view-transition-old(*), html.tmr-vt::view-transition-new(*) { animation: none; } }
   body.light .tmr { --c: #0969da; background: #f6f8faf0; color: #1f2328; }
   body.light .tmr.paused { --c: #59636e; }
   body.light .tmr.over { --c: #bc4c00; }
@@ -2992,7 +3416,7 @@
   .evb-slot.evb-low { top: 150px; }
   body.evd-hold .slide.active, body.evd-hold .slide.active * { animation-play-state: paused !important; }
   .evd { width: min(1180px, calc(100% - 32px)); max-height: calc(100% - 32px); padding: 0; border: 2px solid #4493f8; border-radius: 16px; background: #0d1117; color: #f0f6fc;
-    font-family: var(--sans); overflow-y: auto; box-shadow: 0 24px 80px #000c; }
+    --evd-text-size: clamp(16px, 1.45vw, 23px); font-family: var(--sans); overflow-y: auto; box-shadow: 0 24px 80px #000c; }
   .evd::backdrop { background: #0d1117b3; -webkit-backdrop-filter: blur(6px); backdrop-filter: blur(6px); }
   /* the panel slides up while the backdrop fades in; .evd-out slides it back down and fades the backdrop out before it closes */
   .evd[open] { animation: evd-up .6s cubic-bezier(.16,1,.3,1) both; }
@@ -3006,7 +3430,21 @@
   @media (prefers-reduced-motion: reduce) { .evd, .evd::backdrop { animation: none !important; } }
   /* a flow node's tooltip: a narrower panel with the title and its explanation */
   .evd.evd-tip { width: min(720px, calc(100% - 32px)); }
+  .evd.evd-tip[open] { display: flex; flex-direction: column; overflow: hidden; }
+  .evd-tip .evd-b { min-height: 0; }
+  .evd-tip .evd-bar { flex: none; }
   .evd-tip .evd-note { white-space: pre-line; overflow-wrap: anywhere; }
+  .evd-d { min-height: 0; overflow-y: auto; overscroll-behavior: contain; }
+  .evd-d:focus-visible { outline: 3px solid #ab7df8; outline-offset: 2px; }
+  .evd-d, .evd-steps { display: flex; flex-direction: column; gap: clamp(10px, 1.6vh, 18px); }
+  .evd-d > * { flex-shrink: 0; }
+  .evd-step > .evd-math { margin-top: .45em; }
+  /* the math behind a number: native MathML, one display formula per line */
+  .evd-math { display: grid; gap: .5em; padding: .6em .8em; border: 1px solid #30363d; border-radius: 12px; background: #151b23; overflow-x: auto; color: #f0f6fc; font-size: var(--evd-text-size); }
+  .evd-math math { margin: 0; font-family: var(--mono); }
+  .evd-math mi { text-transform: none; }
+  .evd-math mn { color: #79c0ff; }
+  .evb-math svg { stroke-width: 2.4; }
   /* a flow node's panel is headed by a copy of the node, shown lit and still */
   .evd-t.evd-tn { display: flex; align-items: center; gap: .45em; }
   .evd-node { flex: none; height: 2.6em; overflow: visible; }
@@ -3035,7 +3473,8 @@
   .evd-o { display: inline-block; margin-right: 1ch; padding: .15em .7em; border-radius: 999px; background: #8957e5; color: #fff; font-weight: 700; }
   .evd-gen { display: flex; flex-direction: column; gap: clamp(8px, 1.2vh, 14px); padding-top: clamp(10px, 1.6vh, 18px); border-top: 1px solid #3d444d; }
   .evd-gen .evd-code { font-size: clamp(14px, 1.3vw, 21px); }
-  .evd-note { margin: 0; font: 500 clamp(16px, 1.45vw, 23px)/1.4 var(--sans); color: #c9d1d9; }
+  .evd-note { margin: 0; font: 500 var(--evd-text-size)/1.4 var(--sans); color: #c9d1d9; }
+  .evd-inline-code { padding: .08em .25em; border-radius: 4px; background: #ffffff14; color: #f0f6fc; font: 600 .9em var(--mono); }
   .evd-src { align-self: flex-start; font: 600 clamp(14px, 1.2vw, 19px)/1.3 var(--mono); color: #79c0ff; text-underline-offset: 4px; }
   .evd-src:focus-visible, .evd .fz-x:focus-visible { outline: 3px solid #ab7df8; outline-offset: 3px; }
   @media (prefers-reduced-motion: reduce) { *, *::before, *::after { animation-duration: .001s !important; animation-iteration-count: 1 !important; } }
@@ -3251,6 +3690,115 @@
   @media (prefers-reduced-motion: reduce) { .cw-ring, .active .cw-box, .active .cw-tag, .active .cw-b, .active .cw-key span { animation: none; } .cw-face { transition: none; } }
   `);
 
+  // ---------- opt-in HTML card connectors ----------
+  /** @type {WeakMap<HTMLElement, { position: string, changed: boolean, count: number }>} */
+  const connectHosts = new WeakMap();
+  /** @type {CracktroDeck.Services["connect"]} */
+  function htmlConnect(container, pairs, options = {}) {
+    const shape = options.shape ?? "straight";
+    const edges = pairs.map(([from, to]) => {
+      if (!(from instanceof HTMLElement) || !(to instanceof HTMLElement) || from === container || to === container || !container.contains(from) || !container.contains(to))
+        throw new Error("CracktroDeck.connect: endpoints must be HTML descendants of container");
+      return { from, to, path: document.createElementNS("http://www.w3.org/2000/svg", "path") };
+    });
+    if (shape !== "straight" && shape !== "curve") throw new Error("CracktroDeck.connect: shape must be straight or curve");
+    const checkStep = n => {
+      if (!Number.isInteger(n) || n < 0) throw new Error("CracktroDeck.connect: step must be a nonnegative integer");
+      return n;
+    };
+    let step = checkStep(options.step ?? edges.length), running = false, destroyed = false, frame = 0;
+    let host = connectHosts.get(container);
+    if (!host) {
+      host = { position: container.style.position, changed: false, count: 0 };
+      connectHosts.set(container, host);
+    }
+    host.count++;
+    const el = document.createElementNS("http://www.w3.org/2000/svg", "svg");
+    el.setAttribute("class", "cr-connect");
+    el.setAttribute("aria-hidden", "true");
+    el.setAttribute("focusable", "false");
+    Object.assign(el.style, { position: "absolute", left: "0", top: "0", width: "100%", height: "100%", overflow: "visible", pointerEvents: "none" });
+    const style = document.createElementNS("http://www.w3.org/2000/svg", "style");
+    style.textContent = "@keyframes cr-connect-flow { to { stroke-dashoffset: -28; } }";
+    el.append(style);
+    for (const { path } of edges) {
+      path.setAttribute("class", "cr-connect-line");
+      path.setAttribute("fill", "none");
+      path.setAttribute("stroke", "currentColor");
+      path.setAttribute("stroke-width", "2");
+      path.setAttribute("stroke-dasharray", "8 6");
+      el.append(path);
+    }
+    container.append(el);
+    const motion = () => {
+      for (const { path } of edges) path.style.animation = running && !reducedMotion() ? "cr-connect-flow 1s linear infinite" : "none";
+    };
+    function redraw() {
+      if (destroyed) return;
+      // Builders run before attachment, when computed positioning is not yet available.
+      if (container.isConnected && !host.changed && getComputedStyle(container).position === "static") {
+        host.changed = true;
+        container.style.position = "relative";
+      }
+      const box = el.getBoundingClientRect(), w = el.clientWidth, h = el.clientHeight;
+      el.setAttribute("viewBox", `0 0 ${w || 1} ${h || 1}`);
+      const sx = box.width / w, sy = box.height / h;
+      edges.forEach(({ from, to, path }, i) => {
+        const a = from.getBoundingClientRect(), b = to.getBoundingClientRect();
+        const visible = i < step && from.isConnected && to.isConnected && container.contains(from) && container.contains(to) && a.width > 0 && a.height > 0 && b.width > 0 && b.height > 0 && sx > 0 && sy > 0 && Number.isFinite(sx) && Number.isFinite(sy);
+        path.style.visibility = visible ? "visible" : "hidden";
+        if (!visible) { path.removeAttribute("d"); return; }
+        const ax = (a.left + a.width / 2 - box.left) / sx, ay = (a.top + a.height / 2 - box.top) / sy;
+        const bx = (b.left + b.width / 2 - box.left) / sx, by = (b.top + b.height / 2 - box.top) / sy;
+        const horizontal = Math.abs(bx - ax) >= Math.abs(by - ay);
+        const sign = Math.sign(horizontal ? bx - ax : by - ay) || 1;
+        const x1 = ax + (horizontal ? sign * a.width / sx / 2 : 0), y1 = ay + (horizontal ? 0 : sign * a.height / sy / 2);
+        const x2 = bx - (horizontal ? sign * b.width / sx / 2 : 0), y2 = by - (horizontal ? 0 : sign * b.height / sy / 2);
+        const bend = Math.abs(horizontal ? x2 - x1 : y2 - y1) / 2 * sign;
+        path.setAttribute("d", shape === "straight" ? `M ${x1} ${y1} L ${x2} ${y2}` :
+          `M ${x1} ${y1} C ${x1 + (horizontal ? bend : 0)} ${y1 + (horizontal ? 0 : bend)} ${x2 - (horizontal ? bend : 0)} ${y2 - (horizontal ? 0 : bend)} ${x2} ${y2}`);
+      });
+    }
+    const schedule = () => {
+      if (!frame && running) frame = requestAnimationFrame(() => { frame = 0; redraw(); });
+    };
+    const observer = new ResizeObserver(schedule);
+    const stop = () => {
+      running = false;
+      observer.disconnect();
+      window.removeEventListener("resize", schedule);
+      container.removeEventListener("scroll", schedule, true);
+      motionSubs.delete(motion);
+      cancelAnimationFrame(frame);
+      frame = 0;
+      motion();
+    };
+    const start = () => {
+      if (destroyed || running) return;
+      running = true;
+      new Set([container, ...edges.flatMap(({ from, to }) => [from, to])]).forEach(node => observer.observe(node));
+      window.addEventListener("resize", schedule);
+      container.addEventListener("scroll", schedule, true);
+      motionSubs.add(motion);
+      motion();
+      redraw();
+    };
+    start();
+    return {
+      el, redraw, start, stop,
+      step(n) { step = checkStep(n); redraw(); },
+      destroy() {
+        if (destroyed) return;
+        stop();
+        destroyed = true;
+        el.remove();
+        if (!--host.count) {
+          if (host.changed && container.style.position === "relative") container.style.position = host.position;
+          connectHosts.delete(container);
+        }
+      },
+    };
+  }
   // ---------- slide modules ----------
   // A deck may keep each slide in its own file (deck/<id>.js) that calls CracktroDeck.slide({ id, css, build });
   // index.html loads those files before deck.js, and create() without `slides` builds them in load order.
@@ -3262,6 +3810,10 @@
     if (typeof mod.build !== "function") throw new Error(`CracktroDeck.slide: #${mod.id} needs build(services)`);
     if (MODULES.some(m => m.id === mod.id)) throw new Error(`CracktroDeck.slide: #${mod.id} is registered twice`);
     MODULES.push(mod);
+    if (DIAGNOSE) {
+      const src = /** @type {HTMLScriptElement | null} */ (document.currentScript)?.src;
+      if (src) diagModules.set(mod.id, src);
+    }
   }
   /** @param {CracktroDeck.SlideModule[]} modules @param {CracktroDeck.Services & Record<string, any>} kit @returns {CracktroDeck.Slide[]} */
   const buildModules = (modules, kit) =>
@@ -3284,13 +3836,18 @@
   // document.body.classList.contains("light").
   const COLOR_PROP = /^(?:color|caret-color|accent-color|fill|stroke|stop-color|flood-color|lighting-color|outline-color|column-rule-color|text-decoration-color|text-emphasis-color|-webkit-text-fill-color|-webkit-text-stroke-color|background-color|background-image|border-image-source|border(?:-(?:top|right|bottom|left|block-start|block-end|inline-start|inline-end))?-color|box-shadow|text-shadow|filter|--.+)$/;
   const COLOR_TOKEN = /--[\w-]+|#[0-9a-f]{3,8}\b|\b(?:rgba?|hsla?|hwb|lab|lch|oklab|oklch|color)\([^()]*\)|\b[a-z]+\b/gi;
-  const NOT_COLOR = new Set(["currentcolor", "transparent", "inherit", "initial", "unset", "revert", "none"]);
+  const NOT_COLOR = new Set([
+    "currentcolor", "transparent", "inherit", "initial", "unset", "revert", "none",
+    // Keep the viewer's system palette intact, especially in forced-colors mode.
+    "accentcolor", "accentcolortext", "activetext", "buttonborder", "buttonface", "buttontext", "canvas", "canvastext",
+    "field", "fieldtext", "graytext", "highlight", "highlighttext", "linktext", "mark", "marktext", "selecteditem", "selecteditemtext", "visitedtext",
+  ]);
   /** @type {CanvasRenderingContext2D | null | undefined} */
   let colorCtx;
   const mirrored = new Map();
   /** @param {string} token @returns {string | null} */
-  const mirrorColor = token => {
-    if (mirrored.has(token)) return mirrored.get(token);
+  const transformColor = (token, transform, cache) => {
+    if (cache.has(token)) return cache.get(token);
     let out = null;
     if (!NOT_COLOR.has(token.toLowerCase()) && CSS.supports("color", token) && (colorCtx ??= document.createElement("canvas").getContext("2d"))) {
       // the canvas normalises any sRGB colour to #rrggbb or rgba(r, g, b, a)
@@ -3299,15 +3856,17 @@
       const v = String(colorCtx.fillStyle);
       const m = /^#[0-9a-f]{6}$/i.exec(v) || /^rgba\((\d+), (\d+), (\d+), ([\d.]+)\)$/.exec(v);
       if (m) {
-        const x = mirrorRgb(m.length === 1 ? hexRgb(v) : m.slice(1, 4).map(Number));
+        const x = transform(m.length === 1 ? hexRgb(v) : m.slice(1, 4).map(Number));
         out = m.length === 1 || +m[4] === 1 ? rgbHex(x) : `rgb(${x.join(" ")} / ${m[4]})`;
       }
     }
-    mirrored.set(token, out);
+    cache.set(token, out);
     return out;
   };
+  const mirrorColor = token => transformColor(token, mirrorRgb, mirrored);
+  const colorValue = (value, color) => (/light-dark\(|url\(|["']/i.test(value) ? value : value.replace(COLOR_TOKEN, t => color(t) ?? t));
   /** @param {string} value */
-  const mirrorValue = value => (/light-dark\(|url\(|["']/i.test(value) ? value : value.replace(COLOR_TOKEN, t => mirrorColor(t) ?? t));
+  const mirrorValue = value => colorValue(value, mirrorColor);
   /** @param {CSSStyleDeclaration} style */
   const colorProperties = style => {
     const names = Array.from(style).filter(name => COLOR_PROP.test(name) && style.getPropertyValue(name));
@@ -3335,27 +3894,27 @@
   const PSEUDO_ELEMENT = /::?(?:before|after|first-line|first-letter|marker|placeholder|selection|backdrop|file-selector-button|-webkit-[\w-]+)(?:\([^)]*\))?$/i;
   // The selector scoped to derived light bands, with the same specificity.
   /** @param {string} sel */
-  const lightSelector = sel => {
+  const lightSelector = (sel, scope = "cr-auto-light") => {
     const pe = PSEUDO_ELEMENT.exec(sel)?.[0] || "";
     const s = sel.slice(0, sel.length - pe.length);
-    if (/^(?::root|html)(?![\w-])[^\s>+~]*$/i.test(s)) return `${s}:where(:has(> body.cr-auto-light))${pe}`;
-    if (/^body(?![\w-])[^\s>+~]*$/i.test(s)) return `${s}:where(.cr-auto-light)${pe}`;
-    return `:where(body.cr-auto-light) :is(${s || "*"})${pe}`;
+    if (/^(?::root|html)(?![\w-])[^\s>+~]*$/i.test(s)) return `${s}:where(:has(> body.${scope}))${pe}`;
+    if (/^body(?![\w-])[^\s>+~]*$/i.test(s)) return `${s}:where(.${scope})${pe}`;
+    return `:where(body.${scope}) :is(${s || "*"})${pe}`;
   };
   /** @param {CSSRuleList} rules @returns {string} */
-  const lightRules = rules => {
+  const lightRules = (rules, value = mirrorValue, scope = "cr-auto-light") => {
     let css = "";
     for (const rule of rules) {
       if (rule instanceof CSSStyleRule) {
         const decls = [];
         for (const name of colorProperties(rule.style)) {
-          const v = rule.style.getPropertyValue(name), m = mirrorValue(v);
+          const v = rule.style.getPropertyValue(name), m = value(v);
           if (m !== v) decls.push(`${name}: ${m}${rule.style.getPropertyPriority(name) ? " !important" : ""}`);
         }
         const sels = decls.length ? selectorList(rule.selectorText).filter(sel => !/\.light(?![\w-])/.test(sel)) : [];
-        if (sels.length) css += `${sels.map(lightSelector).join(", ")} { ${decls.join("; ")} }\n`;
+        if (sels.length) css += `${sels.map(sel => lightSelector(sel, scope)).join(", ")} { ${decls.join("; ")} }\n`;
       } else if ("cssRules" in rule && !(rule instanceof CSSKeyframesRule) && !/prefers-color-scheme/i.test(rule.cssText.slice(0, rule.cssText.indexOf("{")))) {
-        const inner = lightRules(/** @type {CSSGroupingRule} */ (rule).cssRules);
+        const inner = lightRules(/** @type {CSSGroupingRule} */ (rule).cssRules, value, scope);
         if (inner) css += `${rule.cssText.slice(0, rule.cssText.indexOf("{"))}{\n${inner}}\n`;
       }
     }
@@ -3413,6 +3972,13 @@
         if (v === "dark" || v === "light") schemePick = v;
       } catch {}
     const prefLightNow = () => (schemePick ? schemePick === "light" : prefersLight.matches);
+    const visionKey = storeKey("aw-color-vision");
+    /** @type {CracktroDeck.ColorVision} */
+    let colorVision = "off";
+    try {
+      const saved = localStorage.getItem(visionKey);
+      if (Object.hasOwn(VISION, saved)) colorVision = /** @type {CracktroDeck.ColorVision} */ (saved);
+    } catch {}
     const viewport = desktopViewport(config, location.search);
     if (viewport && Object.values(viewport).every(n => Number.isFinite(n) && n >= 320 && n <= 16384)) {
       DESKTOP_VIEWPORT = viewport;
@@ -3423,7 +3989,7 @@
     }
     // the presenter window stays silent: the audience window plays the sound
     const sfx = (!EMBED && !PRESENTER && config.sound) || SILENT;
-    const services = { h: deckElement, letters, resetIndex, font, sound: sfx, current: () => slides[cur] };
+    const services = { h: deckElement, s: svgElement, letters, resetIndex, reveal, kbd, keys, head, card, font, connect: htmlConnect, sound: sfx, current: () => slides[cur] };
     if (config.slides && MODULES.length) throw new Error("CracktroDeck.create: pass config.slides or register slides with CracktroDeck.slide, not both");
     // config.kit adds the deck's shared helpers and data to the services each slide builder receives.
     const kit = config.kit ? { ...services, ...config.kit(services) } : services;
@@ -3450,7 +4016,7 @@
     const GROUPS = [...new Set(slides.map(s => s.group))];
     // Light mode: scheme "light", scheme "auto" while the viewer prefers (or picks) light, or a skin with scheme "light".
     /** @returns {"dark" | "light"} */
-    const modeFor = (sk, prefLight = prefLightNow()) => (SCHEME === "light" || sk?.scheme === "light" || (SCHEME === "auto" && prefLight) ? "light" : "dark");
+    const modeFor = (sk, prefLight = prefLightNow()) => (SCHEME === "light" || sk?.scheme === "light" || (colorVision === "off" && SCHEME === "auto" && prefLight) ? "light" : "dark");
     // scheme default (DEFAULT_THEME, or LIGHT_THEME for scheme "light") < config.themes[g] < skin.band < skin.dark or
     // skin.light (by the band's own light flag) < skin.bands[g], except the keys a band theme lists in `fixed` (e.g.
     // Brand Grid's pure white, gridless background), which no skin changes. In light mode a band authored dark is
@@ -3459,7 +4025,7 @@
       const base = { ...SCHEME_THEME, ...config.themes?.[g] };
       const kept = Object.fromEntries((base.fixed || []).map(k => [k, base[k]]));
       const own = { ...base, ...sk?.band, ...(base.light ? sk?.light : sk?.dark), ...sk?.bands?.[g], ...kept, light: !!base.light };
-      if (mode === "dark" || own.light) return own;
+      if (mode === "dark" || own.light) return mode === "dark" && !own.light && colorVision !== "off" ? visionTheme(own, colorVision) : own;
       const lit = { ...autoLight(own), ...config.lightThemes?.[g] };
       const keptLit = Object.fromEntries((base.fixed || []).map(k => [k, lit[k]]));
       return { ...lit, ...sk?.light, ...keptLit, light: true, derived: true };
@@ -3469,15 +4035,64 @@
     const buildThemes = () => {
       MODE = modeFor(SKINS[skin]);
       document.documentElement.dataset.scheme = MODE;
+      document.documentElement.dataset.colorVision = colorVision;
       GROUPS.forEach(g => (THEME[g] = resolveTheme(g)));
     };
     buildThemes();
     // A row's display name: its band title, its solo label, or the raw group id.
     const rowName = g => BANDS[g]?.[0] || SOLO[g] || g;
-    document.head.append(Object.assign(document.createElement("style"), { textContent: runtimeCss(W, H) }));
+    const runtimeStyle = Object.assign(document.createElement("style"), { textContent: runtimeCss(W, H) });
+    document.head.append(runtimeStyle);
     const allCss = [css, ...modules.map(m => m.css || "")].filter(Boolean).join("\n");
     const deckCssEl = allCss ? Object.assign(document.createElement("style"), { textContent: allCss }) : null;
     if (deckCssEl) document.head.append(deckCssEl);
+    // Keep source colours as var() fallbacks before deriveLight rewrites them. Scoped variables switch palettes
+    // reversibly without !important overriding colours that slide code subsequently animates.
+    const visionInline = slides.flatMap(s => [s.el, ...s.el.querySelectorAll("*")]).flatMap((el, i) => {
+      const style = /** @type {HTMLElement} */ (el).style;
+      const declarations = colorProperties(style).flatMap(name => {
+        const value = style.getPropertyValue(name);
+        const hasColor = colorValue(value, token => !NOT_COLOR.has(token.toLowerCase()) && CSS.supports("color", token) ? "cr-color" : null) !== value;
+        if (!hasColor) return [];
+        const variable = `--cr-vision-${i}-${name}`;
+        style.setProperty(name, `var(${variable}, ${value})`, style.getPropertyPriority(name));
+        return [{ name: variable, value }];
+      });
+      for (const name of SVG_COLORS) {
+        const value = el.getAttribute(name);
+        if (value) declarations.push({ name, value });
+      }
+      if (declarations.length) el.setAttribute("data-cr-vision", String(i));
+      return declarations.length ? [{ i, declarations }] : [];
+    });
+    const visionCssEl = Object.assign(document.createElement("style"), { id: "cracktro-color-vision" });
+    document.head.append(visionCssEl);
+    const visionColors = new Map();
+    const visionCss = new Map();
+    const visionValue = value => {
+      if (colorVision === "off") return value;
+      if (!visionColors.has(colorVision)) visionColors.set(colorVision, new Map());
+      return colorValue(value, token => transformColor(token, rgb => visionRgb(rgb, colorVision), visionColors.get(colorVision)));
+    };
+    const paintVision = th => {
+      const active = colorVision !== "off" && MODE === "dark" && !th.light;
+      document.body.classList.toggle("cr-color-vision", active);
+      if (!active) return;
+      if (!visionCss.has(colorVision)) {
+        const scope = "cr-color-vision:not(.cracktro-reading)";
+        const rules = [runtimeStyle.sheet, deckCssEl?.sheet].filter(Boolean).map(sheet => lightRules(sheet.cssRules, visionValue, scope));
+        for (const { i, declarations } of visionInline) {
+          for (const { name, value } of declarations) {
+            const adjusted = visionValue(value);
+            const attr = SVG_COLORS.includes(name) ? `[${name}="${CSS.escape(value)}"]` : "";
+            if (value !== adjusted) rules.push(`:where(body.${scope} [data-cr-vision="${i}"]${attr}) { ${name}: ${adjusted} }`);
+          }
+        }
+        visionCss.set(colorVision, rules.join("\n"));
+      }
+      const css = visionCss.get(colorVision);
+      if (visionCssEl.textContent !== css) visionCssEl.textContent = css;
+    };
     // Derived light bands' colours (deriveLight), built the first time one shows, right after the deck CSS so they win.
     /** @type {HTMLStyleElement | null} */
     let lightCssEl = null;
@@ -3492,6 +4107,7 @@
       }
       document.body.classList.toggle("light", !!th.light);
       document.body.classList.toggle("cr-auto-light", !!th.derived);
+      paintVision(th);
     };
     // Typography: config.type overlaid by the skin's type, rendered after the deck CSS so it wins. The @font-face rules
     // sit in their own element, rewritten only when they change: rewriting them reloads every face, and text would be
@@ -3503,7 +4119,7 @@
     // Tokens are authored for the deck's scheme (a light-mode skin's own for light); in light mode a dark deck's are
     // mirrored like its CSS, then config.lightTokens and the skin's lightTokens configure them explicitly.
     const tokensFor = (sk, mode) => {
-      if (mode !== "light") return { ...config.tokens, ...sk.tokens };
+      if (mode !== "light") return Object.fromEntries(Object.entries({ ...config.tokens, ...sk.tokens }).map(([k, v]) => [k, visionValue(String(v))]));
       const lightOf = t => (SCHEME === "light" ? t : Object.fromEntries(Object.entries(t || {}).map(([k, v]) => [k, mirrorValue(String(v))])));
       return { ...lightOf(config.tokens), ...(sk.scheme === "light" ? sk.tokens : lightOf(sk.tokens)), ...config.lightTokens, ...sk.lightTokens };
     };
@@ -3654,7 +4270,7 @@
           notes: `What: ${PROTO[r.group] ? `Research prototype: ${PROTO[r.group]}. ` : ""}The ${title} section map shows topic tiles; a down-arrow badge marks worked examples.\nWhy: ${sub}.\nWhen: Use this map to choose a topic, then open a tile or follow its examples.`,
           el: h(
             "section",
-            { class: "slide bh", "--bh": c[0], "--bh2": c[2] },
+            { class: `slide bh${tops.length > 8 ? " bh-many" : ""}`, "--bh": c[0], "--bh2": c[2] },
             h(
               "div",
               { class: "bh-head" },
@@ -3773,7 +4389,7 @@
           fn();
         },
       });
-      b.innerHTML = `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="${d}"/></svg>`;
+      b.append(strokeIcon({ "stroke-width": 2.5 }, path(d)));
       b._nav = fn;
       return b;
     };
@@ -3782,7 +4398,12 @@
     const prevBtn = arrowBtn("Previous slide", "⌘/Alt+←", "Meta+ArrowLeft Alt+ArrowLeft", "M15 5l-7 7 7 7", () => prev());
     const nextBtn = arrowBtn("Next slide", "⌘/Alt+→", "Meta+ArrowRight Alt+ArrowRight", "M9 5l7 7-7 7", () => next());
     const bandNextBtn = arrowBtn("Next band", "PgDn or Shift+↓", "PageDown Shift+ArrowDown", "M18 5v14M6 6l7 6-7 6", () => band(1));
-    const arrows = h("div", { class: "arrows" }, lineStartBtn, bandPrevBtn, prevBtn, nextBtn, bandNextBtn);
+    // In-slide step buttons, shown for a slide with stepNav: true (its content keeps ←/→ once focused, e.g. a graph):
+    // the same steps as ← and →, disabled at either end so they never change slide.
+    const stepPrevBtn = arrowBtn("Previous step", "←", "ArrowLeft", "M16 6L7 12l9 6z", () => stepPrev());
+    const stepNextBtn = arrowBtn("Next step", "→", "ArrowRight", "M8 6l9 6-9 6z", () => stepNext());
+    stepPrevBtn.hidden = stepNextBtn.hidden = true;
+    const arrows = h("div", { class: "arrows" }, lineStartBtn, bandPrevBtn, prevBtn, stepPrevBtn, stepNextBtn, nextBtn, bandNextBtn);
     // In-slide step indicator: a slide's optional steps() returns [done, total], the → presses it consumes from its
     // start and how many have run, so the presenter sees whether → steps inside the slide or moves to the next one.
     // Polled once a frame after tick (time-driven slides advance on their own); the DOM changes only when it does.
@@ -3800,6 +4421,11 @@
       const key = s ? `${cur}:${s[0]}/${s[1]}` : "";
       if (key === stpKey) return;
       stpKey = key;
+      const nav = !!(s && slides[cur]?.stepNav);
+      document.body.classList.toggle("step-nav", nav);
+      stepPrevBtn.hidden = stepNextBtn.hidden = !nav;
+      stepPrevBtn.disabled = !s || s[0] <= 0;
+      stepNextBtn.disabled = !s || s[0] >= s[1];
       stp.classList.toggle("on", !!s);
       stp.classList.toggle("end", !!s && s[0] >= s[1]);
       stpText = !s ? "" : s[0] >= s[1] ? `Last step shown (${s[1]} of ${s[1]}) · → next slide` : `Step ${s[0]} of ${s[1]} shown · → runs the next step`;
@@ -3856,10 +4482,9 @@
         toggleSound();
       },
     });
-    snd.innerHTML =
-      '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">' +
-      '<path d="M4 9h4l5-4v14l-5-4H4z" fill="currentColor"/><g class="waves"><path d="M16 9a4 4 0 0 1 0 6"/><path d="M18.5 6.5a7.5 7.5 0 0 1 0 11"/></g>' +
-      '<g class="x"><path d="M16.5 9.5l5 5M21.5 9.5l-5 5"/></g></svg>';
+    snd.append(strokeIcon({}, path("M4 9h4l5-4v14l-5-4H4z", { fill: "currentColor" }),
+      svgElement("g", { class: "waves" }, path("M16 9a4 4 0 0 1 0 6"), path("M18.5 6.5a7.5 7.5 0 0 1 0 11")),
+      svgElement("g", { class: "x" }, path("M16.5 9.5l5 5M21.5 9.5l-5 5"))));
     // search sits left of the sound toggle and opens the full-screen slide search (see ---------- search ----------)
     const fzBtn = h("button", {
       class: "fzb",
@@ -3872,7 +4497,7 @@
         openSearch();
       },
     });
-    fzBtn.innerHTML = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="10.5" cy="10.5" r="6"/><path d="M15 15l5.5 5.5"/></svg>';
+    fzBtn.append(strokeIcon({}, svgElement("circle", { cx: 10.5, cy: 10.5, r: 6 }), path("M15 15l5.5 5.5")));
     const accessibilityLauncher = PRESENTER || EMBED ? null : h("button", {
       class: "ct-a11y-launch", type: "button", "aria-haspopup": "dialog", "aria-controls": "cracktro-a11y",
       title: "Open accessibility settings (Enter or Space)", onclick: () => accessibility.showModal(),
@@ -3889,8 +4514,8 @@
         openMap();
       },
     });
-    smBtn.innerHTML =
-      '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3.5" y="4" width="5" height="4" rx="1"/><rect x="10" y="4" width="5" height="4" rx="1"/><rect x="16.5" y="4" width="4" height="4" rx="1"/><rect x="3.5" y="10" width="5" height="4" rx="1"/><rect x="10" y="10" width="5" height="4" rx="1"/><rect x="3.5" y="16" width="5" height="4" rx="1"/><rect x="10" y="16" width="5" height="4" rx="1"/><rect x="16.5" y="16" width="4" height="4" rx="1"/></svg>';
+    smBtn.append(strokeIcon({ "aria-hidden": "true" }, [4, 10, 16].flatMap(y =>
+      (y === 10 ? [3.5, 10] : [3.5, 10, 16.5]).map(x => svgElement("rect", { x, y, width: x === 16.5 ? 4 : 5, height: 4, rx: 1 })))));
     const notes = h("aside", { class: "notes", id: "speaker-notes", "aria-label": "Speaker notes", "aria-live": "polite", tabindex: "0" });
     const notesBtn = h("button", {
       class: "ntb",
@@ -3905,7 +4530,7 @@
         toggleNotes();
       },
     });
-    notesBtn.innerHTML = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="4" y="3" width="16" height="18" rx="2"/><path d="M8 8h8M8 12h8M8 16h5"/></svg>';
+    notesBtn.append(strokeIcon({}, svgElement("rect", { x: 4, y: 3, width: 16, height: 18, rx: 2 }), path("M8 8h8M8 12h8M8 16h5")));
     // Notes whose every line is "Label: text" (the What/Why/When convention) render as labelled cue blocks;
     // anything else stays plain text. Built with text nodes only, so notes are never parsed as HTML.
     function renderNotes(text, el) {
@@ -3946,8 +4571,7 @@
         })
       : null;
     if (wzBtn)
-      wzBtn.innerHTML =
-        '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 5.5C5.5 4 8.5 4 12 6c3.5-2 6.5-2 9-.5V19c-2.5-1.5-5.5-1.5-9 .5-3.5-2-6.5-2-9-.5z"/><path d="M12 6v13.5"/></svg>';
+      wzBtn.append(strokeIcon({}, path("M3 5.5C5.5 4 8.5 4 12 6c3.5-2 6.5-2 9-.5V19c-2.5-1.5-5.5-1.5-9 .5-3.5-2-6.5-2-9-.5z"), path("M12 6v13.5")));
     function openWizard() {
       if (!wizard || wizOpen()) return;
       if (fz.open) fz.close();
@@ -3969,8 +4593,7 @@
         openShare();
       },
     });
-    shBtn.innerHTML =
-      '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 14V3M7.5 7.5 12 3l4.5 4.5"/><path d="M8 10H6a2 2 0 0 0-2 2v7a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-7a2 2 0 0 0-2-2h-2"/></svg>';
+    shBtn.append(strokeIcon({}, path("M12 14V3M7.5 7.5 12 3l4.5 4.5"), path("M8 10H6a2 2 0 0 0-2 2v7a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-7a2 2 0 0 0-2-2h-2")));
     for (const t of ["touchstart", "touchend"]) shBtn.addEventListener(t, e => e.stopPropagation(), { passive: true });
     // animations (Q): sits left of share; pressed while animations play
     // closed captioning (C, CC): kiosk mode as a captioned news TV; its dock button shows only while kiosk mode runs
@@ -3983,8 +4606,7 @@
         toggleCap();
       },
     });
-    ccb.innerHTML =
-      '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="5" width="20" height="14" rx="3"/><path d="M10.5 10a2.5 2.5 0 1 0 0 4M17.5 10a2.5 2.5 0 1 0 0 4"/></svg>';
+    ccb.append(strokeIcon({}, svgElement("rect", { x: 2, y: 5, width: 20, height: 14, rx: 3 }), path("M10.5 10a2.5 2.5 0 1 0 0 4M17.5 10a2.5 2.5 0 1 0 0 4")));
     // voice (V): the caption lines read aloud in kiosk mode, from the recorded voice track (config.voice) where the
     // browser plays WebM/Opus, else with the browser's speech synthesis
     /** @type {any} */
@@ -4003,8 +4625,7 @@
       },
     });
     vcb.disabled = !VOICE;
-    vcb.innerHTML =
-      '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="9" cy="8" r="3.5"/><path d="M2.5 20a6.5 6.5 0 0 1 13 0"/><path d="M17 6.5a4 4 0 0 1 0 5M19.5 4a7.5 7.5 0 0 1 0 10"/></svg>';
+    vcb.append(strokeIcon({}, svgElement("circle", { cx: 9, cy: 8, r: 3.5 }), path("M2.5 20a6.5 6.5 0 0 1 13 0"), path("M17 6.5a4 4 0 0 1 0 5M19.5 4a7.5 7.5 0 0 1 0 10")));
     // presenter view (P): opens the private presenter window; its dock button shows only while kiosk mode runs
     const pwb = h("button", {
       class: "pwb",
@@ -4018,8 +4639,7 @@
         openPresenter();
       },
     });
-    pwb.innerHTML =
-      '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="4" width="13" height="10" rx="1.5"/><path d="M6 18h5M8.5 14v4"/><rect x="17" y="4" width="5" height="14" rx="1"/><path d="M18.5 8h2M18.5 11h2"/></svg>';
+    pwb.append(strokeIcon({}, svgElement("rect", { x: 2, y: 4, width: 13, height: 10, rx: 1.5 }), path("M6 18h5M8.5 14v4"), svgElement("rect", { x: 17, y: 4, width: 5, height: 14, rx: 1 }), path("M18.5 8h2M18.5 11h2")));
     for (const t of ["touchstart", "touchend"]) pwb.addEventListener(t, e => e.stopPropagation(), { passive: true });
     // break timer (Ctrl+3): a dock button beside share, kept in kiosk mode, which keeps running under the timer
     const tmb = h("button", {
@@ -4034,7 +4654,7 @@
         openTimer();
       },
     });
-    tmb.innerHTML = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="13" r="8"/><path d="M12 9v4l2.5 2.5M10 2h4M12 2v3"/></svg>';
+    tmb.append(strokeIcon({}, svgElement("circle", { cx: 12, cy: 13, r: 8 }), path("M12 9v4l2.5 2.5M10 2h4M12 2v3")));
     for (const t of ["touchstart", "touchend"]) tmb.addEventListener(t, e => e.stopPropagation(), { passive: true });
     // tour pill (top right, only during a tour): the tour title and position open the map; × shows every slide again.
     // After a jump out of a tour it stays as a way back: it resumes the tour where it was left (B); × forgets it.
@@ -4090,7 +4710,13 @@
     let inkTool = null,
       inkColor = INK.y,
       inkDrag = null;
-    const inkBtn = (cls, label, keys, title, svg, fn) => {
+    const inkIcons = {
+      arrow: () => path("M19 19 6 6M6 6h8M6 6v8"),
+      box: () => svgElement("rect", { x: 4, y: 6, width: 16, height: 12, rx: 1 }),
+      zoom: () => [svgElement("circle", { cx: 10.5, cy: 10.5, r: 6.5 }), path("m20 20-4.9-4.9M10.5 7.5v6M7.5 10.5h6")],
+      clear: () => [path("M9 20h11"), path("M4.6 15.4 13.4 6.6a2 2 0 0 1 2.8 0l3.2 3.2a2 2 0 0 1 0 2.8L12 20H9.2z"), path("M9 11l5 5")],
+    };
+    const inkBtn = (cls, label, keys, title, icon, fn) => {
       const b = h("button", {
         class: `drb ${cls}`,
         type: "button",
@@ -4102,21 +4728,21 @@
           fn();
         },
       });
-      b.innerHTML = `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">${svg}</svg>`;
+      b.append(strokeIcon({}, icon()));
       for (const t of ["touchstart", "touchend"]) b.addEventListener(t, e => e.stopPropagation(), { passive: true });
       return b;
     };
-    const arBtn = inkBtn("ar", "Draw arrows", "Control+2", "Draw arrows (Ctrl+2; Ctrl+Shift+drag anywhere)", '<path d="M19 19 6 6M6 6h8M6 6v8"/>', () => setInk(inkTool === "arrow" ? null : "arrow"));
-    const bxBtn = inkBtn("bx", "Draw boxes", "Control+2", "Draw boxes (Ctrl+drag anywhere)", '<rect x="4" y="6" width="16" height="12" rx="1"/>', () => setInk(inkTool === "box" ? null : "box"));
+    const arBtn = inkBtn("ar", "Draw arrows", "Control+2", "Draw arrows (Ctrl+2; Ctrl+Shift+drag anywhere)", inkIcons.arrow, () => setInk(inkTool === "arrow" ? null : "arrow"));
+    const bxBtn = inkBtn("bx", "Draw boxes", "Control+2", "Draw boxes (Ctrl+drag anywhere)", inkIcons.box, () => setInk(inkTool === "box" ? null : "box"));
     const zmBtn = inkBtn(
       "zm",
       "Zoom",
       "Control+1",
       "Zoom: magnify around the pointer, click to fix the view and draw, wheel changes the level (Ctrl+1)",
-      '<circle cx="10.5" cy="10.5" r="6.5"/><path d="m20 20-4.9-4.9M10.5 7.5v6M7.5 10.5h6"/>',
+      inkIcons.zoom,
       () => setZoom(!zoomOn)
     );
-    const clBtn = inkBtn("cl", "Clear drawings", "Escape", "Clear drawings (Esc)", '<path d="M9 20h11"/><path d="M4.6 15.4 13.4 6.6a2 2 0 0 1 2.8 0l3.2 3.2a2 2 0 0 1 0 2.8L12 20H9.2z"/><path d="M9 11l5 5"/>', () => inkClear(true));
+    const clBtn = inkBtn("cl", "Clear drawings", "Escape", "Clear drawings (Esc)", inkIcons.clear, () => inkClear(true));
     // draw mode catches the pointer over the whole window (below the dock), so slides never see the drag
     const inkPad = h("div", { class: "ink-pad", "aria-hidden": "true" });
     for (const t of ["touchstart", "touchmove", "touchend"]) inkPad.addEventListener(t, e => e.stopPropagation(), { passive: true });
@@ -4518,14 +5144,27 @@
         else localStorage.removeItem(SCHEME_KEY);
       } catch {}
     };
-    if (SCHEME === "auto")
-      prefersLight.addEventListener("change", () => {
-        if (schemePick) {
-          schemePick = null;
-          savePick();
-        }
-        restyle();
+    // Chromium prints under prefers-color-scheme: light, so a print keeps the scheme on screen: the deck acts only on
+    // a system value it has not acted on, outside a print.
+    let printing = false,
+      systemLight = prefersLight.matches;
+    const onSystemScheme = () => {
+      if (printing || prefersLight.matches === systemLight) return;
+      systemLight = prefersLight.matches;
+      if (schemePick) {
+        schemePick = null;
+        savePick();
+      }
+      restyle();
+    };
+    if (SCHEME === "auto") {
+      prefersLight.addEventListener("change", onSystemScheme);
+      addEventListener("beforeprint", () => (printing = true));
+      addEventListener("afterprint", () => {
+        printing = false;
+        onSystemScheme();
       });
+    }
     // Light mode switch (slide map, controller.scheme(mode)): only scheme "auto" decks switch; a pick that matches the
     // system preference is forgotten so the deck keeps following it.
     /** @param {"dark" | "light" | null} mode */
@@ -4535,6 +5174,18 @@
       savePick();
       restyle();
       return MODE;
+    }
+    /** @param {CracktroDeck.ColorVision} family */
+    function setColorVision(family) {
+      if (family !== "off" && !Object.hasOwn(VISION, family)) throw new Error(`CracktroDeck: unknown color vision family "${family}"`);
+      colorVision = family;
+      if (!EMBED)
+        try {
+          if (family === "off") localStorage.removeItem(visionKey);
+          else localStorage.setItem(visionKey, family);
+        } catch {}
+      restyle();
+      return colorVision;
     }
     function setSkin(name, persist = true) {
       if (!skinOk(name)) return skin;
@@ -4619,17 +5270,20 @@
 
     // ---------- kiosk ----------
     // Kiosk mode walks the visible main line (tour or view; column examples are skipped) in deck order, wrapping from
-    // the last slide to the first, without running slide steps (onNext). It asks for fullscreen from the K key or dock
+    // the last slide to the first. Like embed mode it plays each slide's in-slide steps (onNext) on its own: a step
+    // every quarter kiosk interval (each once a timed slide's remaining() autoplay is over), then the finished slide
+    // stays a full dwell before the next one. It asks for fullscreen from the K key or dock
     // button (a user gesture) and, while sound is on, unlocks audio from that same gesture so band music plays on the
     // timed moves; the sound toggle stays beside the stop button. If the browser lacks or refuses fullscreen, slides
     // still rotate in the window. Escape, K, the button or leaving fullscreen stop it; a manual move restarts the
     // countdown. One timer at a time, cleared on every re-arm and stop.
-    const KIOSK_MS = Math.max(1000, Number(config.kioskInterval) || 15000);
+    const KIOSK_MS = Math.max(1000, Number(config.kioskInterval) || 15000),
+      KIOSK_STEP_MS = Math.max(500, KIOSK_MS / 4);
     // presenter link state (see ---------- presenter ----------): while a presenter window drives this one, kiosk mode
     // holds the slide instead of rotating, and leaving fullscreen keeps it running
     let linked = false,
       pwOpening = false;
-    /** @type {{ t: ReturnType<typeof setTimeout> | null, hold: number, full: boolean, entered: boolean } | null} */
+    /** @type {{ t: ReturnType<typeof setTimeout> | null, hold: number, since: number, full: boolean, entered: boolean } | null} */
     let kiosk = null;
     /** @type {any} */
     const doc = document;
@@ -4646,26 +5300,54 @@
       }
       return cur;
     };
+    const kioskDwell = () => (capOn ? Math.max(KIOSK_MS, capDwell(cur)) : KIOSK_MS);
+    // whether the current slide still has in-slide steps to play: its steps() count when it has one, else any onNext
+    const kioskStepsLeft = () => {
+      const s = slides[cur];
+      if (!s?.onNext) return false;
+      const n = s.steps?.();
+      return Array.isArray(n) ? n[0] < n[1] : true;
+    };
     /** @param {number} [ms] */
     const kioskArm = ms => {
       if (!kiosk) return;
       clearTimeout(kiosk.t);
       if (linked) return;
-      // a fresh countdown (new slide, manual move, toggle) restarts the voice hold; only the 500 ms re-polls keep it
-      if (ms == null) kiosk.hold = 0;
+      // a fresh countdown (new slide, manual move, toggle) restarts the voice hold and the slide's dwell clock; only
+      // the timer's own re-arms keep them
+      if (ms == null) {
+        kiosk.hold = 0;
+        kiosk.since = performance.now();
+      }
       kiosk.t = setTimeout(
         () => {
           if (!kiosk) return;
+          // hold the slide while any dialog (search, map, a deck's own modal) is open
+          if (document.querySelector("dialog[open], [aria-modal='true']")) return kioskArm();
+          const s = slides[cur];
+          // play the slide's in-slide steps first, each once a timed slide's autoplay is over
+          if (kioskStepsLeft()) {
+            const r = s.remaining?.() || 0;
+            if (r > 0) return kioskArm(r);
+            settlement.invalidate();
+            if (s.onNext?.call(s)) {
+              sfx.step?.(1);
+              kiosk.since = performance.now();
+              return kioskArm(kioskStepsLeft() ? KIOSK_STEP_MS : kioskDwell());
+            }
+          }
+          // the finished slide stays a full dwell (a slide without steps() may only learn it is done here)
+          const left = kioskDwell() - (performance.now() - kiosk.since);
+          if (left > 50) return kioskArm(left);
           // hold the slide while its voice is still speaking, for at most VOICE_HOLD_MS past the dwell (see "voice" below)
           if (voiceBusy()) {
             if (!kiosk.hold) kiosk.hold = performance.now();
             if (performance.now() - kiosk.hold < VOICE_HOLD_MS) return kioskArm(500);
           }
-          // hold the slide while any dialog (search, map, a deck's own modal) is open
-          if (!document.querySelector("dialog[open], [aria-modal='true']")) go(kioskNext());
+          go(kioskNext());
           kioskArm();
         },
-        ms ?? (capOn ? Math.max(KIOSK_MS, capDwell(cur)) : KIOSK_MS)
+        ms ?? (kioskStepsLeft() ? KIOSK_STEP_MS : kioskDwell())
       );
     };
     const paintKiosk = () => {
@@ -4675,16 +5357,16 @@
       ksb.setAttribute("aria-label", `${label} (${keys})`);
       ksb.setAttribute("aria-keyshortcuts", kiosk ? "K Escape" : "K");
       ksb.title = `${label} (${keys})`;
-      ksb.innerHTML = kiosk
-        ? '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><rect x="7" y="7" width="10" height="10" rx="1.5" fill="currentColor"/></svg>'
-        : '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 9V5h4M20 9V5h-4M4 15v4h4M20 15v4h-4"/><path d="M10 9l5 3-5 3z" fill="currentColor"/></svg>';
+      ksb.replaceChildren(kiosk
+        ? strokeIcon({}, svgElement("rect", { x: 7, y: 7, width: 10, height: 10, rx: 1.5, fill: "currentColor" }))
+        : strokeIcon({}, path("M4 9V5h4M20 9V5h-4M4 15v4h4M20 15v4h-4"), path("M10 9l5 3-5 3z", { fill: "currentColor" })));
       document.body.classList.toggle("kiosk", !!kiosk);
     };
     function setKiosk(on) {
       on = !!on && !PRESENTER && !readingMode;
       if (on === !!kiosk) return on;
       if (on) {
-        kiosk = { t: null, hold: 0, full: !!fsEl(), entered: false };
+        kiosk = { t: null, hold: 0, since: 0, full: !!fsEl(), entered: false };
         setInk(null);
         setZoom(false);
         const k = kiosk;
@@ -4887,6 +5569,7 @@
         setView(null, true);
       }
       if (n === cur && !restart) return;
+      dbgNav("go %d from %d%s", n, cur, restart ? " (restart)" : "");
       settlement.invalidate();
       navN++;
       if (cur >= 0 && n > cur && slides[n].red && !slides[cur].red && !readingMode && !reducedMotion()) {
@@ -4919,6 +5602,15 @@
     // siblings in a group push left (right going back); crossing into another group slides up (down going back)
     function show(n, covered, direction) {
       const dir = direction ?? (cur >= 0 && n < cur ? -1 : 1);
+      const prev = cur;
+      // the slide being left stops its own work (timers, simulators) before the next one enters
+      if (prev >= 0) {
+        try {
+          slides[prev].leave?.(dir);
+        } catch (e) {
+          console.error(e);
+        }
+      }
       if (slides[n].red) paintWash(THEME[slides[n].group]);
       wash.classList.toggle("on", !!slides[n].red);
       if (!readingMode) {
@@ -4971,6 +5663,7 @@
       if (voiceOn) voiceEnter();
       kioskArm();
       syncShow(n);
+      window.dispatchEvent(new CustomEvent("cracktro:slide", { detail: { index: n, id: slides[n].id || "", previous: prev, previousId: prev >= 0 ? slides[prev].id || "" : "" } }));
     }
     // progress, dots, dock buttons, notes and hash for slide n (also refreshed when a tour starts or ends)
     function chrome(n) {
@@ -5062,7 +5755,7 @@
       vnb.setAttribute("aria-label", label);
       vnb.setAttribute("aria-keyshortcuts", back ? "U" : "ArrowDown");
       vnb.title = `${label} (${back ? "U" : "↓"})`;
-      vnb.innerHTML = `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="${back ? "M12 19V5M5 12l7-7 7 7" : "M12 5v14M5 12l7 7 7-7"}"/></svg><span class="cr-vnb-t">${at ? `${at}/${N}` : N}</span>`;
+      vnb.replaceChildren(strokeIcon({ "stroke-width": 2.5 }, path(back ? "M12 19V5M5 12l7-7 7 7" : "M12 5v14M5 12l7 7 7-7")), h("span", { class: "vnb-t" }, at ? `${at}/${N}` : N));
       vnb._nav = back ? () => go(slides.indexOf(col)) : () => vstep(1);
     }
     // Cmd/Alt+Left/Right, the dock arrows and swipes always change slide; Right/Space/Enter and Left/Backspace
@@ -5081,7 +5774,9 @@
     function stepSlide(direction) {
       if (parked() || redT) return false;
       settlement.invalidate();
+      const before = stepCapture();
       if ((direction > 0 ? slides[cur].onNext : slides[cur].onPrev)?.call(slides[cur])) {
+        stepAnnounce(direction, before);
         sfx.touch();
         sfx.step(direction);
         post({ t: "step", d: direction, n: cur });
@@ -5547,18 +6242,15 @@
       pvNext = h("div", { class: "prv-next", "aria-label": "Next slide" }),
       pvNotes = h("div", { class: "prv-notes", "aria-label": "Speaker notes", tabindex: "0" });
     const PVI = {
-      first: '<path d="M6 5v14M19 5l-9 7 9 7z"/>',
-      back: '<path d="M15 5l-7 7 7 7"/>',
-      step: '<path d="M9 5l7 7-7 7"/>',
-      last: '<path d="M18 5v14M5 5l9 7-9 7z"/>',
-      arrow: '<path d="M19 19 6 6M6 6h8M6 6v8"/>',
-      box: '<rect x="4" y="6" width="16" height="12" rx="1"/>',
-      clear: '<path d="M9 20h11"/><path d="M4.6 15.4 13.4 6.6a2 2 0 0 1 2.8 0l3.2 3.2a2 2 0 0 1 0 2.8L12 20H9.2z"/><path d="M9 11l5 5"/>',
+      first: () => path("M6 5v14M19 5l-9 7 9 7z"),
+      back: () => path("M15 5l-7 7 7 7"),
+      step: () => path("M9 5l7 7-7 7"),
+      last: () => path("M18 5v14M5 5l9 7-9 7z"),
+      ...inkIcons,
     };
     const pvBtn = (label, icon, fn, attrs = {}) => {
       const b = h("button", { type: "button", "aria-label": label, title: label, ...attrs, onclick: fn });
-      b.innerHTML = icon ? `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${PVI[icon]}</svg>` : "";
-      if (!icon) b.textContent = label;
+      b.append(icon ? strokeIcon({ "aria-hidden": "true" }, PVI[icon]()) : label);
       return b;
     };
     // elapsed time, from the presenter window's opening; Pause (H) holds it, Reset (Shift+H) restarts it
@@ -5894,27 +6586,8 @@
         };
       });
     };
-    // Tightest bounded window [start, end) of `text` holding the characters of `term` in order, or null.
-    const fzBounds = (text, term) => {
-      const n = term.length,
-        max = n + Math.ceil(n / 2);
-      /** @type {[number, number] | null} */
-      let best = null;
-      for (let i = text.indexOf(term[0]); i >= 0; i = text.indexOf(term[0], i + 1)) {
-        let j = i,
-          k = 0;
-        for (; j < text.length && k < n && j - i < max; j++) if (text[j] === term[k]) k++;
-        if (k < n) continue;
-        let b = j - 1;
-        for (k = n - 1; k >= 0; b--) if (text[b] === term[k]) k--;
-        b++;
-        if (!best || j - b < best[1] - best[0] || (j - b === best[1] - best[0] && /\W/.test(text[b - 1] || " ") && !/\W/.test(text[best[0] - 1] || " "))) best = [b, j];
-        if (j - b === n && (b === 0 || /\W/.test(text[b - 1]))) break; // contiguous at a word start: cannot do better
-        i = Math.max(i, b);
-      }
-      return best;
-    };
-    const fzScore = (text, [b, e], n) => n / (e - b) + (b === 0 || /\W/.test(text[b - 1]) ? 0.5 : 0) + 0.25 * (1 - Math.min(b, 400) / 400);
+    const fzBounds = fuzzyBounds,
+      fzScore = fuzzyScore;
     const fzSearch = q => {
       const terms = q.toLowerCase().split(/\s+/).filter(Boolean).slice(0, 8);
       if (!terms.length) return fzIndex.map(r => ({ r, score: 0, marks: {} }));
@@ -6115,7 +6788,8 @@
     // wall-clock end, rounded up to the minute so "back at" is never early
     const tmrWall = t => new Date(Math.ceil(t / TMR_MIN) * TMR_MIN).toLocaleTimeString([], { hour: "numeric", minute: "2-digit" });
     const tmrDial = h("div", { class: "tmr-dial" });
-    tmrDial.innerHTML = '<svg viewBox="0 0 100 100" aria-hidden="true"><circle class="cr-tmr-tr" cx="50" cy="50" r="46"/><circle class="cr-tmr-arc" cx="50" cy="50" r="46" pathLength="1"/></svg>';
+    tmrDial.append(svgElement("svg", { viewBox: "0 0 100 100", "aria-hidden": "true" },
+      svgElement("circle", { class: "cr-tmr-tr", cx: 50, cy: 50, r: 46 }), svgElement("circle", { class: "cr-tmr-arc", cx: 50, cy: 50, r: 46, pathLength: 1 })));
     const tmrArc = tmrDial.querySelector(".cr-tmr-arc");
     const tmrKind = h("p", { class: "tmr-k" }, "Break");
     const tmrTime = h("p", { class: "tmr-n", role: "timer" });
@@ -6386,16 +7060,33 @@
       // a peer's panel leaves this audience window's kiosk view as it is
       if (kiosk && !peer) setKiosk(false);
       const close = h("button", { class: "fz-x", type: "button", "aria-keyshortcuts": "Escape", title: "Close (Esc)", onclick: () => evdHide() }, "Close · Esc");
-      const tip = typeof cfg.text === "string";
+      const tip = typeof cfg.text === "string" || cfg.math != null || cfg.steps != null;
       evd.classList.toggle(EVD_TIP, tip);
       if (tip) {
+        // formulas are evaluated now, so a function of live state shows the values at the moment the panel opens
+        let eqs = null;
+        if (cfg.steps != null) {
+          try {
+            eqs = explainStepNodes(cfg.steps);
+          } catch (e) {
+            console.warn(e);
+            eqs = h("p", { class: "evd-note" }, `Could not render the explanation: ${/** @type {Error} */ (e).message}`);
+          }
+        } else if (cfg.math != null) {
+          try {
+            eqs = h("div", { class: "evd-math" }, mathLines(cfg.math).map(l => math(l, { display: true })));
+          } catch (e) {
+            console.warn(e);
+            eqs = h("p", { class: "evd-note" }, `Could not render the math: ${/** @type {Error} */ (e).message}`);
+          }
+        }
         evd.setAttribute("aria-describedby", "evd-d");
         evd.replaceChildren(
           h(
             "div",
             { class: "evd-b" },
             h("div", { class: "evd-bar" }, h("h2", { class: "evd-t", id: "evd-t" }, cfg.title), close),
-            h("p", { class: "evd-note", id: "evd-d" }, cfg.text)
+            h("div", { class: "evd-d", id: "evd-d", tabIndex: 0, role: "region", "aria-label": "Explanation" }, eqs, typeof cfg.text === "string" && cfg.steps == null ? h("p", { class: "evd-note" }, evidenceText(cfg.text)) : null)
           )
         );
       } else {
@@ -6570,6 +7261,23 @@
     };
     paintMotionButton();
     motionSubs.add(paintMotionButton);
+    const visionSelect = h("select", {
+      id: "cracktro-color-vision-select", "aria-describedby": "cracktro-color-vision-help",
+      onchange: e => setColorVision(e.target.value),
+    }, ...[
+      ["off", "Off (original colors)"],
+      ["protan", "Protan (red deficiency)"],
+      ["deutan", "Deutan (green deficiency)"],
+      ["tritan", "Tritan (blue deficiency)"],
+    ].map(([value, title]) => h("option", { value }, title)));
+    const visionHelp = h("p", { id: "cracktro-color-vision-help" });
+    const paintVisionControl = () => {
+      visionSelect.value = colorVision;
+      visionSelect.disabled = SCHEME === "light" || SKINS[skin]?.scheme === "light";
+      visionHelp.textContent = visionSelect.disabled ? "Color-vision themes require a dark deck and a skin that does not force light mode." :
+        "Derived from the dark colors. Selecting a family uses dark mode; authored light bands, images and slide-drawn canvases are unchanged.";
+    };
+    paintVisionControl();
     const accessibility = h(
       "dialog",
       { class: "ct-a11y", id: "cracktro-a11y", "aria-labelledby": "cracktro-a11y-heading" },
@@ -6579,6 +7287,9 @@
         onclick: () => setDisplayMode("reading", true, true),
       }, "Low vision reading view"),
       disableAnimations,
+      h("label", { for: visionSelect.id }, "Dark color-vision theme"),
+      visionSelect,
+      visionHelp,
       h("button", { type: "button", "aria-keyshortcuts": "Escape", title: "Close (Esc)", onclick: () => accessibility.close() }, "Close")
     );
     accessibility.addEventListener("keydown", e => {
@@ -7113,11 +7824,13 @@
     // switches to; a skin that forces light mode disables it.
     const smpScheme = SCHEME === "auto" ? h("button", { class: "fz-x smp-scheme", type: "button", onclick: () => setScheme(MODE === "light" ? "dark" : "light") }) : null;
     const paintScheme = () => {
+      paintVisionControl();
       if (!smpScheme) return;
       const forced = SKINS[skin]?.scheme === "light";
       smpScheme.textContent = MODE === "light" ? "Dark mode" : "Light mode";
-      smpScheme.disabled = forced;
-      smpScheme.title = forced ? "This skin is always light" : MODE === "light" ? "Switch to dark mode" : "Switch to light mode";
+      smpScheme.disabled = forced || colorVision !== "off";
+      smpScheme.title = forced ? "This skin is always light" : colorVision !== "off" ? "Turn off the color-vision theme in Accessibility settings to use light mode" :
+        MODE === "light" ? "Switch to dark mode" : "Switch to light mode";
     };
     paintScheme();
     onRestyle = paintScheme;
@@ -7623,6 +8336,7 @@
     const loadSlideRenderer = () =>
       (pdfLib ??= new Promise((ok, no) => {
         if (window.CracktroPdf) return ok(window.CracktroPdf);
+        dbgPdf("loading pdf.js");
         const s = h("script", { src: new URL("pdf.js", RUNTIME_SRC || location.href).href, async: true });
         s.onload = () => (window.CracktroPdf ? ok(window.CracktroPdf) : no(new Error("pdf.js did not define CracktroPdf")));
         s.onerror = () => no(new Error("could not load pdf.js"));
@@ -8257,9 +8971,9 @@
           startLobby();
         },
       },
+      svgElement("svg", { viewBox: "0 0 24 24", fill: "currentColor", "aria-hidden": "true" }, path("M7 4.5v15a1 1 0 0 0 1.5.86l12.5-7.5a1 1 0 0 0 0-1.72L8.5 3.64A1 1 0 0 0 7 4.5z")),
       "Start"
     );
-    lbyGo.insertAdjacentHTML("afterbegin", '<svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M7 4.5v15a1 1 0 0 0 1.5.86l12.5-7.5a1 1 0 0 0 0-1.72L8.5 3.64A1 1 0 0 0 7 4.5z"/></svg>');
     const lby = h(
       "div",
       { class: "lby", role: "dialog", "aria-modal": "true", "aria-labelledby": "lby-t", "aria-describedby": "lby-s" },
@@ -8462,6 +9176,110 @@
     }
     const toggleCap = () => setCap((capPref = !capOn));
     paintCap();
+
+    // ---------- step descriptions ----------
+    // Every consumed step gets a short text description, announced once the step settles through a polite live
+    // region (screen readers speak it; it never steals focus). The text is, in order: the slide's describe(step,
+    // total, direction), the slides.md Steps item for that step (captions.js `steps`, or reading.js), or a derived
+    // summary of the text blocks the step made visible (data-say on a block or an ancestor overrides its words).
+    // The diagnose library (engine/diagnose.js) calls the same functions per animation sub-step, so its descriptions
+    // and the live announcements agree. Nothing runs until a step is taken.
+    const stepLive = h("div", { class: "cr-live", role: "status", "aria-live": "polite", "aria-atomic": "true" });
+    document.body.append(stepLive);
+    /** @type {CracktroDeck.StepAnnouncement[]} */
+    const stepLog = [];
+    const authoredSteps = (/** @type {string} */ id) => {
+      const list = CAP.steps?.[id] ?? window.CracktroReading?.[id]?.steps;
+      return Array.isArray(list) ? list : null;
+    };
+    const STEP_SKIP = /^(script|style|template|noscript|defs|title|desc)$/;
+    // Visible text blocks of the current slide, in DOM order: Map<block element, text>. A block is the nearest
+    // non-inline ancestor of an element with its own text (or an img with alt, or role=img with a label); it counts
+    // as visible when one of its text elements renders at effective opacity >= 0.5 inside the stage.
+    function stepTexts(root = slides[cur]?.el) {
+      /** @type {Map<Element, string>} */
+      const out = new Map();
+      if (!root) return out;
+      const sr = stage.getBoundingClientRect();
+      const opacityOf = (/** @type {Element} */ el) => {
+        let o = 1;
+        for (let n = /** @type {Element | null} */ (el); n && n !== stage; n = n.parentElement) o *= Number(getComputedStyle(n).opacity);
+        return o;
+      };
+      for (const el of root.querySelectorAll("*")) {
+        if (STEP_SKIP.test(el.localName) || el.closest('[aria-hidden="true"], .notes, .cr-notes')) continue;
+        const media = el.localName === "img" ? el.getAttribute("alt") : el.getAttribute("role") === "img" ? el.getAttribute("aria-label") : null;
+        const own = media ?? [...el.childNodes].filter(n => n.nodeType === 3).map(n => n.textContent).join(" ").replace(/\s+/g, " ").trim();
+        if (!own) continue;
+        let block = el;
+        if (media == null)
+          while (block.parentElement && block !== root && /^(inline|contents)$/.test(getComputedStyle(block).display) && block.parentElement !== root) block = block.parentElement;
+        if (out.has(block)) continue;
+        if (el.checkVisibility && !el.checkVisibility({ visibilityProperty: true })) continue;
+        const r = el.getBoundingClientRect();
+        if (r.width < 1 || r.height < 1 || r.right <= sr.left || r.bottom <= sr.top || r.left >= sr.right || r.top >= sr.bottom) continue;
+        if (opacityOf(el) < 0.5) continue;
+        const say = block.closest("[data-say]")?.getAttribute("data-say");
+        const text = say ?? (media ?? block.getAttribute("aria-label") ?? block.textContent ?? "").replace(/\s+/g, " ").trim();
+        if (text) out.set(block, text);
+      }
+      return out;
+    }
+    /** @returns {CracktroDeck.StepCapture} */
+    const stepCapture = () => (readingMode || cur < 0 ? null : { index: cur, steps: /** @type {[number, number] | null} */ (slideSteps()), texts: stepTexts() });
+    /** The description of the current step relative to `before` (a stepCapture), without announcing it. @returns {CracktroDeck.StepAnnouncement} */
+    function stepDescribe(/** @type {CracktroDeck.StepCapture} */ before, direction = 1) {
+      const s = slides[cur], st = slideSteps(), k = st ? st[0] : 0, n = st ? st[1] : 0;
+      const after = stepTexts(), was = before?.texts ?? new Map();
+      const shown = [], hidden = [];
+      for (const [el, t] of after) if (was.get(el) !== t) shown.push(t);
+      for (const [el, t] of was) if (!after.has(el)) hidden.push(t);
+      const uniq = (/** @type {string[]} */ a) => [...new Set(a)];
+      let text = "";
+      /** @type {CracktroDeck.StepAnnouncement["source"]} */
+      let source = "none";
+      const custom = s.describe?.call(s, k, n, direction);
+      const authored = authoredSteps(s.id || "")?.[k - 1];
+      if (typeof custom === "string" && custom.trim()) { text = custom.trim(); source = "slide"; }
+      else if (direction > 0 && typeof authored === "string" && authored.trim()) { text = authored.trim(); source = "authored"; }
+      else if (shown.length) {
+        const items = uniq(shown).map(t => (t.length > 120 ? `${t.slice(0, 119)}…` : t));
+        text = items.slice(0, 6).join(". ") + (items.length > 6 ? `. And ${items.length - 6} more.` : "");
+        source = "derived";
+      } else if (hidden.length) {
+        text = `Removed: ${uniq(hidden).slice(0, 3).join(". ")}`;
+        source = "derived";
+      }
+      const where = n ? `${direction < 0 ? "Back to step" : "Step"} ${k} of ${n}` : "";
+      return {
+        id: s.id || "", index: cur, step: k, steps: n, direction: direction < 0 ? -1 : 1, source, text,
+        announcement: [where, text].filter(Boolean).join(". "),
+        shown: uniq(shown), hidden: uniq(hidden),
+      };
+    }
+    let stepSeq = 0;
+    /** @type {CracktroDeck.StepCapture} */
+    let stepPending = null;
+    function stepAnnounce(/** @type {number} */ direction, /** @type {CracktroDeck.StepCapture} */ before) {
+      if (!before) return;
+      // a burst of steps announces once, from the state before the first of them
+      if (!stepPending || stepPending.index !== before.index) stepPending = before;
+      const seq = ++stepSeq;
+      settlement
+        .whenSettled({ timeout: 2000 })
+        .catch(() => null)
+        .then(() => {
+          if (seq !== stepSeq || !stepPending || cur !== stepPending.index || readingMode) return;
+          const d = stepDescribe(stepPending, direction);
+          stepPending = null;
+          stepLog.push(d);
+          if (stepLog.length > 50) stepLog.shift();
+          // clear first so a repeated sentence is spoken again
+          stepLive.textContent = "";
+          requestAnimationFrame(() => (stepLive.textContent = d.announcement));
+          dispatchEvent(new CustomEvent("cracktro:announce", { detail: d }));
+        });
+    }
 
     // ---------- voice ----------
     // V (or the voice button in the kiosk dock) reads each slide's caption lines aloud. A recorded voice track comes
@@ -8786,7 +9604,7 @@
       }
 
       if (capOn) capFrame();
-      if (!lobby && !parked() && !evdOpen() && !pdfStill) slides[cur]?.tick?.(t - clockOff);
+      if (!lobby && !parked() && !evdOpen() && !pdfStill) slides[cur]?.tick?.(clockPin ?? t - clockOff);
       paintSteps();
       if (PRESENTER) pvTick();
       settlement.frame();
@@ -8999,15 +9817,59 @@
       skin: skinApi,
       skins: () => [...SKIN_NAMES],
       scheme: mode => (mode === undefined ? MODE : setScheme(mode)),
+      colorVision: family => (family === undefined ? colorVision : setColorVision(family)),
       font,
       kiosk: on => setKiosk(on ?? !kiosk),
       captions: on => setCap((capPref = on ?? !capOn)),
       voice: on => setVoice((voicePref = (on ?? !voiceOn) && VOICE)),
       motion: on => setMotion(on ?? motionOff),
+      diagnose: () => (diagnoseApi ??= loadDiagnose().catch(e => { diagnoseApi = null; throw e; })),
+      announcements: () => stepLog.map(d => ({ ...d, shown: [...d.shown], hidden: [...d.hidden] })),
     };
     DECK = controller;
     if (!EMBED && !PRESENTER) registerWebMcp();
     return controller;
+
+    /** @returns {Promise<CracktroDeck.Diagnostics>} */
+    function loadDiagnose() {
+      /** @type {CracktroDeck.DiagnoseBridge} */
+      const bridge = {
+        controller,
+        stage,
+        enabled: DIAGNOSE,
+        errors: diagErrors,
+        site: el => diagSites.get(el) ?? null,
+        moduleSource: id => diagModules.get(id) ?? null,
+        // A step that never falls through to the next slide: true when the current slide consumed it.
+        stepOnly: () => {
+          if (parked() || redT || cur < 0) return false;
+          settlement.invalidate();
+          return !!slides[cur].onNext?.call(slides[cur]);
+        },
+        pin: t => {
+          if (t == null) {
+            if (clockPin != null) clockOff = performance.now() - clockPin;
+            clockPin = null;
+          } else {
+            settlement.invalidate();
+            clockPin = t;
+          }
+        },
+        clock: now,
+        busy: () => !!redT || timedPending(),
+        stepCapture,
+        stepDescribe,
+      };
+      const ready = () => /** @type {any} */ (window).CracktroDiagnose.attach(bridge);
+      if (/** @type {any} */ (window).CracktroDiagnose) return Promise.resolve(ready());
+      return new Promise((resolve, reject) => {
+        const s = document.createElement("script");
+        s.src = new URL("diagnose.js", RUNTIME_SRC || location.href).href;
+        s.onload = () => (/** @type {any} */ (window).CracktroDiagnose ? resolve(ready()) : reject(new Error("CracktroDeck: diagnose.js did not load")));
+        s.onerror = () => reject(new Error(`CracktroDeck: could not load ${s.src}`));
+        document.head.append(s);
+      });
+    }
 
     function registerWebMcp() {
       /** @typedef {{
@@ -9182,5 +10044,5 @@
     }
   }
 
-  window.CracktroDeck = { h, letters, resetIndex, evidence, phone, slide, create, synth, deck: () => DECK, font, reducedMotion, now, embed: EMBED, presenter: PRESENTER, aw };
+  window.CracktroDeck = { h: deckElement, s: svgElement, letters, resetIndex, kbd, keys, head, card, reveal, evidence, explain, math, phone, slide, create, synth, deck: () => DECK, font, reducedMotion, now, embed: EMBED, presenter: PRESENTER, aw, fuzzy: Object.freeze({ bounds: fuzzyBounds, score: fuzzyScore }), release: RELEASE && Object.freeze({ ...RELEASE }) };
 })();
