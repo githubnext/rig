@@ -67,32 +67,45 @@
     .bh.ct-settingbh .bh-map { opacity: .5; }
     .bh.ct-settingbh .bh-mrow.on i { background: var(--st-muted); box-shadow: none; }
     .bh.ct-settingbh .bh-mrow.on i.hd { background: transparent; box-shadow: inset 0 0 0 2px var(--st-muted); }
-    .ct-settingbh-figure { position: absolute; left: 140px; top: 440px; width: 1640px; margin: 0; color: var(--st-hi); }
-    .ct-settingbh-equation { display: grid; grid-template-columns: 620px 180px 1fr; align-items: center; min-height: 200px; gap: 30px; }
-    .ct-settingbh-count { display: grid; gap: 20px; }
-    .ct-settingbh-count strong { font: 800 164px/1.15 var(--display); font-variant-numeric: tabular-nums; }
-    .ct-settingbh-count span { color: var(--st-muted); font: 500 26px/1.2 var(--sans); }
-    .ct-settingbh-not { color: var(--st-ac); font: 500 164px/1 var(--sans); text-align: center; }
-    .ct-settingbh-verdict { font: 700 90px/1.05 var(--display); }
-    .ct-settingbh-questions { display: grid; grid-template-columns: repeat(3, 1fr); gap: 50px; margin-top: 24px; }
-    .ct-settingbh-question { border-top: 1px solid var(--st-line); padding-top: 16px; }
-    .ct-settingbh-question b { display: block; margin-bottom: 10px; color: var(--st-muted); font: 500 20px/1.2 var(--mono); text-transform: uppercase; letter-spacing: .06em; }
-    .ct-settingbh-question span { color: var(--st-mid); font: 500 28px/1.3 var(--sans); }
-    .bh.ct-settingbh .bh-row { bottom: 140px; gap: 24px; }
-    .bh.ct-settingbh .bh-row li { height: 100px; padding: 14px 20px; justify-content: center; border: 1px solid var(--st-line); background: transparent; }
+    .ct-settingbh-figure { position: absolute; left: 140px; top: 476px; width: 1272px; margin: 0; color: var(--st-hi); }
+    .ct-settingbh-rows { display: grid; grid-auto-rows: 96px; }
+    .ct-settingbh-row { display: grid; grid-template-columns: 290px 620px minmax(0, 1fr); align-items: center; column-gap: 22px; border-top: 1px solid var(--st-line); }
+    .ct-settingbh-name { color: var(--st-mid); font: 600 26px/1.15 var(--sans); }
+    .ct-settingbh-track { position: relative; display: grid; gap: 9px; min-width: 0; }
+    .ct-settingbh-rail { position: relative; height: 30px; border-radius: 4px; background: color-mix(in srgb, var(--st-line) 45%, transparent); }
+    .ct-settingbh-bar { position: absolute; left: calc(var(--at, 0) / var(--of) * 100%); top: 0; bottom: 0; width: calc(var(--n) / var(--of) * 100%); border-radius: 4px; background: var(--st-muted); }
+    .ct-settingbh-ok { position: absolute; left: 0; top: 0; bottom: 0; width: calc(var(--n) / var(--of) * 100%); border-radius: 4px 0 0 4px; background: var(--st-hi); }
+    .ct-settingbh-row.peak .ct-settingbh-bar { background: var(--st-ac); }
+    .ct-settingbh-row.peak .ct-settingbh-limit { color: var(--st-mid); }
+    .ct-settingbh-limit { overflow: hidden; color: var(--st-muted); font: 500 18px/1.2 var(--mono); white-space: nowrap; text-overflow: ellipsis; }
+    .ct-settingbh-val { display: flex; align-items: baseline; gap: 12px; white-space: nowrap; }
+    .ct-settingbh-val strong { font: 800 44px/1 var(--display); font-variant-numeric: tabular-nums; }
+    .ct-settingbh-val span { color: var(--st-mid); font: 500 21px/1.2 var(--sans); }
+    .ct-settingbh-row.peak :is(.ct-settingbh-name, .ct-settingbh-val strong, .ct-settingbh-val span) { color: var(--st-ac); }
+    .ct-settingbh-release { margin: 22px 0 0; color: var(--st-hi); font: 700 32px/1.2 var(--display); white-space: nowrap; }
+    .ct-settingbh-release b { font-weight: 700; color: var(--st-ac); }
+    .ct-settingbh-coda { margin: 12px 0 0; color: var(--st-muted); font: 500 19px/1.2 var(--mono); white-space: nowrap; }
+    .ct-settingbh-coda::before { content: ""; display: inline-block; width: 0; height: 20px; margin-right: 14px; border-left: 3px dashed var(--st-muted); vertical-align: -3px; }
+    .bh.ct-settingbh .bh-row { top: 482px; left: 1440px; right: 140px; bottom: auto; display: grid; grid-template-rows: repeat(4, 84px); row-gap: 12px; }
+    .bh.ct-settingbh .bh-row li:nth-child(1) { grid-row: 2; }
+    .bh.ct-settingbh .bh-row li:nth-child(2) { grid-row: 4; border-left-color: var(--st-ac); }
+    .bh.ct-settingbh .bh-row li:nth-child(3) { grid-row: 1; }
+    .bh.ct-settingbh .bh-row li { height: 84px; padding: 10px 16px; justify-content: center; border: 1px solid var(--st-line); border-left: 4px solid var(--st-muted); background: transparent; }
     .bh.ct-settingbh .bh-row li:hover { border-color: var(--st-muted); background: transparent; }
     .bh.ct-settingbh .bh-n { display: none; }
-    .bh.ct-settingbh .bh-t { color: var(--st-mid); font: 500 25px/1.25 var(--sans); }
+    .bh.ct-settingbh .bh-t { color: var(--st-hi); font: 500 21px/1.22 var(--sans); }
     .active.ct-settingbh .bh-row li { animation: none; }
     .ct-settingbh-source { position: absolute; left: 140px; bottom: 82px; margin: 0; display: flex; align-items: center; gap: 16px; color: var(--st-muted); font: 500 19px/1.2 var(--mono); }
     .ct-settingbh-source .cr-evidence { color: var(--st-muted); }
-    .ct-settingbh-not, .ct-settingbh-verdict, .ct-settingbh-questions, .bh.ct-settingbh .bh-row { transition: opacity .4s ease, visibility .4s; }
-    .ct-settingbh[data-rs="0"] .ct-settingbh-questions,
-    .ct-settingbh:is([data-rs="0"], [data-rs="1"]) .ct-settingbh-not,
-    .ct-settingbh:is([data-rs="0"], [data-rs="1"]) .ct-settingbh-verdict,
-    .ct-settingbh:not([data-rs="3"]) .bh-row { opacity: 0; visibility: hidden; }
+    .ct-settingbh-row, .ct-settingbh-release, .ct-settingbh-coda, .bh.ct-settingbh .bh-row { transition: opacity .4s ease, visibility .4s; }
+    .ct-settingbh[data-rs="0"] .ct-settingbh-row:nth-child(n+2),
+    .ct-settingbh[data-rs="1"] .ct-settingbh-row:nth-child(n+3),
+    .ct-settingbh[data-rs="2"] .ct-settingbh-row:nth-child(n+4),
+    .ct-settingbh:not([data-rs="4"]) .ct-settingbh-release,
+    .ct-settingbh:not([data-rs="4"]) .ct-settingbh-coda,
+    .ct-settingbh:not([data-rs="4"]) .bh-row { opacity: 0; visibility: hidden; }
     body.light .bh.ct-settingbh { --st-hi: #1f2328; --st-mid: #424a53; --st-muted: #59636e; --st-line: #afb8c1; --st-ac: #116329; }
-    @media (prefers-reduced-motion: reduce) { .ct-settingbh-not, .ct-settingbh-verdict, .ct-settingbh-questions, .bh.ct-settingbh .bh-row { transition: none; } }
+    @media (prefers-reduced-motion: reduce) { .ct-settingbh-row, .ct-settingbh-release, .ct-settingbh-coda, .bh.ct-settingbh .bh-row { transition: none; } }
 
     /* band header #what-is-rig only: the runtime builds it, deck.js tags it .ct-rigbh and adds the typed-call contrast */
     .bh.ct-rigbh { --rb-ink: var(--bh); --rb-hi: #e6edf3; --rb-mute: #6e7681; --rb-line: #30363d; }
@@ -120,12 +133,16 @@
     .ct-rigbh-call .fail .fork { font: 500 26px/1 var(--mono); color: var(--rb-mute); }
     .ct-rigbh-call .fail b { padding: 8px 14px; font-size: 22px; border-style: dashed; color: #9198a1; }
     .ct-rigbh-call .fail .note { font-size: 20px; }
-    .ct-rigbh-next { position: absolute; left: 140px; bottom: 74px; margin: 0; font: 500 26px/1.2 var(--sans); color: #9198a1; }
-    .bh.ct-rigbh .bh-row { bottom: 140px; gap: 18px; }
-    .bh.ct-rigbh .bh-row li { height: 84px; padding: 14px 22px; justify-content: center; background: transparent; border: 1px solid var(--rb-line); }
+    .ct-rigbh-label { position: absolute; left: 140px; top: 500px; margin: 0; font: 600 18px/1 var(--mono); letter-spacing: .12em; text-transform: uppercase; color: #9198a1; }
+    .ct-rigbh-label span { padding: 6px 10px; border: 1px dashed #6e7681; border-radius: 6px; }
+    .ct-rigbh-next { position: absolute; left: 140px; right: 140px; bottom: 70px; margin: 0; font: 500 21px/1.3 var(--mono); color: #9198a1; }
+    .bh.ct-rigbh .bh-row { bottom: 150px; gap: 46px; }
+    .bh.ct-rigbh .bh-row li { position: relative; overflow: visible; height: 128px; padding: 16px 22px; display: flex; flex-direction: column; justify-content: flex-start; gap: 8px; background: #161b22cc; border: 1px solid #484f58; border-top: 4px solid #8b949e; }
+    .bh.ct-rigbh .bh-row li + li::before { content: "→"; position: absolute; left: -36px; top: 44px; font: 500 28px/1 var(--mono); color: #8b949e; }
     .bh.ct-rigbh .bh-row li:hover { border-color: #8b949e; }
-    .bh.ct-rigbh .bh-n { display: none; }
-    .bh.ct-rigbh .bh-t { font-size: 23px; color: #9198a1; font-variation-settings: "wght" 500, "wdth" var(--wdth); }
+    .bh.ct-rigbh .bh-n { display: block; font: 600 17px/1 var(--mono); letter-spacing: .1em; color: #9198a1; }
+    .bh.ct-rigbh .bh-n .bh-k { display: none; }
+    .bh.ct-rigbh .bh-t { font-size: 27px; line-height: 1.2; color: #e6edf3; font-variation-settings: "wght" 600, "wdth" var(--wdth); }
     .bh.ct-rigbh .bh-row li:hover .bh-t { color: #f0f6fc; }
     .active.ct-rigbh .ct-rigbh-call .loose { animation: rise .8s cubic-bezier(.2,.9,.2,1) both .9s; }
     .active.ct-rigbh .bh-row li { animation: none; }
@@ -138,13 +155,15 @@
     @media (prefers-reduced-motion: reduce) { .active.ct-rigbh .ct-rigbh-call .loose, .ct-rigbh[data-rs="1"] .ct-rigbh-call .typed .out { animation: none; } .ct-rigbh-call .loose, .ct-rigbh-call .typed, .ct-rigbh-call .fail, .bh.ct-rigbh .bh-row, .ct-rigbh-next { transition: none; } }
     body.light .bh.ct-rigbh { --rb-ink: #bc4c00; --rb-hi: #1f2328; --rb-mute: #59636e; --rb-line: #d1d9e0; }
     body.light .bh.ct-rigbh .l-grad .ch { background-image: linear-gradient(#59636e, #59636e); }
-    body.light .ct-rigbh-call .fail b, body.light .ct-rigbh-next { color: #59636e; }
+    body.light .ct-rigbh-call .fail b, body.light .ct-rigbh-next, body.light .ct-rigbh-label { color: #59636e; }
+    body.light .ct-rigbh-label span { border-color: #818b98; }
     body.light .bh.ct-rigbh .bh-sub { color: #1f2328; }
     body.light .ct-rigbh-call b { color: #59636e; background: #ffffffb3; }
     body.light .ct-rigbh-call .typed b, body.light .ct-rigbh-call .typed .note { color: #1f2328; border-color: #afb8c1; }
     body.light .ct-rigbh-call .typed .out { color: var(--rb-ink); border-color: var(--rb-ink); }
-    body.light .bh.ct-rigbh .bh-row li { background: transparent; border-color: var(--rb-line); }
-    body.light .bh.ct-rigbh .bh-t { color: #59636e; }
+    body.light .bh.ct-rigbh .bh-row li { background: #ffffffcc; border-color: #afb8c1; border-top-color: #59636e; }
+    body.light .bh.ct-rigbh .bh-row li + li::before, body.light .bh.ct-rigbh .bh-n { color: #59636e; }
+    body.light .bh.ct-rigbh .bh-t { color: #1f2328; }
     body.light .bh.ct-rigbh .bh-row li:hover .bh-t { color: #1f2328; }
     body.light .bh.ct-rigbh .bh-row li:hover { border-color: #818b98; }
     /* band header #rig-samples only: the runtime builds it, deck.js tags it .ct-smpbh and adds the guaranteed/requested ledger */
@@ -306,35 +325,33 @@
     .bh.ct-testbh .bh-map { opacity: .6; }
     .bh.ct-testbh .bh-mrow.on i { background: var(--tb-mid); box-shadow: none; }
     .bh.ct-testbh .bh-mrow.on i.hd { background: transparent; box-shadow: inset 0 0 0 2px var(--tb-mid); }
-    .ct-testbh-key { margin: 26px 0 0; font: 500 21px/1.3 var(--mono); color: var(--tb-mid); }
-    .ct-testbh-ladder { position: absolute; left: 140px; right: 140px; top: 445px; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); align-items: start; }
-    .ct-testbh-rung { --tb-stroke: var(--tb-line); position: relative; grid-row: 1; grid-column: calc(var(--tb-level) + 1); margin-top: calc((2 - var(--tb-level)) * var(--tb-rise)); padding: 15px 24px 0; color: var(--tb-mid); border-top: 4px solid var(--tb-stroke); }
+    .ct-testbh-key { margin: 22px 0 0; font: 500 21px/1.3 var(--mono); color: var(--tb-mid); }
+    .bh.ct-testbh { --tb-rise: 84px; }
+    .ct-testbh-ladder { position: absolute; left: 140px; right: 140px; top: 486px; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); align-items: start; }
+    .ct-testbh-rung { --tb-stroke: var(--tb-line); position: relative; grid-row: 1; grid-column: calc(var(--tb-level) + 1); margin-top: calc((2 - var(--tb-level)) * var(--tb-rise)); padding: 12px 24px 0; color: var(--tb-mid); border-top: 4px solid var(--tb-stroke); }
     .ct-testbh-rung:not(:first-child)::before { content: ""; position: absolute; left: -4px; top: -4px; width: 4px; height: calc(var(--tb-rise) + 4px); background: var(--tb-stroke); }
     .ct-testbh-rung.on { color: var(--tb-hi); }
     .ct-testbh-rung.peak { --tb-stroke: var(--tb-ink); }
     .ct-testbh-rung.peak h3 { color: var(--tb-ink); }
-    .ct-testbh-rung h3 { margin: 0 0 8px; font: 700 43px/1.1 var(--display); }
-    .ct-testbh-rung p { margin: 0; font: 500 26px/1.3 var(--sans); }
-    .ct-testbh-measure { margin-top: 14px; }
-    .ct-testbh-measure b { font: 600 24px/1.3 var(--mono); color: var(--tb-ink); }
-    .ct-testbh-units { display: grid; grid-template-columns: repeat(14, 1fr); gap: 7px; width: 350px; margin-top: 10px; }
+    .ct-testbh-rung h3 { margin: 0 0 6px; font: 700 40px/1.1 var(--display); }
+    .ct-testbh-rung p { margin: 0; font: 500 25px/1.3 var(--sans); }
+    .ct-testbh-measure { margin-top: 10px; }
+    .ct-testbh-measure b { font: 600 23px/1.3 var(--mono); color: var(--tb-hi); }
+    .ct-testbh-rung.peak .ct-testbh-measure b { color: var(--tb-ink); }
+    .ct-testbh-units { display: grid; grid-template-columns: repeat(var(--tb-n), 1fr); gap: 5px; width: 360px; margin-top: 8px; }
     .ct-testbh-units i { height: 12px; background: var(--tb-line); }
-    .ct-testbh-units i.completed { background: var(--tb-ink); }
-    .ct-testbh-rung .ct-testbh-source { margin-top: 12px; font: 500 19px/1.3 var(--mono); color: var(--tb-mid); }
-    .ct-testbh-source button { margin-left: 10px; vertical-align: middle; color: var(--tb-mid); }
-    .bh.ct-testbh .bh-row { top: 607px; bottom: auto; display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 0; align-items: start; pointer-events: none; }
-    .bh.ct-testbh .bh-row li { grid-row: 1; grid-column: var(--tb-chip); height: 60px; margin: calc((2 - var(--tb-level)) * var(--tb-rise) + var(--tb-detail, 0px)) 12px 0 24px; padding: 8px 14px; justify-content: center; border: 1px solid var(--tb-line); background: transparent; pointer-events: auto; }
-    .bh.ct-testbh .bh-row li:hover { border-color: var(--tb-ink); }
-    .bh.ct-testbh .bh-n { display: none; }
-    /* Labels fit two lines; the runtime's row fitter also measures hidden tiles. */
-    .bh.ct-testbh .bh-t { font-size: 23px !important; line-height: 1.1; color: var(--tb-mid); font-variation-settings: "wght" 500, "wdth" var(--wdth); }
-    .bh.ct-testbh .bh-row li:hover .bh-t { color: var(--tb-hi); }
-    .active.ct-testbh .bh-row li { animation: none; }
-    .active.ct-testbh .ct-testbh-rung.on { animation: ct-testbh-reveal .3s ease-out both; }
-    @keyframes ct-testbh-reveal { from { opacity: 0; } }
-    @media (prefers-reduced-motion: reduce) { .active.ct-testbh .ct-testbh-rung.on { animation: none; } }
-    .ct-testbh-limit { position: absolute; left: 140px; bottom: 74px; margin: 0; border-left: 4px solid var(--tb-line); padding-left: 20px; font: 600 29px/1.2 var(--sans); color: var(--tb-hi); }
-    .bh.ct-testbh .bh-row li[hidden] { display: none; }
+    .ct-testbh-units i.marked { background: var(--tb-hi); }
+    .ct-testbh-rung.peak .ct-testbh-units i.marked { background: var(--tb-ink); }
+    .ct-testbh-rung .ct-testbh-source { margin-top: 8px; font: 500 18px/1.3 var(--mono); color: var(--tb-mid); }
+    .ct-testbh-source button { margin-left: 8px; vertical-align: middle; color: var(--tb-mid); }
+    .ct-testbh-chips { display: grid; gap: 8px; margin: 12px 0 0; padding: 0; list-style: none; }
+    .ct-testbh-chips li { cursor: pointer; display: grid; grid-template-columns: auto 1fr; align-items: center; column-gap: 12px; padding: 8px 14px; border: 1px solid var(--tb-line); border-radius: 10px; }
+    .ct-testbh-chips li:hover { border-color: var(--tb-ink); }
+    .ct-testbh-chips .bh-n { font: 600 16px/1 var(--mono); color: var(--tb-mid); }
+    .ct-testbh-chips .bh-k { display: none; }
+    .ct-testbh-chips .bh-t { font: 500 20px/1.2 var(--sans); color: var(--tb-hi); }
+    .bh.ct-testbh .bh-row { display: none; }
+    .ct-testbh-limit { position: absolute; left: 140px; bottom: 70px; margin: 0; border-left: 4px solid var(--tb-line); padding-left: 20px; font: 600 28px/1.2 var(--sans); color: var(--tb-hi); }
 
     /* #the-fleet compares kinds of evidence, not stages of one measured funnel. */
     .bh.ct-fleetbh { --fb-ink: #56d4dd; --fb-hi: #f0f6fc; --fb-mid: #aab4bf; --fb-line: #626d7b; }
@@ -594,6 +611,15 @@
     voice: window.CracktroVoice,
   });
 
+  // Band-header tiles use the canonical slides.md heading: a chapter's live h2 can be mid-reveal.
+  const chapterHeading = chapter => {
+    const meta = window.CracktroCaptions?.reading?.[chapter?.id]?.heading;
+    if (meta) return meta;
+    const h2 = chapter?.el.querySelector("h2")?.cloneNode(true);
+    h2?.querySelectorAll("br").forEach(br => br.replaceWith(" "));
+    return h2?.textContent.replace(/\s+/g, " ").trim();
+  };
+
   // #the-setting: preserve the generated header and chapter navigation; add only its evidence frame and real steps.
   {
     const { h, evidence } = window.CracktroDeck;
@@ -622,27 +648,28 @@
         note: `Measured: gh aw logs, ${DATA.window.join(" to ")} UTC; snapshot ${DATA.snapshot}. The denominator is downloaded runs with artifacts, not every Actions run. Repair's successful runs are run conclusions, not verified repairs. The outage chapter locates CLI-install failures before the agent; the inventory chapter checks all sixteen workflow triggers and the manual-only Gemini test with no runs. These are separate questions, not sequential stages or a conversion funnel.`,
       });
       proof.setAttribute("aria-label", "Show evidence: downloaded run denominator and repair subset");
+      const total = DATA.totals.runs, outage = DATA.outage;
+      const missing = DATA.totals.defined - DATA.totals.ran;
+      const outageWorkflows = Object.values(DATA.wf).filter(w => w.outage > 0).length;
+      const others = total - repair.runs - outage.runs, otherWorkflows = DATA.totals.ran - 1;
+      const share = n => `${Math.round(n / total * 100)}% of ${total}`;
+      const bar = (n, at = 0) => h("span", { class: "ct-settingbh-bar", style: `--n:${n};--at:${at};--of:${total}` });
+      const row = (name, track, value, unit, limit, cls = "") => h("div", { class: `ct-settingbh-row ${cls}` },
+        h("div", { class: "ct-settingbh-name" }, name),
+        h("div", { class: "ct-settingbh-track" }, h("div", { class: "ct-settingbh-rail" }, track), h("span", { class: "ct-settingbh-limit" }, limit)),
+        h("div", { class: "ct-settingbh-val" }, h("strong", {}, String(value)), h("span", {}, unit)));
       const figure = h("figure", { class: "ct-settingbh-figure", role: "img" },
-        h("div", { class: "ct-settingbh-equation" },
-          h("div", { class: "ct-settingbh-count" },
-            h("strong", {}, String(DATA.totals.runs)),
-            h("span", {}, "downloaded runs with artifacts")),
-          h("span", { class: "ct-settingbh-not" }, "≠"),
-          h("div", { class: "ct-settingbh-verdict" }, "a verdict")),
-        h("div", { class: "ct-settingbh-questions" },
-          h("div", { class: "ct-settingbh-question" },
-            h("b", {}, "Frequency"), h("span", {}, `Repair: ${repair.runs} runs, ${repair.ok} succeeded`)),
-          h("div", { class: "ct-settingbh-question" },
-            h("b", {}, "Failure stage"), h("span", {}, "CLI outage: before the agent")),
-          h("div", { class: "ct-settingbh-question" },
-            h("b", {}, "Missing starts"), h("span", {}, "Gemini: manual-only, never started"))));
-      const row = head.querySelector(".bh-row");
-      for (const tile of row.children) {
+        h("div", { class: "ct-settingbh-rows" },
+          row("All downloaded runs", bar(total), total, "runs", "runs with artifacts, not every Actions run"),
+          row("Action Failure Repair", [bar(repair.runs), h("span", { class: "ct-settingbh-ok", style: `--n:${repair.ok};--of:${total}` })], repair.runs, share(repair.runs), `${repair.ok} ok · run conclusions, not verified repairs`),
+          row(`${otherWorkflows} other workflows`, bar(others, repair.runs), others, share(others), "rest of their runs, incl. other CLI-step failures"),
+          row("Copilot CLI install failed", bar(outage.runs, repair.runs + others), outage.runs, share(outage.runs), `no agent · ${outageWorkflows} workflows, none Repair · first ${outage.days} days`, "peak")),
+        h("p", { class: "ct-settingbh-release" }, `${total} runs hide `, h("b", {}, `at least ${outage.runs} that never reached an agent`), ` and ${repair.runs - repair.ok} repair runs without a success.`),
+        h("p", { class: "ct-settingbh-coda" }, `Not in the ${total}: Gemini integration test · manual dispatch only · 0 runs · ${missing} of ${DATA.totals.defined} workflows`));
+      const tiles = head.querySelector(".bh-row");
+      for (const tile of tiles.children) {
         const label = tile.querySelector(".bh-t");
-        const chapter = deck.slides[+tile.dataset.go];
-        const heading = chapter?.el.querySelector("h2")?.cloneNode(true);
-        heading?.querySelectorAll("br").forEach(br => br.replaceWith(" "));
-        const name = heading?.textContent.replace(/\s+/g, " ").trim();
+        const name = chapterHeading(deck.slides[+tile.dataset.go]);
         if (!label || !name) continue;
         tile.title = tile.title.replace(label.textContent, name);
         label.textContent = name;
@@ -650,20 +677,22 @@
       head.classList.add("ct-settingbh");
       head.querySelector(".bh-head").after(figure);
       head.append(h("p", { class: "ct-settingbh-source" },
-        `Measured · gh aw logs + workflow triggers · Nov 8-Dec 7, 2026 UTC · snapshot ${DATA.snapshot}`, proof));
-      const last = 3;
+        `Measured · gh aw logs + workflow triggers · Nov 8–Dec 7, 2026 UTC · snapshot ${DATA.snapshot}`, proof));
+      const last = 4;
       let step = 0;
       const show = next => {
         step = next;
         head.dataset.rs = String(step);
         figure.setAttribute("aria-label", [
-          `${DATA.totals.runs} downloaded workflow runs with artifacts.`,
-          step >= 1 ? `Three independent questions: frequency, Repair ${repair.runs} runs and ${repair.ok} succeeded; failure stage, the CLI outage occurred before the agent; missing starts, the manual-only Gemini test never started.` : "",
-          step >= 2 ? "The accented not-equal sign separates the run count from a verdict: activity alone cannot explain outcomes." : "",
+          `Bars on one scale of ${total} downloaded workflow runs with artifacts.`,
+          step >= 1 ? `Action Failure Repair: ${repair.runs} runs, ${share(repair.runs)}; ${repair.ok} of ${repair.runs} had a successful run conclusion, which is not a verified repair.` : "",
+          step >= 2 ? `The ${otherWorkflows} other workflows that ran: ${others} runs, ${share(others)}, excluding the Copilot CLI install failures; their other CLI-step failures stay in this part.` : "",
+          step >= 3 ? `Accented: ${outage.runs} runs, ${share(outage.runs)}, failed at the step ${outage.step} across ${outageWorkflows} workflows in the first ${outage.days} days, before any agent started; none were Repair runs. The three parts sum to ${total}.` : "",
+          step >= 4 ? `${total} runs hide at least ${outage.runs} that never reached an agent and ${repair.runs - repair.ok} repair runs without a success. Not in the count: the manual-only Gemini integration test with 0 runs.` : "",
         ].filter(Boolean).join(" "));
       };
       Object.assign(slide, {
-        notes: `What: Read the downloaded-run count, then separate frequency, failure stage and missing starts. The peak is the not-equal sign: a run count is not a verdict.\nWhy: Repair's ${repair.runs} of ${DATA.totals.runs} downloaded runs produced ${repair.ok} successful conclusions, not proof of useful repairs. The CLI outage failed before agents started; the idle Gemini workflow needed manual dispatch. No claim says these are the same population or successive stages.\nWhen: Three forward steps build the questions, reveal the distinction, then add the chapter headings while retaining the whole visual. Measured: gh aw logs and workflow frontmatter, ${DATA.window.join(" to ")} UTC, snapshot ${DATA.snapshot}; chapter slides carry the detailed evidence.`,
+        notes: `What: One scale of ${total} downloaded runs, split into three disjoint parts that sum to it: Repair ${repair.runs} (${repair.ok} successful conclusions), ${others} runs of the ${otherWorkflows} other workflows, and the accented ${outage.runs} that failed at "${outage.step}" before any agent started. The release names what the total hides; a muted coda adds the manual-only Gemini test, which is outside the count.\nWhy: The tally counts ${outage.runs} runs with no agent and ${repair.runs - repair.ok} repair runs without success as activity. Repair had 0 outage runs, so the parts are disjoint; this is a decomposition, not a funnel.\nWhen: Steps 1 to 3 add one part each, offset so they end at ${total}; step 4 releases the finding and the chapter cards, each level with the part it opens: inventory beside the total, context beside Repair, outage beside the 90. "At least": other CLI-step failures in the 266 may also have stopped before an agent. Measured: gh aw logs and workflow frontmatter, ${DATA.window.join(" to ")} UTC, snapshot ${DATA.snapshot}; chapter slides carry the detailed evidence.`,
         enter(dir = 1) { show(dir < 0 ? last : 0); },
         steps: () => [step, last],
         onNext() { if (step >= last) return false; show(step + 1); return true; },
@@ -692,25 +721,25 @@
       const call = el(
         "div",
         "ct-rigbh-call",
-        el("div", "loose", el("span", "tag", "Prompt only"), el("b", "", '"triage this"'), arr(), el("b", "", "model"), arr(), el("b", "out", '"Sure! Looks like a bug…"'), el("span", "note", "free text, you parse it")),
-        el("div", "typed", el("span", "tag", "Rig agent"), el("b", "", "Issue"), arr(), el("b", "", "agent"), arr(), el("b", "out", "Triage { label, reason }"), el("span", "note", el("i", "", "✓"), "checked")),
+        el("div", "loose", el("span", "tag", "Prompt only"), el("b", "", '"triage issue #42"'), arr(), el("b", "", "model"), arr(), el("b", "out", '"Sure! Looks like a bug…"'), el("span", "note", "free text, you parse it")),
+        el("div", "typed", el("span", "tag", "Rig agent"), el("b", "", "Issue #42"), arr(), el("b", "", "agent"), arr(), el("b", "out", "Triage { label, reason }"), el("span", "note", el("i", "", "✓"), "checked")),
         el("div", "fail", el("span", "tag", ""), el("span", "fork", "↳ ✗"), el("b", "", "still invalid after repair"), arr(), el("b", "", "error"), el("span", "note", "never a guess"))
       );
       call.setAttribute("role", "img");
-      call.setAttribute("aria-label", "Illustrative contrast: a prompt-only call returns free text you parse; a Rig agent takes a typed Issue and returns a schema-checked Triage value; a reply still invalid after repair becomes an error.");
-      const slides = document.querySelector(".stage")?.children;
+      call.setAttribute("aria-label", "Illustrative contrast: a prompt-only call returns free text you parse; a Rig agent takes the same issue as a typed Issue and returns a schema-checked Triage value; a reply still invalid after repair becomes an error.");
+      const chapters = window.CracktroDeck.deck()?.slides ?? [];
       for (const li of head.querySelectorAll(".bh-row li")) {
         const t = li.querySelector(".bh-t"),
-          h2 = slides?.[+li.dataset.go]?.querySelector("h2");
-        if (t?.textContent !== BANDS.harness[0] || !h2) continue;
-        t.textContent = h2.textContent.trim();
-        li.title = li.title.replace(BANDS.harness[0], t.textContent);
+          name = chapterHeading(chapters[+li.dataset.go]);
+        if (!t || !name) continue;
+        li.title = li.title.replace(t.textContent, name);
+        t.textContent = name;
       }
       head.classList.add("ct-rigbh");
-      head.querySelector(".bh-head").after(call);
+      head.querySelector(".bh-head").after(el("p", "ct-rigbh-label", el("span", "", "Illustrative mechanism · not a measured run")), call);
       const agent = call.querySelector(".typed b:nth-of-type(2)"),
         failTag = call.querySelector(".fail .tag");
-      head.append(el("p", "ct-rigbh-next", "Next: how that check travels from a skill to a workflow."));
+      head.append(el("p", "ct-rigbh-next", "Illustrative shapes, not recorded output · measured evidence lives in each chapter"));
       const N = 2;
       let i = 0;
       const paint = () => {
@@ -871,29 +900,54 @@
       const head = slide.el;
       const row = head.querySelector(".bh-row");
       const { bench, sampler } = DATA.wf;
+      const benchIssues = [[896, "11-22"], [901, "11-23"]];
       const ladder = [
-        ["Check", "Plain Node checks the same fixture across engines.", [["run-flow", "Integration test"], ["engine-race", "Engine comparison"]]],
-        ["Output", `The benchmark filed ${bench.issues} issues, neither with a comparison.`, [["decomp-bench", "Decomposition benchmark"], ["summaries", "File digests"]]],
-        ["Human action", "Maintainer-marked completions", [["sample-report", "Sample reports"]]],
+        ["Check", "Plain Node checks one fixture across engines.", ["run-flow", "engine-race"]],
+        ["Output", "Issues get filed, read or not.", ["decomp-bench", "summaries"]],
+        ["Human action", "A maintainer marked reports completed.", ["sample-report"]],
       ];
-      const chapters = new Map(ladder.flatMap(([, , tiles], level) =>
-        tiles.map(([id, name], i) => [id, { name, level, column: level * 2 + i + 1 }])
-      ));
-      const tiles = [];
-      for (const tile of row.children) {
-        const chapter = chapters.get(deck.slides[+tile.dataset.go]?.id);
-        if (!chapter) continue;
-        const { name, level, column } = chapter;
+      const level = new Map(ladder.flatMap(([, , ids], n) => ids.map(id => [id, n])));
+      const rungs = ladder.map(([title, text], n) =>
+        h("div", { class: "ct-testbh-rung", "--tb-level": n }, h("h3", {}, title), h("p", {}, text))
+      );
+      const chips = rungs.map(() => h("ol", { class: "ct-testbh-chips" }));
+      for (const tile of [...row.children]) {
+        const chapter = deck.slides[+tile.dataset.go];
+        const n = level.get(chapter?.id);
         const label = tile.querySelector(".bh-t");
+        const name = chapterHeading(chapter);
+        if (n === undefined || !label || !name) continue;
         tile.title = tile.title.replace(label.textContent, name);
         label.textContent = name;
-        tile.style.setProperty("--tb-level", level);
-        tile.style.setProperty("--tb-chip", column);
-        if (level === 2) tile.style.setProperty("--tb-detail", "100px");
-        tiles.push({ tile, level });
+        tile.removeAttribute("style");
+        chips[n].append(tile);
       }
-      const rungs = ladder.map(([title, text], level) =>
-        h("div", { class: "ct-testbh-rung", "--tb-level": level }, h("h3", {}, title), h("p", {}, text))
+      const strip = (n, marked) => h("div", { class: "ct-testbh-units", "--tb-n": n, "aria-hidden": "true" },
+        Array.from({ length: n }, (_, i) => h("i", { class: marked(i) ? "marked" : "" })));
+      const benchProof = window.CracktroDeck.evidence({
+        kind: "run", title: "Decomposition benchmark: runs and filed issues",
+        file: "cracktro/deck.js DATA.wf.bench", first: 1,
+        lines: [
+          "Figure | Value",
+          `Workflow runs | ${bench.runs}`,
+          `Failed at CLI install, before the agent | ${bench.outage}`,
+          `Benchmark issues filed | ${bench.issues} (${benchIssues.map(([n, d]) => `#${n} on ${d}`).join(", ")})`,
+          `Issues containing a comparison | 0`,
+          `Runs without a benchmark issue | ${bench.incomplete}`,
+          `Last successful run | ${bench.lastOk}`,
+        ],
+        href: "https://github.com/githubnext/rig/issues/901",
+        note: `Source: gh aw logs, Actions runs and GitHub issues, ${DATA.window.join(" to ")} UTC; snapshot ${DATA.snapshot}. Each strip mark is one workflow run in date order; the two marked runs filed an issue. Neither issue contains a comparison (see the benchmark chapter). Filing proves delivery, not that anyone read or acted on the issue.`,
+      });
+      benchProof.setAttribute("aria-label", "Show evidence: benchmark runs and filed issues");
+      benchProof.title = "Show evidence: benchmark runs and filed issues";
+      // Runs in date order: 14 CLI-install failures, then the two filing runs on Nov 22 and 23, then 16 without an issue.
+      rungs[1].append(
+        h("div", { class: "ct-testbh-measure", role: "img", "aria-label": `${bench.issues} of ${bench.runs} benchmark runs filed an issue; neither issue contains a comparison` },
+          h("b", {}, `${bench.issues} of ${bench.runs} runs filed an issue`),
+          strip(bench.runs, i => i >= bench.outage && i < bench.outage + bench.issues)),
+        h("p", { class: "ct-testbh-source" }, "gh aw logs + issues #896, #901", benchProof),
+        chips[1]
       );
       const evidence = window.CracktroDeck.evidence({
         kind: "run", title: "Sample reports: historical adoption tracking",
@@ -908,10 +962,11 @@
       rungs[2].append(
         h("div", { class: "ct-testbh-measure", role: "img", "aria-label": `${sampler.completed} of ${sampler.reports.length} tracked reports marked completed by a maintainer` },
           h("b", {}, `${sampler.completed} of ${sampler.reports.length} tracked reports`),
-          h("div", { class: "ct-testbh-units", "aria-hidden": "true" }, sampler.reports.map(([, , status]) => h("i", { class: status === "accepted" ? "completed" : "" })))
-        ),
-        h("p", { class: "ct-testbh-source" }, "Measured · gh aw logs adoption", h("br"), "Nov 24 – Dec 7, 2026 UTC", evidence)
+          strip(sampler.reports.length, i => sampler.reports[i][2] === "accepted")),
+        h("p", { class: "ct-testbh-source" }, "gh aw logs adoption · Nov 24–Dec 7, 2026", evidence),
+        chips[2]
       );
+      rungs[0].append(chips[0]);
       const dates = DATA.window.map(date => new Date(date));
       const period = new Intl.DateTimeFormat("en-US", { month: "short", day: "numeric", year: "numeric", timeZone: "UTC" }).formatRange(...dates);
       const key = h("p", { class: "ct-testbh-key" }, `Strongest evidence shown by chapter · gh aw logs, Actions and issues · ${period} UTC`);
@@ -929,7 +984,6 @@
           rung.hidden = level > step;
           rung.classList.toggle("on", level === step);
         });
-        for (const { tile, level } of tiles) tile.hidden = level > step;
         limit.hidden = step !== last;
       };
       Object.assign(slide, {

@@ -55,24 +55,39 @@ fix: Remove the duplicate repair sublabel at the peak so the center line carries
 
 #### Summary
 
-Band header (What is Rig): stop parsing prose. A bare prompt hands code free text to pick apart; a Rig agent hands it a schema-checked value or a clear error.
+Band header (What is Rig): stop parsing prose. An illustrative mechanism contrasts a bare prompt's free text with a Rig agent's schema-checked value or clear error, then releases to the four chapters: install the skill, 13 of 16 workflows install Rig or may edit it, only a matching reply gets through, and programs grow without losing contracts.
 
 #### Keywords
 
-introduction, basics, overview, harness, typed agent, checked value, schema, structured output
+introduction, basics, overview, harness, typed agent, checked value, schema, structured output, illustrative mechanism
 
 #### Captions
 
-- What does a bare prompt hand back to your code?
-- Prose. Something like "Sure, looks like a bug", and now your code has to dig the answer out of a sentence.
-- And the same request through Rig?
-- It comes back as a Triage value that already passed its schema check. If the reply is still wrong after a repair, your code gets an error, never a guess. That orange box is the whole point.
-- So where does this part go from here?
-- Where Rig lives and who runs it, then how an agent declares that shape, then how a program grows while every check holds.
+- Host: What does a bare prompt hand back to your code?
+- Builder: Prose. Something like "Sure, looks like a bug", and now your code has to dig the answer out of a sentence. This is an illustrative shape, not a recorded run.
+- Host: And the same request through Rig?
+- Builder: It comes back as a Triage value that already passed its schema check. If the reply is still wrong after a repair, your code gets an error, never a guess. That orange box is the whole point.
+- Host: So where does this part go from here?
+- Builder: Four chapters. You install the instructions and get the harness; 13 of 16 workflows in this repository install Rig or may edit it; only a reply that matches the declared shape reaches your code; and a program can grow while every contract still holds.
+
+#### Reading
+
+[
+  {
+    "type": "text",
+    "text": "Stop parsing prose. A labelled illustrative mechanism, not a measured run, sets two calls side by side. A bare prompt, triage issue #42, returns free text such as Sure, looks like a bug, which code must parse. The same issue through a Rig agent returns a Triage value that passed its schema check, or a clear error after a repair attempt; the accented box marks that checked value. The release lists the four chapters in order: “Install the instructions. Get the harness.”; “13 of 16 workflows install Rig or may edit it”; “Only a reply that matches reaches your code”; and “Grow the program. Keep every contract.” The source line says these are illustrative shapes, not recorded output, and that measured evidence lives in each chapter."
+  }
+]
 
 #### Visualization
 
 slide-type: header
+analytical-intent: comparison
+narrative-pattern: contrast
+techniques: custom:illustrative-call-contrast
+composition: single
+animation: progressive-reveal
+devices: annotation, highlight, direct-labels
 
 #### Rank
 
@@ -458,34 +473,38 @@ fix: Fold shared definitions into a muted stub and draw the researcher-to-planne
 
 #### Summary
 
-Band header (The setting): a run count is not a verdict; frequency, failure stage and missing starts explain different limits of the fleet's activity.
+Band header (The setting): a run count is not a verdict. One scale of downloaded runs splits into three disjoint parts: one repair workflow with few successful conclusions, every other workflow, and the accented runs that failed at the CLI install step before any agent started. A muted coda names the manual-only workflow that sits outside the count.
 
 #### Keywords
 
-context, run count, denominator, failure stage, manual dispatch, inventory
+context, run count, denominator, decomposition, repair loop, failure stage, CLI outage, manual dispatch, inventory, proportional bars
 
 #### Captions
 
 - Host: Does a busy fleet mean its automation is working?
-- Builder: Not by itself. Start with the downloaded runs, then ask what the count leaves out: repeated attempts, failures before an agent starts, and work nobody triggered.
-- Host: So the not-equal sign is the point?
-- Builder: Yes. Repair's 150 runs produced 21 successful conclusions, not proof of 21 useful repairs. We'll inspect that concentration, the CLI outage, and the unstarted manual test separately, rather than turn activity into a verdict.
+- Builder: Not by itself. Here are 506 downloaded runs with artifacts on one scale. Watch what that one number is made of.
+- Host: Where do the runs go?
+- Builder: Almost a third, 150, are one repair workflow, and only 21 of those ended in a successful run conclusion. That's one in seven, and even those aren't verified repairs.
+- Host: And the rest?
+- Builder: 266 come from the 14 other workflows that ran. That leaves 90, nearly a fifth of the total, that failed installing the Copilot CLI in the first two weeks. None of them ever reached an agent, yet every one counts as activity.
+- Host: So what does 506 really say?
+- Builder: It hides at least 90 runs with no agent and 129 repair runs without a success, and it can't see the manual-only Gemini test at all, because nobody started it. The next three chapters open each of those.
 
 #### Reading
 
 [
   {
     "type": "text",
-    "text": "A run count is not a verdict. The slide begins with 506 downloaded workflow runs with artifacts, not every Actions run. Three independent questions qualify that count: frequency, where Action Failure Repair ran 150 times with 21 successful run conclusions; failure stage, where the CLI outage stopped runs before the agent; and missing starts, where the manual-only Gemini test never started. A not-equal sign is the peak: activity alone cannot explain outcomes, and a successful run is not proof of a useful repair. The release keeps this distinction on screen while the original chapter tiles open the concentration, outage and inventory slides. The inventory includes sixteen workflows, fifteen with runs. Sources: gh aw logs and workflow frontmatter, November 8 to December 7, 2026 UTC; snapshot December 8, 2026. Show evidence opens the downloaded-run denominator and repair subset; each chapter provides its own detailed evidence."
+    "text": "A run count is not a verdict. Bars on one scale start with 506 downloaded workflow runs with artifacts, not every Actions run. They split into three disjoint parts that sum to 506, each drawn where the previous one ends. Action Failure Repair has 150 runs, 30 percent of the total; 21 ended in a successful run conclusion, which is not a verified repair. The 14 other workflows that ran account for 266 runs, 53 percent, excluding the Copilot CLI install failures. The accented peak is the last 90 runs, 18 percent: they failed at the Install GitHub Copilot CLI step across 8 workflows, none of them Repair, during the first 14 days, so no agent started. The release reads: 506 runs hide at least 90 that never reached an agent and 129 repair runs without a success. A muted coda adds what the count cannot show: the Gemini integration test, 1 of 16 workflows, is manual dispatch only and had 0 runs. Three chapter cards then appear, each level with the part it opens: “15 of 16 workflows ran; nobody started the 16th” beside the total, “One repair loop outran every other workflow” beside Repair, and “90 runs failed before any agent started” beside the 90. Sources: gh aw logs and workflow frontmatter, November 8 to December 7, 2026 UTC; snapshot December 8, 2026. Show evidence opens the downloaded-run denominator, outage count and repair subset; each chapter provides its own detailed evidence."
   }
 ]
 
 #### Visualization
 
 slide-type: header
-analytical-intent: comparison
+analytical-intent: part-to-whole
 narrative-pattern: contextualization, reveal
-techniques: custom:typographic-inequality
+techniques: bar-chart, custom:proportional-decomposition
 composition: single
 animation: progressive-reveal
 devices: annotation, direct-labels, highlight, evidence-drill
@@ -672,27 +691,27 @@ fix: Shorten subtitle, reveal outcome labels as release, and bridge captions int
 
 #### Summary
 
-Band header (Rig tests itself): the integration chapters show what was checked, benchmark reports and digests show what was filed, and sample reports show a maintainer's action. None of those signals proves readership.
+Band header (Rig tests itself): a green check isn't a read receipt. A staircase places each chapter at the strongest signal it shows: plain Node checks, filed issues (2 of 32 benchmark runs filed one, neither with a comparison), and a maintainer's action on 2 of 14 tracked sample reports. None of those signals proves readership.
 
 #### Keywords
 
-tests, integration tests, engines, benchmarks, reports
+tests, integration tests, engines, benchmarks, reports, filed issues, maintainer action, evidence staircase
 
 #### Captions
 
 - Host: Does a green check tell us anyone read the result?
-- Builder: No. Start on the lowest stair: plain Node checks a shared fixture across engines. That establishes a test result, not a reader.
-- Host: And the reports on the middle stair?
-- Builder: They establish delivery. The benchmark filed issues even without a comparison, and the digests were filed whether anyone opened them or not.
+- Builder: No. Start on the lowest stair: plain Node checks one fixture across engines. That establishes a test result, not a reader.
+- Host: And the middle stair?
+- Builder: Output. Only 2 of 32 benchmark runs filed an issue, and neither issue holds a comparison. The digests were filed too, whether anyone opened them or not. Filing proves delivery.
 - Host: So what makes Human action the peak?
-- Builder: A maintainer marked two of fourteen tracked sample reports completed. That's a stronger signal than delivery, but even that action isn't a read receipt. Keep that gap in mind as we open the integration test.
+- Builder: A maintainer marked 2 of 14 tracked sample reports completed. That's a stronger signal than delivery, but even that action isn't a read receipt. Keep that gap in mind as we open the integration test.
 
 #### Reading
 
 [
   {
     "type": "text",
-    "text": "The staircase places each chapter at the strongest evidence it shows; stair heights order signal types, not quantities. Check: Integration test and Engine comparison use the same fixture and plain Node checks. Output: Decomposition benchmark filed two issues without a comparison, and File digests filed summaries without recorded completion. Human action is the accented peak: two of 14 tracked sample reports were marked completed by a maintainer. A strip shows one mark per tracked report, with only those two highlighted. Source: gh aw logs adoption, November 24 to December 7, 2026 (UTC), snapshot December 8; earlier reports are outside this denominator. Show evidence opens all fourteen historical outcomes. Closure by a bot or by a person does not prove readership. Overall sources: gh aw logs, Actions, and issues, November 8 to December 7, 2026 (UTC)."
+    "text": "The staircase places each chapter at the strongest evidence it shows; stair heights order signal types, not quantities. Check: Models vote; code judges the test, and One fixture, four engines: only Codex ran green from day one, use plain Node checks on the same fixture. Output: a strip of 32 benchmark runs marks the 2 that filed an issue; neither issue contains a comparison. Its evidence lists 14 CLI-install failures, issues 896 and 901, and 30 runs without a benchmark issue. The chapters are The agent exited cleanly. No report followed, and Filing is proven. Reading is unknown. Human action is the accented peak: a strip of 14 tracked sample reports marks the 2 a maintainer closed as completed, under the chapter A person got to 2 of 14 tracked reports first. Source: gh aw logs adoption, November 24 to December 7, 2026 UTC, snapshot December 8; earlier reports are outside this denominator. The release adds: closing an issue, by bot or by hand, doesn't prove it was read. Overall sources: gh aw logs, Actions and issues, November 8 to December 7, 2026 UTC."
   }
 ]
 
@@ -700,10 +719,10 @@ tests, integration tests, engines, benchmarks, reports
 
 slide-type: header
 narrative-pattern: contrast
-techniques: custom:evidence-staircase
+techniques: custom:evidence-staircase, unit-chart
 composition: single
 animation: progressive-reveal
-devices: direct-labels, highlight
+devices: direct-labels, highlight, evidence-drill
 
 #### Rank
 
