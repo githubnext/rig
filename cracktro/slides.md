@@ -1371,10 +1371,10 @@ devices: direct-labels, annotation, evidence-drill
 
 #### Rank
 
-total: 42.4
-scores: thesis 2, arc 1, focus 1, encoding 1, evidence 1, voice 2, memorability 1
-fingerprint: 4b983f40f7ac
+total: 90.9
+scores: thesis 3, arc 3, focus 3, encoding 2, evidence 3, voice 3, memorability 2
+fingerprint: 3357b818fe18
 rubric: 1
 ranked: 2026-12-10
-why: Four steps build a checklist, not a payoff; visible counts lack source and period.
-fix: Progressive reveal: Trigger reviews when PRs open, not after they merge.
+why: Establishes the hand-off, reveals the measured gap, then releases into a bounded design takeaway; spatial gap supports meaning but prose carries most explanation.
+fix: Use a broken-flow visual technique to make the failed transfer unmistakable.
