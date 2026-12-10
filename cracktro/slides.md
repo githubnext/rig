@@ -785,13 +785,13 @@ devices: highlight, direct-labels, annotation, evidence-drill
 
 #### Rank
 
-total: 68.2
-scores: thesis 1, arc 3, focus 2, encoding 2, evidence 1, voice 3, memorability 3
-fingerprint: fd937c7be176
+total: 95.5
+scores: thesis 3, arc 3, focus 2, encoding 3, evidence 3, voice 3, memorability 3
+fingerprint: d48a83211aeb
 rubric: 1
 ranked: 2026-12-10
-why: The open issue contradicts the claim that the next report closed the rest.
-fix: Drillable unit chart: A maintainer closed two daily sample reports as completed.
+why: Filing-order unit strip builds from 16 filed to 14 tracked to 11 superseded to the 2 of 14 a person completed first, with measured period and evidence; final step stacks many labels.
+fix: Cut the repeated subtitle and quiet the untracked and open brackets.
 
 ### Filing is proven. Reading is unknown. {#summaries}
 
