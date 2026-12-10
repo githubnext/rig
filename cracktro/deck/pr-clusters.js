@@ -1,8 +1,8 @@
 window.CracktroDeck.slide({
   id: "pr-clusters",
   css: `
-    .pc { min-height: 0; display: grid; grid-template-columns: 1130px 1fr; gap: 48px; align-content: start; }
-    .pc-chart { width: 1130px; height: 480px; overflow: visible; }
+    .pc { min-height: 0; display: grid; grid-template-columns: 1200px 1fr; gap: 48px; align-content: start; }
+    .pc-chart { width: 1200px; height: 480px; overflow: visible; }
     .pc-chart text { fill: #c9d1d9; font: 500 23px var(--mono); }
     .pc-chart .pc-axis { stroke: #6e7681; stroke-width: 2; }
     .pc-chart .pc-dot { fill: #9198a1; }
@@ -13,12 +13,11 @@ window.CracktroDeck.slide({
     .pc-layer { transition: opacity .35s ease; }
     .pc-layer[hidden] { display: none; }
     .pc-side { padding-top: 20px; }
-    .pc-number { font: 800 82px/1 var(--display); color: var(--ac); margin-bottom: 12px; }
+    .pc-number { font: 800 82px/1 var(--display); color: inherit; margin-bottom: 12px; }
     .pc-side p { font-size: 27px; color: #c9d1d9; margin: 0 0 18px; }
-    .pc-chart .pc-open { stroke: var(--ac); stroke-width: 16; }
-    .pc-chart .pc-open-value { fill: var(--ac); font-weight: 800; }
+    .pc-chart .pc-open circle { fill: var(--ac); }
+    .pc-chart .pc-open text { fill: var(--ac); font-weight: 800; }
     .pc[data-step="3"] .pc-past { opacity: .4; }
-    .pc[data-step="3"] .pc-number { color: #9198a1; }
     .pc-past { transition: opacity .35s ease; }
     .pc-footer { position: absolute; left: 140px; bottom: 110px; display: flex; align-items: center; gap: 18px; font-size: 22px; color: #9198a1; }
     @media (prefers-reduced-motion: reduce) { .pc-layer, .pc-past { transition: none; } }
@@ -30,19 +29,20 @@ window.CracktroDeck.slide({
     const counts = fixed.map(r => r[3]);
     const lo = Math.min(...counts), hi = Math.max(...counts);
     const classified = fixed.map(r => r[2]);
+    const stillOpen = w.open === w.issues ? fixed.length : 0;
     const x = n => 160 + n * 48;
     const y = i => 72 + i * 48;
     const labels = [
       `Seven daily reports each cover 49 merged PRs. Dot positions will show cluster counts on a common zero-to-fourteen scale.`,
       `Dot plot: cluster counts for December 1 to 7 are ${counts.join(", ")}. Each dot is one report covering 49 PRs.`,
       `The same reported input size of 49 PRs yields ${lo} to ${hi} clusters across seven reports. Classification coverage ranges from ${Math.min(...classified)} to ${Math.max(...classified)} of 49 PRs; counts do not measure cluster quality.`,
-      `Seven daily strategies, each reporting 49 PRs, yield ${lo} to ${hi} clusters, now greyed out. One accent bar shows ${w.open} of ${w.issues} reports in the historical window still open at the snapshot: neither counts nor open status identify which strategy helped.`,
+      `Seven daily strategies, each reporting 49 PRs, yield ${lo} to ${hi} clusters, now greyed out. The status column marks all ${stillOpen} of ${fixed.length} reports still open at the snapshot (${w.open} of ${w.issues} in the historical window): no recorded outcome identifies which strategy helped.`,
     ];
     const coverage = s("g", { class: "pc-layer pc-past", "data-pc-at": 2 },
       fixed.map((r, i) => [
-        s("line", { class: "pc-track", x1: 860, x2: 1000, y1: y(i), y2: y(i) }),
-        s("line", { class: "pc-coverage", x1: 860, x2: 860 + 140 * r[2] / r[1], y1: y(i), y2: y(i) }),
-        s("text", { x: 1015, y: y(i) + 8 }, `${r[2]}/${r[1]}`),
+        s("line", { class: "pc-track", x1: 860, x2: 960, y1: y(i), y2: y(i) }),
+        s("line", { class: "pc-coverage", x1: 860, x2: 860 + 100 * r[2] / r[1], y1: y(i), y2: y(i) }),
+        s("text", { x: 972, y: y(i) + 8 }, `${r[2]}/${r[1]}`),
       ])
     );
     const dots = s("g", { class: "pc-layer pc-past", "data-pc-at": 1 },
@@ -54,14 +54,14 @@ window.CracktroDeck.slide({
     const spread = s("g", { class: "pc-layer pc-only-2", "data-pc-at": 2 },
       s("text", { x: 160, y: 458 }, `Dec 5: ${lo} clusters; only ${Math.min(...classified)}/49 PRs classified`)
     );
-    const first = `Nov ${Number(w.reports[0][1].slice(3))}`, last = `Dec ${Number(w.reports.at(-1)[1].slice(3))}`;
-    const open = s("g", { class: "pc-layer", "data-pc-at": 3 },
-      s("text", { x: 160, y: 446 }, `Reports still open at snapshot, all ${w.issues} (${first}-${last})`),
-      s("line", { class: "pc-track", x1: 160, x2: 860, y1: 470, y2: 470 }),
-      s("line", { class: "pc-open", x1: 160, x2: 160 + 700 * w.open / w.issues, y1: 470, y2: 470 }),
-      s("text", { class: "pc-open-value", x: 878, y: 479 }, `${w.open}/${w.issues}`)
+    const open = s("g", { class: "pc-layer pc-open", "data-pc-at": 3 },
+      s("text", { x: 1092, y: 24 }, "STATUS"),
+      fixed.map((r, i) => w.open === w.issues ? [
+        s("circle", { cx: 1100, cy: y(i), r: 9 }),
+        s("text", { x: 1118, y: y(i) + 8 }, "open"),
+      ] : [])
     );
-    const chart = aw.svg({ cls: "pc-chart", viewBox: "0 0 1130 480", label: labels[0] }, [
+    const chart = aw.svg({ cls: "pc-chart", viewBox: "0 0 1200 480", label: labels[0] }, [
       s("text", { x: 0, y: 24 }, "REPORT"),
       s("text", { x: 160, y: 24 }, "CLUSTERS"),
       s("text", { x: 860, y: 24, class: "pc-layer pc-past", "data-pc-at": 2 }, "CLASSIFIED PRs"),
@@ -81,7 +81,7 @@ window.CracktroDeck.slide({
       `${fixed.length} daily reports, Dec 1-7, 2026`,
       `${fixed.length} daily reports, Dec 1-7, 2026`,
       `clusters; ${Math.min(...classified)}-${Math.max(...classified)} of 49 PRs classified`,
-      "clusters, and no report closed",
+      `clusters; ${stillOpen}/${fixed.length} still open (${w.open}/${w.issues} in window)`,
     ];
     const pin = "https://github.com/githubnext/rig/blob/564f52a1111710fa71a2976d47cbeb16abbd38dd/.github/workflows/monthly-pr-clusters.md?plain=1";
     const workflow = evidence({
