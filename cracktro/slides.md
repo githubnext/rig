@@ -62,13 +62,13 @@ slide-type: header
 
 #### Rank
 
-total: 47.4
-scores: thesis 1, arc 2, focus 1, encoding 2, evidence -, voice 1, memorability 1
-fingerprint: 09db989f1ca0
+total: 84.2
+scores: thesis 3, arc 3, focus 2, encoding 2, evidence -, voice 3, memorability 2
+fingerprint: da7136271100
 rubric: 1
 ranked: 2026-12-10
-why: Bright agenda overpowers the question; captions preview a different order.
-fix: Selective highlight: Rig turns agent instructions into typed calls.
+why: Action title plus stepped prose-to-checked-value build with drawn error path and muted roadmap release; familiar comparison and plain roadmap boxes.
+fix: Turn the roadmap boxes into a linked path and keep dark-skin row labels high-contrast.
 
 ### Rig is a harness as a skill {#rig-skill}
 
