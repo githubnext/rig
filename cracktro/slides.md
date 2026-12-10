@@ -1120,22 +1120,22 @@ ranked: 2026-12-10
 why: Clock and axis disagree while the grid and log compete with the race.
 fix: Side-by-side race: PRs merged before 36 of 39 automated reviews arrived.
 
-### The same 49 PRs, 6 to 13 clusters in a week {#pr-clusters}
+### Seven 49-PR reports yielded 6 to 13 clusters {#pr-clusters}
 
 #### Summary
 
-A pull-request clustering report tries a new strategy each run and gives a different answer each time, with no feedback about which one helped.
+A pull-request clustering report tries a new strategy each day; output variety alone does not tell maintainers which strategy helped.
 
 #### Keywords
 
-PR clusters, clustering strategy, router, report, variety, feedback
+PR clusters, clustering strategy, dot plot, report, variety, feedback
 
 #### Captions
 
-- This agent clusters merged pull requests and files a report. Is it consistent?
-- By design, no. It tries a new strategy each run, so the same set of PRs gave very different cluster counts.
-- Which strategy won?
-- Nobody closed a report, so there is no signal yet.
+- Host: Does fixing the timing give us useful feedback? Builder: Not by itself. This workflow tries a new clustering strategy daily; compare the seven December reports that each cover 49 merged PRs.
+- Host: What changes? Builder: Each dot is one report on the same cluster-count scale. The right column keeps classification coverage visible, so a short answer cannot masquerade as complete coverage.
+- Host: The spread is striking. Builder: Six to thirteen clusters, with 26 to 49 of 49 PRs classified. That is variety, not a quality score; equal input counts alone do not verify identical membership.
+- Host: Which strategy helped? Builder: Open status cannot answer that: twelve of twelve reports remained open at the snapshot. Next, the release workflow shows what happens when the agent's decision is deliberately narrow.
 
 #### Reading
 
@@ -1143,12 +1143,13 @@ deck
 
 #### Visualization
 
-slide-type: diagram
-analytical-intent: flow, part-to-whole
-narrative-pattern: rhythm
-techniques: flow-diagram, dot-plot
+slide-type: data
+analytical-intent: comparison, distribution
+narrative-pattern: reveal
+techniques: dot-plot, bar-chart
 composition: single
-animation: playhead
+animation: progressive-reveal
+devices: direct-labels, annotation, highlight, evidence-drill
 
 #### Rank
 
