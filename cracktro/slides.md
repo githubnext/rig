@@ -1120,7 +1120,7 @@ ranked: 2026-12-10
 why: Clock and axis disagree while the grid and log compete with the race.
 fix: Side-by-side race: PRs merged before 36 of 39 automated reviews arrived.
 
-### Seven 49-PR reports yielded 6 to 13 clusters {#pr-clusters}
+### Seven strategies, 6-13 clusters, no signal on which helped {#pr-clusters}
 
 #### Summary
 
@@ -1132,10 +1132,10 @@ PR clusters, clustering strategy, dot plot, report, variety, feedback
 
 #### Captions
 
-- Host: Does fixing the timing give us useful feedback? Builder: Not by itself. This workflow tries a new clustering strategy daily; compare the seven December reports that each cover 49 merged PRs.
-- Host: What changes? Builder: Each dot is one report on the same cluster-count scale. The right column keeps classification coverage visible, so a short answer cannot masquerade as complete coverage.
-- Host: The spread is striking. Builder: Six to thirteen clusters, with 26 to 49 of 49 PRs classified. That is variety, not a quality score; equal input counts alone do not verify identical membership.
-- Host: Which strategy helped? Builder: Open status cannot answer that: twelve of twelve reports remained open at the snapshot. Next, the release workflow shows what happens when the agent's decision is deliberately narrow.
+- Host: Does fixing the timing give us useful feedback? Builder: Not by itself. This workflow writes a new clustering strategy every day; take the seven December reports that each cover 49 merged PRs.
+- Host: What changes from day to day? Builder: Each dot is one report's cluster count on the same scale from zero, and the dots refuse to line up.
+- Host: Which day stands out? Builder: December 5: only six clusters, because just 26 of 49 PRs were classified. The coverage column keeps that visible, so a short answer cannot pass for a complete one.
+- Host: So which strategy helped? Builder: Nothing here says. Every one of the twelve reports was still open at the snapshot, so neither the counts nor the issues pick a winner. Next, the release workflow keeps the agent's decision deliberately narrow.
 
 #### Reading
 
