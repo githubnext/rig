@@ -1039,13 +1039,13 @@ slide-type: header
 
 #### Rank
 
-total: 57.9
-scores: thesis 2, arc 2, focus 1, encoding 2, evidence -, voice 2, memorability 1
-fingerprint: 3c6db7953869
+total: 81.8
+scores: thesis 3, arc 3, focus 2, encoding 2, evidence 2, voice 3, memorability 2
+fingerprint: 91d620d78b97
 rubric: 1
 ranked: 2026-12-10
-why: Agenda cards overpower the question; the headline overstates autonomy.
-fix: Selective highlight: Permissions, timing and feedback shape what agent work lands.
+why: Finding title builds from agents to sourced outcomes to the accented setup causes, releasing to chapter cards; still a text table without baselines.
+fix: Give each outcome a small mark so position carries the contrast.
 
 ### One fix, refused nine times {#repair-loop}
 
