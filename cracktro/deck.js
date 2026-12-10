@@ -15,6 +15,7 @@
     .ct *, .ct *::before, .ct *::after { box-sizing: border-box; }
     .ct.g-title, .ct.g-intro, .ct.g-finale { --ac: #5fed83; --ac2: #0fbf3e; }
     .ct.g-harness { --ac: #ffa657; --ac2: #f0883e; }
+    .ct.g-samples { --ac: #ffa657; --ac2: #f0883e; }
     .ct.g-spark { --ac: #ff9bce; --ac2: #db61a2; }
     .ct.g-selftest { --ac: #79c0ff; --ac2: #4493f8; }
     .ct.g-improve { --ac: #d2a8ff; --ac2: #ab7df8; }
@@ -195,6 +196,7 @@
   const THEME = {
     title: { ...green, ang: 0, cell: 40, music: "title", prog: [0] },
     harness: { base: [18, 12, 8], pal: ["#3d2410", "#33200e", "#2e1c0a", "#40280f"], grid: [255, 166, 87, 0.03, 0.075], ang: -10 * DEG, cell: 34, accent: ["#ffa657", "#f0883e", "#ffdfb6", "#9b4a10"], music: "harness", prog: [0, 3, 5] },
+    samples: { base: [18, 12, 8], pal: ["#3d2410", "#33200e", "#2e1c0a", "#40280f"], grid: [255, 166, 87, 0.03, 0.075], ang: -10 * DEG, cell: 34, accent: ["#ffa657", "#f0883e", "#ffdfb6", "#9b4a10"], music: "harness", prog: [0, 3, 5] },
     intro: { ...green, ang: 15 * DEG, cell: 40, music: "intro", prog: [0, 5] },
     spark: { base: [18, 10, 16], pal: ["#3a1430", "#2e1027", "#36122c", "#2a0e22"], grid: [255, 155, 206, 0.025, 0.06], ang: -20 * DEG, cell: 36, accent: ["#ff9bce", "#db61a2", "#ffd3eb", "#9e2c6f"], music: "spark", prog: [0, 4] },
     selftest: { base: [9, 13, 24], pal: ["#0c2d6b", "#0a2350", "#102a5c", "#0b1f45"], grid: [121, 192, 255, 0.03, 0.08], ang: 0, cell: 32, accent: ["#79c0ff", "#4493f8", "#cae8ff", "#0d419d"], music: "selftest", prog: [0, 2, 5, 7] },
@@ -208,6 +210,7 @@
   // group -> [header title, subtitle, pinned header id]; solo groups (title, spark, finale) get no header slide.
   const BANDS = {
     harness: ["What is Rig", "What does a small typed agent harness give you?", "what-is-rig"],
+    samples: ["Read it, run it, compose it", "How do a few lines of Rig become a workflow?", "rig-samples"],
     intro: ["The setting", "What does a TypeScript agent harness need automated?", "the-setting"],
     selftest: ["Rig tests itself", "Can four engines run the skill every day, and who reads the result?", "rig-tests-itself"],
     improve: ["Rig improves itself", "Which agent pull requests get merged without a touch?", "rig-improves-itself"],
@@ -218,7 +221,7 @@
   // name -> { title, summary, bands?, slides? }; open with #<id>&tour=<name>
   const TOURS = {
     short: { title: "Five-minute tour", summary: "What Rig is, the setting, how a run works, one workflow per band and the coda", slides: ["title", "rig-skill", "rig-agent", "context", "inventory", "spark", "run-flow", "engine-race", "claude-compat", "repair-loop", "handoffs", "finale"] },
-    full: { title: "Full talk", summary: "What Rig is, every band, the interlude and the coda", bands: ["title", "harness", "intro", "spark", "selftest", "improve", "ops", "fleet", "finale"] },
+    full: { title: "Full talk", summary: "What Rig is, every band, the interlude and the coda", bands: ["title", "harness", "samples", "intro", "spark", "selftest", "improve", "ops", "fleet", "finale"] },
   };
 
   // ---------- start ----------

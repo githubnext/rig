@@ -167,6 +167,118 @@ techniques: table, code-listing
 composition: single
 animation: progressive-reveal
 
+### Read it, run it, compose it {#rig-samples}
+
+#### Summary
+
+Band header (Read it, run it, compose it): catalog-backed examples turn Rig's vocabulary into runnable contracts, prompt intents and multi-agent programs.
+
+#### Keywords
+
+samples, syntax, catalog, typed agent, prompt template, invocation, composition
+
+#### Captions
+
+- How much code does it take to put those parts together?
+- Let's build up from a checked review record to workspace context, then give an agent a specialist.
+
+#### Visualization
+
+slide-type: header
+
+### Declare the shape. Call the agent. {#sample-contract}
+
+#### Summary
+
+A runnable adaptation of catalog sample 02 uses s.object, s.array and s.optional to declare a review contract, then invokes the agent with await.
+
+#### Keywords
+
+agent, s.object, s.array, s.optional, s.number, s.string, typed input, typed output, await, reviewDiff, sample 02
+
+#### Captions
+
+- Where would you start if another part of your program needs to consume the answer?
+- With the contract. This reviewer accepts a diff and returns findings with an optional line number.
+- So the caller does not have to parse a paragraph?
+- Exactly. The awaited value follows the schema. Now let's replace that literal diff with a request for real workspace context.
+
+#### Reading
+
+deck
+
+#### Visualization
+
+slide-type: code
+analytical-intent: flow
+narrative-pattern: transformation
+techniques: code-listing
+composition: juxtaposed
+animation: progressive-reveal
+devices: evidence-drill
+
+### Prompt templates carry intent {#sample-intents}
+
+#### Summary
+
+Catalog sample 02 composes a p template with p.bash intents and runs through the Markdown launcher; its TypeScript counterpart passes those intents as typed input fields.
+
+#### Keywords
+
+p, prompt template, p.bash, intent, launcher, Markdown, invocation, sample 02, git diff
+
+#### Captions
+
+- How does the reviewer get the state of the workspace?
+- This tiny catalog program puts requests for git diff and git status inside a prompt template. The launcher can run that Markdown file directly.
+- Does the template run those commands itself?
+- No. It asks the model to use its tools, under the engine's permissions. The same requests can fill typed input fields when you need the earlier contract.
+
+#### Reading
+
+deck
+
+#### Visualization
+
+slide-type: code
+analytical-intent: flow
+narrative-pattern: transformation
+techniques: code-listing
+composition: sequential
+animation: progressive-reveal
+devices: evidence-drill
+
+### Keep the contract. Add a specialist. {#sample-compose}
+
+#### Summary
+
+Catalog sample 36 exposes a researcher to a planner through agents; explicit awaited calls in its TypeScript counterpart illustrate caller-controlled sequencing instead.
+
+#### Keywords
+
+agents, researcher, planner, subagent, delegation, composition, await, sample 36, TypeScript
+
+#### Captions
+
+- What changes when one agent needs help?
+- The planner gets a named researcher. It can delegate while still returning its own structured result.
+- And if I need research to happen before planning, every time?
+- Then make the awaited calls in TypeScript. Delegation is a model choice; sequencing is your code's choice. These small programs are what the fleet ahead writes, runs and checks.
+
+#### Reading
+
+deck
+
+#### Visualization
+
+slide-type: code
+analytical-intent: comparison
+narrative-pattern: contrast
+techniques: code-listing
+composition: juxtaposed
+animation: progressive-reveal
+devices: evidence-drill
+
 ### The setting {#the-setting}
 
 #### Summary
