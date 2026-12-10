@@ -43,13 +43,13 @@ devices: direct-labels, highlight
 
 #### Rank
 
-total: 71.2
-scores: thesis 2, arc 1, focus 3, encoding 2, evidence 2, voice 3, memorability 3
-fingerprint: f1840fe85a26
+total: 95.5
+scores: thesis 3, arc 3, focus 2, encoding 3, evidence 3, voice 3, memorability 3
+fingerprint: b9ff98c84681
 rubric: 1
 ranked: 2026-12-10
-why: The run ring shows activity and success but does not build to the self-testing twist.
-fix: Staged reveal: Rig's own agents test, improve, and repair it.
+why: A run-level unit ring builds from 506 runs to role groups to clean finishes and peaks on repair at 14%, with source and caveats.
+fix: Remove the duplicate repair sublabel at the peak so the center line carries the message alone.
 
 ### What is Rig {#what-is-rig}
 
