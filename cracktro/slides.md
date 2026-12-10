@@ -1003,13 +1003,13 @@ devices: annotation, direct-labels, evidence-drill
 
 #### Rank
 
-total: 57.6
-scores: thesis 3, arc 1, focus 0, encoding 1, evidence 2, voice 3, memorability 3
-fingerprint: 5eb398ba171d
+total: 86.4
+scores: thesis 3, arc 3, focus 2, encoding 2, evidence 3, voice 3, memorability 2
+fingerprint: b714bad27292
 rubric: 1
 ranked: 2026-12-10
-why: Six bright logs are clipped before the missing-tool diagnosis.
-fix: Code-to-consequence split: The rule miner obeyed its guardrail and produced zero rules.
+why: Action titles build from the log-reading contract to six safe NOOP stops and zero rules, with measured unit cells and visible evidence; code panel and footnotes add text load.
+fix: Shrink the contract to the highlighted noop clause linked to the unit chart.
 
 ### Rig keeps itself running {#rig-keeps-itself-running}
 
