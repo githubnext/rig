@@ -351,22 +351,24 @@ ranked: 2026-12-10
 why: Steps build from code to rendered instruction to the engine boundary peak that the template requests but does not execute; subtitle pre-states the peak and only one request is shown rendered.
 fix: Show both requests rendered, draw the engine lane past a solid boundary, and drop the subtitle.
 
-### Compose with a specialist {#sample-compose}
+### Await research when order matters. {#sample-compose}
 
 #### Summary
 
-Catalog sample 36 exposes a researcher to a planner through agents; explicit awaited calls in its TypeScript counterpart illustrate caller-controlled sequencing instead.
+A runnable adaptation of TypeScript catalog sample 36 shares the same typed researcher and planner between optional model-driven delegation and explicit awaited calls. Registering specialists makes them available; awaiting research before passing its result to the planner makes that successful handoff a prerequisite.
 
 #### Keywords
 
-agents, researcher, planner, subagent, delegation, composition, await, sample 36, TypeScript
+agents, researcher, planner, subagent, delegation, composition, await, prerequisite, checked result, sample 36, TypeScript
 
 #### Captions
 
-- What changes when one agent needs help?
-- The planner gets a named researcher. It can delegate while still returning its own structured result.
-- And if I need research to happen before planning, every time?
-- Then make the awaited calls in TypeScript. Delegation is a model choice; sequencing is your code's choice. These small programs are what the fleet ahead writes, runs and checks.
+- Host: The template requests context. Who decides whether a specialist gets called?
+- Builder: Here are the same researcher and planner in both views. Registering them gives the root model a choice of tools, not an obligation to call either one.
+- Host: But what if planning needs the research result?
+- Builder: Follow that result through the explicit await. The researcher must return successfully before its object reaches the planner. If research throws, the sequence stops there.
+- Host: So naming a specialist doesn't make it a prerequisite?
+- Builder: Exactly. Available is not required. Use delegation for optional help, and ordinary TypeScript when that handoff must happen first.
 
 #### Reading
 
@@ -376,11 +378,12 @@ deck
 
 slide-type: code
 analytical-intent: comparison
-narrative-pattern: contrast
-techniques: code-listing
+narrative-pattern: contrast, reveal
+techniques: code-listing, custom:optional-required-handoff
 composition: juxtaposed
 animation: progressive-reveal
-devices: evidence-drill
+devices: highlight, direct-labels, evidence-drill
+continuity: The band keeps runnable catalog code visible; this release contrasts two call sites over identical shared definitions, rather than repeating the previous intent-to-execution boundary.
 
 #### Rank
 
