@@ -578,13 +578,13 @@ devices: annotation, highlight, direct-labels, evidence-drill
 
 #### Rank
 
-total: 78.8
-scores: thesis 2, arc 2, focus 2, encoding 3, evidence 2, voice 3, memorability 3
-fingerprint: 9d11b3b35104
+total: 92.4
+scores: thesis 3, arc 3, focus 2, encoding 3, evidence 3, voice 2, memorability 3
+fingerprint: 1167d1e05ec9
 rubric: 1
 ranked: 2026-12-10
-why: The title's gray conflicts with install failure red; workflow mix changed between periods.
-fix: Anomaly pattern: After the CLI outage, workflow success rose from 10% to 53%.
+why: Daily bars build to the orange install-failure wall at 90 of 124 failures, then a caveated recovery card.
+fix: Cut the peak card to the big number plus one line and keep the Codex explanation in narration.
 
 ### 15 of 16 workflows ran; nobody started the 16th {#inventory}
 
