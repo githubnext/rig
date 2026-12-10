@@ -450,13 +450,13 @@ devices: highlight, direct-labels, perspective, evidence-drill
 
 #### Rank
 
-total: 65.2
-scores: thesis 2, arc 1, focus 1, encoding 3, evidence 2, voice 3, memorability 2
-fingerprint: ca56b2250263
+total: 83.3
+scores: thesis 2, arc 3, focus 2, encoding 3, evidence 3, voice 2, memorability 2
+fingerprint: 75b987627bef
 rubric: 1
 ranked: 2026-12-10
-why: Count-ups momentarily contradict the headline, and four KPIs compete with Repair's outlier.
-fix: Measured chart: Repair accounted for nearly 30% of Rig's 506 workflow runs.
+why: Ranked unit chart builds from fleet to Repair share to its 21 successful runs with labelled evidence; title states volume while the point is busy-is-not-fixed.
+fix: Title the peak, reserve the accent for successful cells, and give captions perspective instead of numbers.
 
 ### Two weeks of grey, then the fleet woke up {#outage}
 
