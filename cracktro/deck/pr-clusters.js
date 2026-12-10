@@ -15,10 +15,12 @@ window.CracktroDeck.slide({
     .pc-side { padding-top: 20px; }
     .pc-number { font: 800 82px/1 var(--display); color: inherit; margin-bottom: 12px; }
     .pc-side p { font-size: 27px; color: #c9d1d9; margin: 0 0 18px; }
-    .pc-units { display: grid; grid-template-columns: repeat(12, 28px); gap: 8px; margin: 10px 0 6px; }
-    .pc-units span { height: 28px; border-radius: 3px; border: 3px solid var(--ac); box-sizing: border-box; }
-    .pc-scale { display: flex; gap: 8px; font-size: 20px; color: #9198a1; margin-bottom: 18px; }
-    .pc-scale span { border-top: 2px solid #9198a1; padding-top: 6px; }
+    .pc-units, .pc-base { display: grid; grid-template-columns: repeat(15, 22px); gap: 6px; margin: 6px 0 16px; }
+    .pc-units span, .pc-base span { height: 22px; border-radius: 3px; border: 3px solid var(--ac); box-sizing: border-box; }
+    .pc-base span { border-color: #9198a1; }
+    .pc-base span.on { background: #9198a1; }
+    .pc-row { font-size: 21px; color: #9198a1; }
+    .pc-row b { color: inherit; }
     .pc[data-step="2"] .pc-note { fill: var(--ac); font-weight: 800; }
     .pc[data-step="2"] .pc-peak { stroke: var(--ac); }
     .pc[data-step="3"] .pc-past { opacity: .4; }
@@ -33,16 +35,15 @@ window.CracktroDeck.slide({
     const counts = fixed.map(r => r[3]);
     const lo = Math.min(...counts), hi = Math.max(...counts);
     const classified = fixed.map(r => r[2]);
-    const ageDays = md => Math.round((Date.parse(DATA.snapshot) - Date.parse(`2026-${md}`)) / 864e5);
-    const oldest = ageDays(w.reports[0][1]);
-    const closed = w.issues - w.open;
+    const judged = key => { const rs = DATA.wf[key].reports; return [rs.filter(r => r[2] !== "pending").length, rs.length]; };
+    const [mine, total] = judged("clusters"), base = [["sampler", "Sample Report"], ["summarizer", "File Summarizer"]].map(([k, n]) => [n, ...judged(k)]);
     const x = n => 160 + n * 48;
     const y = i => 72 + i * 48;
     const labels = [
       `Seven daily reports each cover 49 merged PRs. Dot positions will show cluster counts on a common zero-to-fourteen scale.`,
       `Dot plot: cluster counts for December 1 to 7 are ${counts.join(", ")}. Each dot is one report covering 49 PRs.`,
       `Dot plot: cluster counts ${counts.join(", ")}. The low, December 5 with ${lo} clusters, is highlighted: its report classified only ${Math.min(...classified)} of 49 PRs, while coverage elsewhere ranges up to ${Math.max(...classified)} of 49.`,
-      `Unit chart: twelve empty squares, ${closed} of ${w.issues} report issues closed by the snapshot, one per strategy, filed Nov 25 to Dec 7; the oldest had been open ${oldest} days and the ${fixed.length} charted reports are among them. Cluster counts and coverage are greyed out.`,
+      `Unit charts of adoption verdicts (accepted or rejected) tracked from November 24: PR Clusters ${mine} of ${total} reports, versus ${base.map(([n, j, t]) => `${n} ${j} of ${t}`).join(" and ")}. Cluster counts and coverage are greyed out.`,
     ];
     const coverage = s("g", { class: "pc-layer pc-past", "data-pc-at": 2 },
       fixed.map((r, i) => [
@@ -72,18 +73,22 @@ window.CracktroDeck.slide({
       ]),
       dots, coverage, spread,
     ]);
-    const units = h("div", { class: "pc-units", role: "img", "aria-label": `${closed} of ${w.issues} reports closed` },
-      Array.from({ length: w.issues }, (_, k) => h("span", { class: k < w.open ? "pc-unit-open" : "" })));
+    const cells = (n, of, cls) => h("div", { class: cls, role: "img", "aria-label": `${n} of ${of} with a verdict` },
+      Array.from({ length: of }, (_, k) => h("span", { class: k < n ? "on" : "" })));
     const side = h("div", { class: "pc-side" },
       h("div", { class: "pc-number pc-figure" }),
-      h("div", { class: "pc-layer", "data-pc-at": 3 }, units, h("div", { class: "pc-scale" }, h("span", { style: "width: 172px" }, `oldest: ${oldest} days`), h("span", { style: "width: 244px" }, `${fixed.length} charted, Dec 1-7`))),
-      h("p", { class: "pc-context" }, `${fixed.length} daily reports, Dec 1-7, 2026`)
+      h("p", { class: "pc-context" }),
+      h("div", { class: "pc-layer", "data-pc-at": 3 },
+        cells(mine, total, "pc-units"),
+        h("div", { class: "pc-row" }, "Same tracking, other daily reports:"),
+        base.map(([n, j, t]) => [h("div", { class: "pc-row" }, h("b", {}, n), ` ${j}/${t} judged`), cells(j, t, "pc-base")])
+      )
     );
     const context = [
       "Each row is one daily report, Dec 1-7, 2026. Dots will mark its cluster count.",
       "Each dot is one report's cluster count, on a scale from zero.",
       `clusters across ${fixed.length} reports, with ${Math.min(...classified)}-${Math.max(...classified)} of 49 PRs classified`,
-      `reports closed by the snapshot, one per strategy, Nov 25-Dec 7`,
+      `PR Clusters reports judged: accepted or rejected in gh aw adoption since Nov 24`,
     ];
     const pin = "https://github.com/githubnext/rig/blob/564f52a1111710fa71a2976d47cbeb16abbd38dd/.github/workflows/monthly-pr-clusters.md?plain=1";
     const workflow = evidence({
@@ -102,7 +107,7 @@ window.CracktroDeck.slide({
       h("div", { class: "pc-footer" }, "New strategy daily", workflow, "Report counts and selection limits", reports)
     );
     const el = h("section", { class: "slide ct g-ops" },
-      head("Monthly PR Clusters", ["Twelve reports, up to 13 days old, ", em("none closed")], "A new strategy each morning groups merged PRs and files the top themes."),
+      head("Monthly PR Clusters", ["Sibling reports got verdicts, ", em("these 12 got none")], "A new strategy each morning groups merged PRs and files the top themes."),
       body, measured("gh aw logs + report bodies")
     );
     let step = 0;
@@ -112,9 +117,9 @@ window.CracktroDeck.slide({
         step === 0 ? ["Seven mornings, seven strategies, ", em("49 PRs each")] :
         step === 1 ? ["Equal 49-PR inputs, ", em("a new cluster count daily")] :
         step === 2 ? ["Dec 5's 6 clusters ", em("covered only 26 of 49 PRs")] :
-        [`Twelve reports, up to ${oldest} days old, `, em(closed ? `${closed} closed` : "none closed")]
+        ["Sibling reports got verdicts, ", em(mine ? `${mine} of these ${total} did` : `these ${total} got none`)]
       ));
-      side.querySelector(".pc-figure").textContent = step === 3 ? `${closed}/${w.issues}` : step === 2 ? `${lo}-${hi}` : "";
+      side.querySelector(".pc-figure").textContent = step === 3 ? `${mine}/${total}` : step === 2 ? `${lo}-${hi}` : "";
       side.querySelector(".pc-context").textContent = context[step];
       body.querySelectorAll("[data-pc-at]").forEach(node => {
         node.hidden = Number(node.dataset.pcAt) > step;
@@ -135,7 +140,7 @@ window.CracktroDeck.slide({
       onNext() { if (step === 3) return false; step++; paint(); return true; },
       onPrev() { if (step === 0) return false; step--; paint(); return true; },
       still() { step = 3; paint(); },
-      notes: `What: Daily at 09:00 UTC, Monthly PR Clusters generates a new strategy, learns from JSON rigs in repo-memory, clusters trailing-month merged PRs and files the top themes as a report issue.\nWhy: Compare all seven December 1-7 reports that report 49 merged PRs: clusters ${counts.join(", ")}, classified ${classified.join(", ")} of 49. The range is ${lo}-${hi}; it is not a quality measure or a controlled test of one strategy. Equal input counts alone do not verify identical PR membership.\nWhen: After the reviewer timing story, this raises a different feedback limit: output variety does not select a winner. The next release slide contrasts a tightly bounded agent task. Measured: ${w.runs} runs, ${w.issues} report issues and ${w.open}/${w.issues} open at snapshot ${DATA.snapshot}; historical window ${DATA.window.join(" to ")}. Open status alone does not establish that reports were unread or unevaluated. Evidence retains all twelve report counts, largest themes and the strategy source.`,
+      notes: `What: Daily at 09:00 UTC, Monthly PR Clusters generates a new strategy, learns from JSON rigs in repo-memory, clusters trailing-month merged PRs and files the top themes as a report issue.\nWhy: Compare all seven December 1-7 reports that report 49 merged PRs: clusters ${counts.join(", ")}, classified ${classified.join(", ")} of 49. The range is ${lo}-${hi}; it is not a quality measure or a controlled test of one strategy. Equal input counts alone do not verify identical PR membership.\nWhen: After the reviewer timing story, this raises a different feedback limit: output variety does not select a winner. The next release slide contrasts a tightly bounded agent task. Measured: ${w.runs} runs, ${w.issues} report issues and ${w.open}/${w.issues} open at snapshot ${DATA.snapshot}; historical window ${DATA.window.join(" to ")}. Open status alone does not establish that reports were unread; the adoption verdicts (gh aw logs adoption, tracked from 11-24) show none of the ${total} cluster reports accepted or rejected, while ${base.map(([n, j, t]) => `${n} has ${j}/${t}`).join(" and ")}. Evidence retains all twelve report counts, largest themes and the strategy source.`,
       reading: { blocks: [
         { type: "text", text: labels[3] + " " + labels[2] },
         table("All historical reports (gh aw logs and report bodies)", ["Day", "Merged PRs", "Classified PRs", "Clusters", "Largest cluster"], w.runsByDay.map(r => [r[0], r[1], r[2], r[3], `${r[4][0][0]} (${r[4][0][1]})`])),
