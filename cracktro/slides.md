@@ -105,13 +105,13 @@ devices: highlight, evidence-drill
 
 #### Rank
 
-total: 69.7
-scores: thesis 3, arc 2, focus 2, encoding 2, evidence 2, voice 1, memorability 2
-fingerprint: 7a7ce2ea1133
+total: 80.3
+scores: thesis 3, arc 2, focus 2, encoding 2, evidence 3, voice 3, memorability 2
+fingerprint: c9441f1b0ea0
 rubric: 1
 ranked: 2026-12-10
-why: The file tree and cards repeat information; captions repeat the steps.
-fix: Trace across panels: One skill install gives agents the instructions and runtime.
+why: Clear two-part thesis; flow arc lands on the manual-ships-with-the-machine peak; evidence labelled as a schematic with stated limits.
+fix: Draw review.ts outside the installed folder frame and reveal the provisioning caveat as a separate release step.
 
 ### 13 of 16 workflows install Rig or may edit it {#rig-in-workflows}
 
