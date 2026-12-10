@@ -1312,22 +1312,24 @@ ranked: 2026-12-10
 why: Measured gate outcomes and caveats are well supported, but two dense cases divide attention and lack one dominant peak.
 fix: Data-comic gate sequence: Passing guardrails does not prove useful work.
 
-### A month of agents: 31 outputs kept {#results}
+### 31 of 85 outputs were kept; most rejections were yesterday's reports {#results}
 
 #### Summary
 
-Success rate and acceptance are different questions: a minority of agent outputs were kept, and one workflow used most of the tokens.
+About a third of the agent outputs that adoption tracking saw were kept, most with a person's action on record; most rejections were daily reports superseded by the next day's report, not rejected fixes.
 
 #### Keywords
 
-results, acceptance, adoption, tokens, cost, dashboard, outcomes
+results, acceptance, adoption, kept outputs, rejected reports, human signal, unit chart, outcomes, show evidence
 
 #### Captions
 
-- So what did a month of agents produce?
-- Some outputs kept, many with a person's action on record. Most rejections were reports replaced by the next report.
-- And the spend?
-- Concentrated in one workflow. Success rate and acceptance are not the same question.
+- Host: The guardrails decided what could be published. Of what did get out, which outputs did people actually keep?
+- Builder: Adoption tracking began on November twenty-fourth and saw eighty-five agent outputs. Split by status: thirty-one accepted, thirty-three rejected, fifteen pending, six unknown.
+- Host: Thirty-three rejections sounds like a lot of bad work.
+- Builder: Mostly it isn't. Twenty-six were daily Sample Report and File Summarizer issues, closed as not planned once the next day's report replaced them. Yesterday's digest, not a rejected fix.
+- Host: So what did the fleet keep?
+- Builder: Thirty-one of eighty-five, about a third, and twenty-one of those have a person's action on record. That is the fleet's yield, counted by what people kept rather than by runs.
 
 #### Reading
 
@@ -1337,11 +1339,11 @@ deck
 
 slide-type: data
 analytical-intent: part-to-whole, comparison
-narrative-pattern: overview-to-detail
-techniques: big-number, stacked-bar
-composition: dashboard
-animation: progressive-reveal
-devices: highlight
+narrative-pattern: overview-to-detail, reveal
+techniques: unit-chart
+composition: single
+animation: staged-transition
+devices: direct-labels, annotation, highlight, evidence-drill
 
 #### Rank
 
