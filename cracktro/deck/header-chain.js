@@ -38,19 +38,21 @@ window.CracktroDeck.slide({
       return h("span", {}, label, button);
     };
     const X = 270, UNIT = 100, BAR = 64;
-    const row = (label, value, y, cls, result) => s("g", {},
-      s("text", { x: 0, y: y + 40 }, label),
+    const row = (label, value, y, cls, result, labelNode = s("text", { x: 0, y: y + 40 }, label), countNode = s("text", { class: "hc-count", x: X + w.runs * UNIT + 32, y: y + 44 }, result)) => s("g", {},
+      labelNode,
       s("rect", { class: "hc-track", x: X, y, width: w.runs * UNIT, height: BAR }),
       s("rect", { class: cls, x: X, y, width: value * UNIT, height: BAR }),
-      s("text", { class: "hc-count", x: X + w.runs * UNIT + 32, y: y + 44 }, result)
+      countNode
     );
+    const outcomeLabel = s("text", { x: 0, y: 160 }, "Opened PRs");
+    const outcomeCount = s("text", { class: "hc-count", x: X + w.runs * UNIT + 32, y: 164 }, `${w.prs} of ${w.runs} runs`);
     const chart = s("svg", { class: "hc-chart", viewBox: "0 0 1640 360", role: "img" },
       s("defs", {}, s("pattern", { id: "hc-history", width: 10, height: 10, patternUnits: "userSpaceOnUse" },
         s("path", { d: "M-2,2 L2,-2 M0,10 L10,0 M8,12 L12,8", stroke: "#9198a1", "stroke-width": 2 })
       )),
       row("Recorded runs", w.runs, 10, "hc-context", `${w.runs} runs`),
       s("g", { class: "hc-layer", "data-beat": "1" },
-        row("Opened PRs", w.prs, 120, "hc-result", `${w.prs} of ${w.runs} runs`),
+        row("Opened PRs", w.prs, 120, "hc-result", "", outcomeLabel, outcomeCount),
         s("text", { class: "hc-call hc-noop-summary", x: X + w.prs * UNIT + 24, y: 160 }, `${w.noop} of ${w.runs}: no PR (noop)`)
       ),
       s("g", { class: "hc-layer", "data-beat": "3" },
@@ -96,7 +98,7 @@ window.CracktroDeck.slide({
       `Horizontal funnel, shared count axis from zero to ${w.runs}. ${w.runs} recorded header-updater runs in the measured window. Proposal and merge outcomes are not yet revealed.`,
       `${w.prs} of ${w.runs} runs opened draft PRs; ${w.noop} of ${w.runs} ended in noop. The proposal bar is one third the length of the recorded-runs bar.`,
       `All ${w.merged} of ${w.prs} header PRs merged by the snapshot. The proposal and merge bars have equal lengths. No proposal was lost before merge; this is not a measure of zero-touch review.`,
-      `The opened-PR row now partitions all ${w.runs} runs: ${w.prs} proposals, ${w.absent} hatched noops reporting the previous SHA missing, and ${w.noop - w.absent} solid-grey noops reporting API unchanged. All ${w.merged} of ${w.prs} PRs merged, but ${w.absent} of ${w.noop} noops still need an audit. The proposal rate does not establish that the 10% gate caused every noop.`
+      `The second row is relabelled run outcome and partitions all ${w.runs} runs: ${w.prs} PRs, ${w.absent} hatched noops reporting the previous SHA missing, and ${w.noop - w.absent} solid-grey noops reporting API unchanged. All ${w.merged} of ${w.prs} PRs merged, but ${w.absent} of ${w.noop} noops still need an audit. The proposal rate does not establish that the 10% gate caused every noop.`
     ];
     const titles = [
       "Nine header runs, not nine patches.",
@@ -108,6 +110,8 @@ window.CracktroDeck.slide({
     const paint = () => {
       el.dataset.hcStep = String(step);
       title.textContent = titles[step];
+      outcomeLabel.textContent = step === 3 ? "Run outcome" : "Opened PRs";
+      outcomeCount.textContent = step === 3 ? `${w.prs} PRs · ${w.noop} noops` : `${w.prs} of ${w.runs} runs`;
       body.querySelectorAll("[data-beat]").forEach(node => {
         node.setAttribute("aria-hidden", String(Number(node.dataset.beat) > step));
       });
