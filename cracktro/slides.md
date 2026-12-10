@@ -968,11 +968,11 @@ ranked: 2026-12-10
 why: The headline lists numbers, and three panels compete; the per-sample figure is an average.
 fix: Rescaled big number: The task generator used 69% of fleet tokens to produce 21 merged samples.
 
-### Asked for tools it never had: 6 noops {#rule-miner}
+### The guardrail worked. The improvement loop did not. {#rule-miner}
 
 #### Summary
 
-A lint-rule miner followed instructions that required tools its configuration never exposed, so every successful run ended in a noop.
+A lint-rule miner obeyed its stop-without-evidence guardrail, but reported missing tools kept the improvement loop from producing rules.
 
 #### Keywords
 
@@ -980,10 +980,12 @@ ESLint rule miner, MCP tools, gh CLI, toolset, noop, missing capability
 
 #### Captions
 
-- This agent mines lint rules from failed runs. What happened?
-- Its prompt requires the Actions tools and forbids the gh CLI, and the toolset never exposed those tools. So it stopped every time.
-- Was that a bug in the agent?
-- No, it obeyed exactly. A correct guardrail and a missing capability produce the same silence.
+- What does the expensive sample generator leave behind for another agent to learn from?
+- This miner is meant to turn recurring code mistakes from the Task Generator and Sampler logs into a safely autofixable lint rule. Six of eight runs completed successfully; two hit a CLI-install outage.
+- But every successful run reported that the required Actions tools were missing. The prompt explicitly ruled out the gh fallback.
+- Zero rules: all six successful runs stopped with noop, and none of the eight runs produced a PR. These are the agents' reports, not an independent tool probe.
+- So did the guardrail fail?
+- No. It refused to invent evidence. That is safe behavior, not a working improvement loop. Across these agents, judge the changes that land, not just the runs that finish.
 
 #### Reading
 
@@ -994,10 +996,10 @@ deck
 slide-type: code
 analytical-intent: comparison
 narrative-pattern: contrast
-techniques: code-listing
+techniques: code-listing, unit-chart
 composition: juxtaposed
 animation: progressive-reveal
-devices: evidence-drill
+devices: annotation, direct-labels, evidence-drill
 
 #### Rank
 
