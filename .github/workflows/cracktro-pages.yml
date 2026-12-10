@@ -32,7 +32,7 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          gh skill install githubnext/cracktro skills/cracktro@v0.1.7 \
+          gh skill install githubnext/cracktro skills/cracktro@v0.2.0 \
             --agent universal --scope project --force
       - name: Prepare cracktro
         run: |

@@ -21,14 +21,14 @@ window.CracktroDeck.slide({
     @media (prefers-reduced-motion: reduce) { .rm-n, .rm-mid path, .rm-sum { transition: none; } }
   `,
   build: ({ h, head, em, DATA, measured, table, steps, sfx }) => {
-    const aw = window.CracktroDeck.aw;
+    const { aw, s } = window.CracktroDeck;
     const w = DATA.wf.miner;
     const fsvg = aw.svg(
       { cls: "fm-svg", viewBox: "0 0 760 120", label: "The rule miner's agent, configured with the actions toolset in gh-proxy mode, and its one output: a draft PR of at most 256 bytes." },
-      `<defs>${aw.arrows("rmA")}</defs>` +
-        aw.edges([["rm-e1", "M 330 60 L 560 60", "p", "≤ 256 B", 445, 38]], { prefix: "rmA" }) +
-        aw.agent({ id: "rm-agent", x: 60, y: 60, w: 250, label: "miner", engine: "copilot", evidence: { kind: "yaml", title: "Rule miner: the tools it was given", file: ".github/workflows/rig-eslint-rule-miner.md", first: 22, lines: ["tools:","  github:","    mode: gh-proxy","    toolsets: [actions, repos, pull_requests]","  bash: [\"*\"]","  edit:"], mark: [24,25], note: "The GitHub tools run in gh-proxy mode with the actions toolset.", href: "https://github.com/githubnext/rig/blob/564f52a1111710fa71a2976d47cbeb16abbd38dd/.github/workflows/rig-eslint-rule-miner.md?plain=1#L22-L27" } }) +
-        aw.box({ id: "rm-pr", x: 610, y: 60, icon: "pr", evidence: { kind: "yaml", title: "Rule miner: one small draft PR", file: ".github/workflows/rig-eslint-rule-miner.md", first: 30, lines: ["safe-outputs:","  create-pull-request:","    title-prefix: \"[rig-eslint] \"","    labels: [automation, ai-agent]","    draft: true","    reviewers: [copilot]","    max-patch-size: 256","    max-patch-files: 100","    allowed-files:","      - \"skills/rig/eslint/rules/*.js\"","      - \"skills/rig/eslint/index.js\"","      - \"skills/rig/eslint/lint.js\"","      - \"src/eslint-rules.test.js\"","      - \"src/rig.test.ts\"","      - \"src/**/*\""], mark: [34,36,39], note: "A draft PR of at most 256 bytes, limited to ESLint rule files and tests.", href: "https://github.com/githubnext/rig/blob/564f52a1111710fa71a2976d47cbeb16abbd38dd/.github/workflows/rig-eslint-rule-miner.md?plain=1#L30-L44" } })
+      s("defs", {}, aw.arrows("rmA")),
+      aw.edges([["rm-e1", "M 330 60 L 560 60", "p", "≤ 256 B", 445, 38]], { prefix: "rmA" }),
+      aw.agent({ id: "rm-agent", x: 60, y: 60, w: 250, label: "miner", engine: "copilot", evidence: { kind: "yaml", title: "Rule miner: the tools it was given", file: ".github/workflows/rig-eslint-rule-miner.md", first: 22, lines: ["tools:","  github:","    mode: gh-proxy","    toolsets: [actions, repos, pull_requests]","  bash: [\"*\"]","  edit:"], mark: [24,25], note: "The GitHub tools run in gh-proxy mode with the actions toolset.", href: "https://github.com/githubnext/rig/blob/564f52a1111710fa71a2976d47cbeb16abbd38dd/.github/workflows/rig-eslint-rule-miner.md?plain=1#L22-L27" } }),
+      aw.box({ id: "rm-pr", x: 610, y: 60, icon: "pr", evidence: { kind: "yaml", title: "Rule miner: one small draft PR", file: ".github/workflows/rig-eslint-rule-miner.md", first: 30, lines: ["safe-outputs:","  create-pull-request:","    title-prefix: \"[rig-eslint] \"","    labels: [automation, ai-agent]","    draft: true","    reviewers: [copilot]","    max-patch-size: 256","    max-patch-files: 100","    allowed-files:","      - \"skills/rig/eslint/rules/*.js\"","      - \"skills/rig/eslint/index.js\"","      - \"skills/rig/eslint/lint.js\"","      - \"src/eslint-rules.test.js\"","      - \"src/rig.test.ts\"","      - \"src/**/*\""], mark: [34,36,39], note: "A draft PR of at most 256 bytes, limited to ESLint rule files and tests.", href: "https://github.com/githubnext/rig/blob/564f52a1111710fa71a2976d47cbeb16abbd38dd/.github/workflows/rig-eslint-rule-miner.md?plain=1#L30-L44" } })
     );
     const code = h(
       "div",
@@ -38,8 +38,7 @@ window.CracktroDeck.slide({
       h("pre", { "aria-label": "Prompt excerpt, lines 72 to 74" }, "If ", h("mark", {}, "logs cannot be retrieved"), " … emit `noop`\nand stop without editing files.")
     );
     const N = w.log.length;
-    const mid = h("div", { class: "rm-mid", "aria-hidden": "true" });
-    mid.innerHTML = `<svg viewBox="0 0 120 600" preserveAspectRatio="none">${w.log.map((_, i) => `<path style="--i:${i}" d="M 0 ${240 + (i % 2) * 120} C 60 ${240 + (i % 2) * 120}, 60 ${60 + i * 84}, 120 ${60 + i * 84}"/>`).join("")}</svg>`;
+    const mid = h("div", { class: "rm-mid", "aria-hidden": "true" }, s("svg", { viewBox: "0 0 120 600", preserveAspectRatio: "none" }, w.log.map((_, i) => s("path", { style: `--i:${i}`, d: `M 0 ${240 + (i % 2) * 120} C 60 ${240 + (i % 2) * 120}, 60 ${60 + i * 84}, 120 ${60 + i * 84}` }))));
     const out = h(
       "div",
       { class: "rm-out", role: "list", "aria-label": `${N} noop messages, each saying the Actions MCP tools were not available.` },

@@ -17,7 +17,7 @@ window.CracktroDeck.slide({
     @media (prefers-reduced-motion: reduce) { .gr-row, .gr-foot { transition: none; } }
   `,
   build: ({ h, head, em, DATA, measured, table, steps, sfx, fmt }) => {
-    const aw = window.CracktroDeck.aw;
+    const { aw, s } = window.CracktroDeck;
     const { repair, reviewer, release } = DATA.wf;
     const rel = release.perRun.length;
     const R = [
@@ -63,15 +63,23 @@ window.CracktroDeck.slide({
       },
     ];
     const Y0 = 60, DY = 90, W = 1640;
-    const markup =
-      `<text class="gr-hd" x="140" y="40">RULE</text><text class="gr-hd" x="1180" y="40" text-anchor="end">HELD</text><text class="gr-hd" x="1210" y="40">MEASURED</text>` +
-      R.map(
-        (r, i) =>
-          `<g class="gr-row" id="gr-r${i}"><rect class="gr-rowbg" x="0" y="${Y0 + i * DY}" width="${W}" height="${DY - 10}" rx="12"/>` +
-          aw.box({ id: "gr-b" + i, x: 66, y: Y0 + i * DY + 40, icon: r.icon, evidence: r.ev }) +
-          `<text class="gr-rule" x="140" y="${Y0 + i * DY + 36}">${r.rule}</text><text class="gr-where" x="140" y="${Y0 + i * DY + 64}">${r.where}</text>` +
-          `<text class="gr-n" id="gr-n${i}" x="1180" y="${Y0 + i * DY + 56}">0</text><text class="gr-what" x="1210" y="${Y0 + i * DY + 50}">${r.what}</text></g>`
-      ).join("");
+    const markup = [
+      s("text", { class: "gr-hd", x: 140, y: 40 }, "RULE"),
+      s("text", { class: "gr-hd", x: 1180, y: 40, "text-anchor": "end" }, "HELD"),
+      s("text", { class: "gr-hd", x: 1210, y: 40 }, "MEASURED"),
+      R.map((r, i) =>
+        s(
+          "g",
+          { class: "gr-row", id: `gr-r${i}` },
+          s("rect", { class: "gr-rowbg", x: 0, y: Y0 + i * DY, width: W, height: DY - 10, rx: 12 }),
+          aw.box({ id: "gr-b" + i, x: 66, y: Y0 + i * DY + 40, icon: r.icon, evidence: r.ev }),
+          s("text", { class: "gr-rule", x: 140, y: Y0 + i * DY + 36 }, r.rule),
+          s("text", { class: "gr-where", x: 140, y: Y0 + i * DY + 64 }, r.where),
+          s("text", { class: "gr-n", id: `gr-n${i}`, x: 1180, y: Y0 + i * DY + 56 }, "0"),
+          s("text", { class: "gr-what", x: 1210, y: Y0 + i * DY + 50 }, r.what)
+        )
+      ),
+    ];
     const fsvg = aw.svg({ cls: "fm-svg", viewBox: `0 0 ${W} ${Y0 + R.length * DY}`, label: "Five guardrails and what each stopped: " + R.map(r => `${r.rule}, ${r.n} ${r.what}`).join("; ") + "." }, markup);
     const $ = id => fsvg.querySelector("#" + id);
     const rows = R.map((_, i) => $("gr-r" + i)), nums = R.map((_, i) => $("gr-n" + i));

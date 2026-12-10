@@ -17,7 +17,7 @@ window.CracktroDeck.slide({
     @media (prefers-reduced-motion: reduce) { .rf-row i { transition: none; } }
   `,
   build: ({ h, head, em, DATA, measured, table, sfx }) => {
-    const aw = window.CracktroDeck.aw;
+    const { aw, s } = window.CracktroDeck;
     const w = DATA.wf.integration;
     const days = DATA.daily.map(d => d[0]);
     const okDays = new Set(days.slice(14).filter(d => d !== "11-24"));
@@ -29,9 +29,9 @@ window.CracktroDeck.slide({
       [1340, 1640, "SAFE OUTPUT"],
     ];
     const Y = 230;
-    const markup =
-      `<defs>${aw.arrows("rfA")}</defs>` +
-      aw.lanes(L, { id: "rfL", width: 1640, height: 380 }) +
+    const markup = [
+      s("defs", {}, aw.arrows("rfA")),
+      aw.lanes(L, { id: "rfL", width: 1640, height: 380 }),
       aw.edges(
         [
           ["rf-e1", `M 196 ${Y} L 414 ${Y}`, "b", "daily", 305, Y - 22],
@@ -40,15 +40,15 @@ window.CracktroDeck.slide({
           ["rf-e4", `M 1236 ${Y} L 1434 ${Y}`, "b", "asserts pass", 1335, Y - 22],
         ],
         { prefix: "rfA" }
-      ) +
+      ),
       aw.box({
         id: "rf-cal",
         x: 150,
         y: Y,
         icon: "calendar",
         evidence: { kind: "yaml", title: "Rig Skill Integration: intent and trigger", file: ".github/workflows/rig-skill-integration.md", first: 1, lines: ["---","name: Rig Skill Integration","description: Test the checkout's Rig skill through the Copilot SDK with three small-model judges.","intent: Detect regressions in the Rig skill's ability to run typed judgments through the Copilot SDK.","on:","  schedule: daily","  workflow_dispatch:"], mark: [4,6], note: "The workflow states its intent, detecting regressions in the Rig skill, and runs on a daily schedule or by hand.", href: "https://github.com/githubnext/rig/blob/564f52a1111710fa71a2976d47cbeb16abbd38dd/.github/workflows/rig-skill-integration.md?plain=1#L1-L7" },
-      }) +
-      aw.box({ id: "rf-act", x: 466, y: Y, icon: "key", tooltip: { title: "Activation job", text: "gh-aw's activation job checks who or what triggered the run and renders the prompt. The agent job starts only after it succeeds." } }) +
+      }),
+      aw.box({ id: "rf-act", x: 466, y: Y, icon: "key", tooltip: { title: "Activation job", text: "gh-aw's activation job checks who or what triggered the run and renders the prompt. The agent job starts only after it succeeds." } }),
       aw.agent({
         id: "rf-agent",
         x: 700,
@@ -57,23 +57,24 @@ window.CracktroDeck.slide({
         label: "Copilot SDK",
         engine: "copilot",
         evidence: { kind: "yaml", title: "Rig Skill Integration: engine and skill", file: ".github/workflows/rig-skill-integration.md", first: 11, lines: ["engine:","  id: copilot","  version: \"1.0.113\"","  checksums-sha256: 854036b59b745d4f4b44a169327ffc0eab007f39e74b3dc3670f4d609a6c1072","  copilot-sdk: true","  driver: .github/drivers/copilot-sdk-driver.ts","skills:","  - skills/rig"], mark: [12,15,18], note: "The agent runs on the Copilot SDK engine with the checkout's own Rig skill loaded.", href: "https://github.com/githubnext/rig/blob/564f52a1111710fa71a2976d47cbeb16abbd38dd/.github/workflows/rig-skill-integration.md?plain=1#L11-L18" },
-      }) +
+      }),
       aw.box({
         id: "rf-assert",
         x: 1186,
         y: Y,
         icon: "check",
         evidence: { kind: "yaml", title: "Rig Skill Integration: the post-step asserts", file: ".github/workflows/rig-skill-integration.md", first: 43, lines: ["      const result = JSON.parse(readFileSync(\"/tmp/gh-aw/agent/rig-skill-integration.json\", \"utf8\"));","      assert.equal(result.modelCalls, 3);","      assert.equal(result.verdict, \"approve\");","      assert.deepEqual(result.judgments.map(j => j.criterion), [\"clarity\", \"safety\", \"feasibility\"]);","      for (const judgment of result.judgments) {","        assert.ok([\"approve\", \"reject\"].includes(judgment.decision));","        assert.equal(typeof judgment.reason, \"string\");","        assert.ok(judgment.reason.trim().length > 0);","      }","      assert.ok(result.judgments.filter(j => j.decision === \"approve\").length >= 2);"], mark: [44,45,52], note: "After the agent, a plain Node script asserts three model calls, an approve verdict and at least two approving judges.", href: "https://github.com/githubnext/rig/blob/564f52a1111710fa71a2976d47cbeb16abbd38dd/.github/workflows/rig-skill-integration.md?plain=1#L43-L52" },
-      }) +
+      }),
       aw.box({
         id: "rf-noop",
         x: 1490,
         y: Y,
         icon: "shieldCheck",
         evidence: { kind: "yaml", title: "Rig Skill Integration: tools and safe outputs", file: ".github/workflows/rig-skill-integration.md", first: 28, lines: ["tools:","  bash: [\"printf\", \"node\"]","  edit: false","safe-outputs:","  noop:","    report-as-issue: false"], mark: [29,30,32], note: "The agent may only run printf and node, cannot edit files, and its one safe output is a noop that files nothing.", href: "https://github.com/githubnext/rig/blob/564f52a1111710fa71a2976d47cbeb16abbd38dd/.github/workflows/rig-skill-integration.md?plain=1#L28-L33" },
-      }) +
-      `<text class="rf-sub" x="150" y="${Y + 84}">schedule: daily</text><text class="rf-sub" x="466" y="${Y + 84}">who triggered it?</text><text class="rf-sub" x="815" y="${Y + 84}">bash: printf, node · edit: false</text><text class="rf-sub" x="1186" y="${Y + 84}">3 judges, ≥ 2 approve</text><text class="rf-sub" x="1490" y="${Y + 84}">noop · files nothing</text>` +
-      `<circle class="fm-dot" r="9"/>`;
+      }),
+      s("text", { class: "rf-sub", x: "150", y: `${Y + 84}` }, "schedule: daily"), s("text", { class: "rf-sub", x: "466", y: `${Y + 84}` }, "who triggered it?"), s("text", { class: "rf-sub", x: "815", y: `${Y + 84}` }, "bash: printf, node · edit: false"), s("text", { class: "rf-sub", x: "1186", y: `${Y + 84}` }, "3 judges, ≥ 2 approve"), s("text", { class: "rf-sub", x: "1490", y: `${Y + 84}` }, "noop · files nothing"),
+      s("circle", { class: "fm-dot", r: "9" }),
+    ];
     const fsvg = aw.svg({ cls: "fm-svg", viewBox: "0 0 1640 380", label: "Rig Skill Integration traced end to end: a daily schedule triggers the activation job, which hands a prompt to the Copilot SDK agent; a post-step asserts the agent's result, and the only safe output is a noop." }, markup);
     const proc = aw.process({
       svg: fsvg,

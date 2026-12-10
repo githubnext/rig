@@ -15,15 +15,15 @@ window.CracktroDeck.slide({
     .su-f li span { font-size: 27px; line-height: 1.3; color: #c9d1d9; }
   `,
   build: ({ h, head, em, DATA, measured, table, mtok, fmt }) => {
-    const aw = window.CracktroDeck.aw;
+    const { aw, s } = window.CracktroDeck;
     const w = DATA.wf.summarizer;
     const tracked = w.reports.length;
     const show = w.reports.slice(-8);
     const nodes = aw.svg(
       { cls: "fm-svg", viewBox: "0 0 820 110", label: "Daily Rig File Summarizer: a Copilot agent runs a Rig program that summarizes each source file and files one issue." },
-      `<defs>${aw.arrows("suA")}</defs>` +
-        aw.edges([["su-e", "M 330 55 L 600 55", "p", "create-issue", 465, 34]], { prefix: "suA" }) +
-        aw.agent({ id: "su-agent", x: 50, y: 55, w: 240, label: "per-file Rig", engine: "copilot", tooltip: { title: "One subagent per file", text: "A Rig program gives each TypeScript source file to a file-summarizer subagent through the Copilot SDK, then synthesizes one project summary." } }) +
+      s("defs", {}, aw.arrows("suA")),
+        aw.edges([["su-e", "M 330 55 L 600 55", "p", "create-issue", 465, 34]], { prefix: "suA" }),
+        aw.agent({ id: "su-agent", x: 50, y: 55, w: 240, label: "per-file Rig", engine: "copilot", tooltip: { title: "One subagent per file", text: "A Rig program gives each TypeScript source file to a file-summarizer subagent through the Copilot SDK, then synthesizes one project summary." } }),
         aw.box({ id: "su-issue", x: 650, y: 55, icon: "issue", evidence: { kind: "yaml", title: "Daily Rig File Summarizer: its one safe output", file: ".github/workflows/daily-rig-file-summarizer.md", first: 37, lines: ["safe-outputs:","  create-issue:","    title-prefix: \"[rig-summarizer] \"","    labels: [automation, ai-agent]","    close-older-issues: true","    expires: 7d"], mark: [38,39,41], note: "One issue per run with this prefix. close-older-issues closes the previous summary as not planned when the next one lands.", href: "https://github.com/githubnext/rig/blob/564f52a1111710fa71a2976d47cbeb16abbd38dd/.github/workflows/daily-rig-file-summarizer.md?plain=1#L37-L42" } })
     );
     const fig = h(

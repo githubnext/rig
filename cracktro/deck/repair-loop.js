@@ -20,34 +20,35 @@ window.CracktroDeck.slide({
     @media (prefers-reduced-motion: reduce) { .rl-loop { animation: none !important; } .rl-loop, .rl-n, .rl-why { transition: none; } }
   `,
   build: ({ h, head, em, DATA, measured, table, steps, sfx }) => {
-    const aw = window.CracktroDeck.aw;
+    const { aw, s } = window.CracktroDeck;
     const w = DATA.wf.repair;
     const Y = 190;
     const L = [[0, 300, "SCHEDULE"], [300, 900, "AGENT"], [900, 1260, "SAFE OUTPUTS"], [1260, 1640, "MAINTAINER"]];
-    const markup =
-      `<defs>${aw.arrows("rlA")}</defs>` +
-      aw.lanes(L, { id: "rlL", width: 1640, height: 430 }) +
-      `<path class="rl-loop" d="M 580 ${Y - 48} C 580 40, 150 40, 150 ${Y - 48}"/>` +
-      `<path class="rl-loop" d="M 1034 372 L 150 372 L 150 ${Y + 48}"/>` +
+    const markup = [
+      s("defs", {}, aw.arrows("rlA")),
+      aw.lanes(L, { id: "rlL", width: 1640, height: 430 }),
+      s("path", { class: "rl-loop", d: `M 580 ${Y - 48} C 580 40, 150 40, 150 ${Y - 48}` }),
+      s("path", { class: "rl-loop", d: `M 1034 372 L 150 372 L 150 ${Y + 48}` }),
       aw.edges([
         ["rl-e1", `M 196 ${Y} L 354 ${Y}`, "b", "every 2 h", 275, Y - 22],
         ["rl-e2", `M 446 ${Y} L 534 ${Y}`, "b", "", 490, Y - 22],
         ["rl-e3", `M 802 ${Y} L 1034 ${Y}`, "p", "one repair", 918, Y - 22],
         ["rl-e4m", `M 1126 ${Y} L 1404 ${Y}`, "p", "draft PR", 1265, Y - 22],
         ["rl-e4r", `M 1080 ${Y + 46} L 1080 ${372 - 46}`, "p", "", 1110, 300],
-      ], { prefix: "rlA" }) +
-      aw.box({ id: "rl-cal", x: 150, y: Y, icon: "stopwatch", evidence: { kind: "yaml", title: "Action Failure Repair: every two hours, one PR at a time", file: ".github/workflows/action-failure-repair.md", first: 1, lines: ["---","name: Action Failure Repair","description: Every two hours, repair one recent actionable default-branch Actions failure with at most one open repair PR.","intent: Keep default-branch automation healthy through small, evidence-backed repairs that learn from previous review outcomes.","on:","  schedule:","    - cron: \"0 */2 * * *\"","  workflow_dispatch:","  skip-if-match: 'is:pr is:open \"gh-aw-workflow-id: action-failure-repair\" in:body'"], mark: [3,7,9], note: "A cron every two hours, skipped while any repair PR is open.", href: "https://github.com/githubnext/rig/blob/564f52a1111710fa71a2976d47cbeb16abbd38dd/.github/workflows/action-failure-repair.md?plain=1#L1-L9" } }) +
-      aw.box({ id: "rl-gate", x: 400, y: Y, icon: "lock", tooltip: { title: "One open repair PR at most", text: `skip-if-match skips the run while a repair PR is open; the agent repeats the check and emits noop if one is. ${w.openPrNoop} runs ended in that noop.` } }) +
-      aw.agent({ id: "rl-agent", x: 580, y: Y, w: 220, label: "repair", engine: "copilot", evidence: { kind: "markdown", title: "Action Failure Repair: PR history is the memory", file: ".github/workflows/action-failure-repair.md", first: 80, lines: ["3. Read the five most recently closed repair PRs matching","   `is:pr is:closed \"gh-aw-workflow-id: action-failure-repair\" in:body` (or all","   if fewer), their merged/closed status, and relevant review comments. Learn","   which fixes were accepted or rejected. Do not repeat a rejected fix unless","   new concrete evidence addresses the rejection; explain that evidence.","   This PR history is the memory; do not create persistent memory files."], mark: [80,83,85], note: "Before editing, the agent reads the five most recently closed repair PRs and does not repeat a rejected fix.", href: "https://github.com/githubnext/rig/blob/564f52a1111710fa71a2976d47cbeb16abbd38dd/.github/workflows/action-failure-repair.md?plain=1#L80-L85" } }) +
-      aw.box({ id: "rl-push", x: 1080, y: Y, icon: "branch", evidence: { kind: "yaml", title: "Action Failure Repair: the PR it may push", file: ".github/workflows/action-failure-repair.md", first: 35, lines: ["safe-outputs:","  create-pull-request:","    title-prefix: \"[action-failure-repair] \"","    draft: true","    max: 1","    expires: 7d","    fallback-as-issue: false","    base-branch: ${{ github.event.repository.default_branch }}","    allowed-files: [\"**\"]","    protected-files: allowed","    exclude-lock-yml: true","    excluded-files: [\"*.lock.yml\", \"**/*.lock.yml\"]"], mark: [38,39,40,43,44], note: "Any file, protected files included, one draft at a time, expiring after 7 days. The configuration allows workflow edits; the token that pushes them must also have the workflows permission.", href: "https://github.com/githubnext/rig/blob/564f52a1111710fa71a2976d47cbeb16abbd38dd/.github/workflows/action-failure-repair.md?plain=1#L35-L46" } }) +
-      aw.box({ id: "rl-merge", x: 1450, y: Y, icon: "merge", tooltip: { title: `${w.merged} repairs merged`, text: w.repaired.map(([n, d, what]) => `#${n} (${d}): ${what}`).join("\n") } }) +
-      aw.box({ id: "rl-ref", x: 1080, y: 372, icon: "xCircle", tooltip: { title: "Push refused", text: `${w.publishFail} pushes were rejected with: ${w.refusal}.` } }) +
-      `<text class="rl-sub" x="1450" y="${Y + 76}">human merges</text>` +
-      `<text class="rl-n" x="365" y="112">${w.incomplete} report_incomplete · ${w.permission} cite the workflows permission</text>` +
-      `<text class="rl-n" x="620" y="402">${w.publishFail} pushes refused</text>` +
-      `<text class="rl-n" x="400" y="${Y + 76}">${w.openPrNoop} noop</text>` +
-      `<text class="rl-n g" x="1450" y="${Y - 62}">${w.merged} merged</text>` +
-      `<circle class="fm-dot" r="9"/>`;
+      ], { prefix: "rlA" }),
+      aw.box({ id: "rl-cal", x: 150, y: Y, icon: "stopwatch", evidence: { kind: "yaml", title: "Action Failure Repair: every two hours, one PR at a time", file: ".github/workflows/action-failure-repair.md", first: 1, lines: ["---","name: Action Failure Repair","description: Every two hours, repair one recent actionable default-branch Actions failure with at most one open repair PR.","intent: Keep default-branch automation healthy through small, evidence-backed repairs that learn from previous review outcomes.","on:","  schedule:","    - cron: \"0 */2 * * *\"","  workflow_dispatch:","  skip-if-match: 'is:pr is:open \"gh-aw-workflow-id: action-failure-repair\" in:body'"], mark: [3,7,9], note: "A cron every two hours, skipped while any repair PR is open.", href: "https://github.com/githubnext/rig/blob/564f52a1111710fa71a2976d47cbeb16abbd38dd/.github/workflows/action-failure-repair.md?plain=1#L1-L9" } }),
+      aw.box({ id: "rl-gate", x: 400, y: Y, icon: "lock", tooltip: { title: "One open repair PR at most", text: `skip-if-match skips the run while a repair PR is open; the agent repeats the check and emits noop if one is. ${w.openPrNoop} runs ended in that noop.` } }),
+      aw.agent({ id: "rl-agent", x: 580, y: Y, w: 220, label: "repair", engine: "copilot", evidence: { kind: "markdown", title: "Action Failure Repair: PR history is the memory", file: ".github/workflows/action-failure-repair.md", first: 80, lines: ["3. Read the five most recently closed repair PRs matching","   `is:pr is:closed \"gh-aw-workflow-id: action-failure-repair\" in:body` (or all","   if fewer), their merged/closed status, and relevant review comments. Learn","   which fixes were accepted or rejected. Do not repeat a rejected fix unless","   new concrete evidence addresses the rejection; explain that evidence.","   This PR history is the memory; do not create persistent memory files."], mark: [80,83,85], note: "Before editing, the agent reads the five most recently closed repair PRs and does not repeat a rejected fix.", href: "https://github.com/githubnext/rig/blob/564f52a1111710fa71a2976d47cbeb16abbd38dd/.github/workflows/action-failure-repair.md?plain=1#L80-L85" } }),
+      aw.box({ id: "rl-push", x: 1080, y: Y, icon: "branch", evidence: { kind: "yaml", title: "Action Failure Repair: the PR it may push", file: ".github/workflows/action-failure-repair.md", first: 35, lines: ["safe-outputs:","  create-pull-request:","    title-prefix: \"[action-failure-repair] \"","    draft: true","    max: 1","    expires: 7d","    fallback-as-issue: false","    base-branch: ${{ github.event.repository.default_branch }}","    allowed-files: [\"**\"]","    protected-files: allowed","    exclude-lock-yml: true","    excluded-files: [\"*.lock.yml\", \"**/*.lock.yml\"]"], mark: [38,39,40,43,44], note: "Any file, protected files included, one draft at a time, expiring after 7 days. The configuration allows workflow edits; the token that pushes them must also have the workflows permission.", href: "https://github.com/githubnext/rig/blob/564f52a1111710fa71a2976d47cbeb16abbd38dd/.github/workflows/action-failure-repair.md?plain=1#L35-L46" } }),
+      aw.box({ id: "rl-merge", x: 1450, y: Y, icon: "merge", tooltip: { title: `${w.merged} repairs merged`, text: w.repaired.map(([n, d, what]) => `#${n} (${d}): ${what}`).join("\n") } }),
+      aw.box({ id: "rl-ref", x: 1080, y: 372, icon: "xCircle", tooltip: { title: "Push refused", text: `${w.publishFail} pushes were rejected with: ${w.refusal}.` } }),
+      s("text", { class: "rl-sub", x: "1450", y: `${Y + 76}` }, "human merges"),
+      s("text", { class: "rl-n", x: "365", y: "112" }, `${w.incomplete} report_incomplete · ${w.permission} cite the workflows permission`),
+      s("text", { class: "rl-n", x: "620", y: "402" }, `${w.publishFail} pushes refused`),
+      s("text", { class: "rl-n", x: "400", y: `${Y + 76}` }, `${w.openPrNoop} noop`),
+      s("text", { class: "rl-n g", x: "1450", y: `${Y - 62}` }, `${w.merged} merged`),
+      s("circle", { class: "fm-dot", r: "9" }),
+    ];
     const fsvg = aw.svg({ cls: "fm-svg", viewBox: "0 0 1640 430", label: `Action Failure Repair as a loop: every two hours a gate checks for an open repair PR, the Copilot agent picks one failure and pushes a fix through safe outputs, and a maintainer merges it. Of ${w.runs} runs, ${w.incomplete} reported incomplete and went round again, ${w.publishFail} pushes were refused, and ${w.merged} repairs merged.` }, markup);
     const merged = c => c % 6 === 5;
     const proc = aw.process({

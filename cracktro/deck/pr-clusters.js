@@ -21,24 +21,25 @@ window.CracktroDeck.slide({
     @media (prefers-reduced-motion: reduce) { .pc-strip { transition: none; } }
   `,
   build: ({ h, head, em, DATA, measured, table, steps, sfx }) => {
-    const aw = window.CracktroDeck.aw;
+    const { aw, s } = window.CracktroDeck;
     const w = DATA.wf.clusters;
     const R = w.runsByDay;
     const fixed = R.filter(r => r[1] === 49);
     const kMin = Math.min(...fixed.map(r => r[3])), kMax = Math.max(...fixed.map(r => r[3]));
     const N = Math.max(...R.map(r => r[1]));
     const HUB = [200, 250], AG = [520, 250], BX = [900, 1060, 1220, 1380, 1540], BY = 360, S = 17;
-    const markup =
-      `<defs>${aw.arrows("pcA")}</defs>` +
-      aw.edges([["pc-e1", `M 246 250 L 420 250`, "b", "", 0, 0]], { prefix: "pcA" }) +
-      aw.box({ id: "pc-hub", x: HUB[0], y: HUB[1], icon: "merge", evidence: { kind: "yaml", title: "Monthly PR Clusters: daily at 09:00", file: ".github/workflows/monthly-pr-clusters.md", first: 9, lines: ["on:","  schedule:","    - cron: \"0 9 * * *\"","  workflow_dispatch:"], mark: [11], note: "A monthly report on a daily cron. Each run collects the PRs merged in the trailing month.", href: "https://github.com/githubnext/rig/blob/564f52a1111710fa71a2976d47cbeb16abbd38dd/.github/workflows/monthly-pr-clusters.md?plain=1#L9-L12" } }) +
-      aw.agent({ id: "pc-agent", x: AG[0], y: AG[1], w: 200, label: "pr-clusters", engine: "copilot", evidence: { kind: "yaml", title: "Monthly PR Clusters: a new strategy every run", file: ".github/workflows/monthly-pr-clusters.md", first: 3, lines: ["description: >","  Generate and run a new Rig strategy to cluster PRs merged in the trailing","  calendar month, learn from rigs in repo-memory, and report the top three clusters.","intent: >","  Help maintainers understand the dominant themes in recently merged work while","  exploring different, reproducible clustering strategies."], mark: [4,5,8], note: "The intent asks for a new Rig strategy each run, learning from earlier ones in repo-memory.", href: "https://github.com/githubnext/rig/blob/564f52a1111710fa71a2976d47cbeb16abbd38dd/.github/workflows/monthly-pr-clusters.md?plain=1#L3-L8" } }) +
-      aw.box({ id: "pc-mem", x: AG[0], y: 410, icon: "repo", evidence: { kind: "yaml", title: "Monthly PR Clusters: strategies kept in repo-memory", file: ".github/workflows/monthly-pr-clusters.md", first: 42, lines: ["  repo-memory:","    - id: pr-cluster-rigs","      branch-name: memory/pr-cluster-rigs","      file-glob: [\"*.json\"]","      allowed-extensions: [\".json\"]","      max-file-size: 131072","      max-file-count: 1000","      max-patch-size: 262144"], mark: [43,44,45], note: "Earlier rigs are JSON files on the memory/pr-cluster-rigs branch.", href: "https://github.com/githubnext/rig/blob/564f52a1111710fa71a2976d47cbeb16abbd38dd/.github/workflows/monthly-pr-clusters.md?plain=1#L42-L49" } }) +
-      `<text class="pc-day" id="pc-day" x="760" y="70"></text>` +
-      `<text class="pc-meta" id="pc-meta" x="900" y="70"></text>` +
-      `<text class="pc-top" id="pc-top" x="760" y="112"></text>` +
-      BX.map((x, i) => `<text class="pc-bl" x="${x}" y="${BY + 34}">${["#1", "#2", "#3", "other", "unclassified"][i]}</text><text class="pc-bn" id="pc-bn${i}" x="${x}" y="${BY + 70}"></text>`).join("") +
-      Array.from({ length: N }, (_, i) => `<circle class="pc-d" id="pc-d${i}" r="7" cx="${HUB[0]}" cy="${HUB[1]}"/>`).join("");
+    const markup = [
+      s("defs", {}, aw.arrows("pcA")),
+      aw.edges([["pc-e1", `M 246 250 L 420 250`, "b", "", 0, 0]], { prefix: "pcA" }),
+      aw.box({ id: "pc-hub", x: HUB[0], y: HUB[1], icon: "merge", evidence: { kind: "yaml", title: "Monthly PR Clusters: daily at 09:00", file: ".github/workflows/monthly-pr-clusters.md", first: 9, lines: ["on:","  schedule:","    - cron: \"0 9 * * *\"","  workflow_dispatch:"], mark: [11], note: "A monthly report on a daily cron. Each run collects the PRs merged in the trailing month.", href: "https://github.com/githubnext/rig/blob/564f52a1111710fa71a2976d47cbeb16abbd38dd/.github/workflows/monthly-pr-clusters.md?plain=1#L9-L12" } }),
+      aw.agent({ id: "pc-agent", x: AG[0], y: AG[1], w: 200, label: "pr-clusters", engine: "copilot", evidence: { kind: "yaml", title: "Monthly PR Clusters: a new strategy every run", file: ".github/workflows/monthly-pr-clusters.md", first: 3, lines: ["description: >","  Generate and run a new Rig strategy to cluster PRs merged in the trailing","  calendar month, learn from rigs in repo-memory, and report the top three clusters.","intent: >","  Help maintainers understand the dominant themes in recently merged work while","  exploring different, reproducible clustering strategies."], mark: [4,5,8], note: "The intent asks for a new Rig strategy each run, learning from earlier ones in repo-memory.", href: "https://github.com/githubnext/rig/blob/564f52a1111710fa71a2976d47cbeb16abbd38dd/.github/workflows/monthly-pr-clusters.md?plain=1#L3-L8" } }),
+      aw.box({ id: "pc-mem", x: AG[0], y: 410, icon: "repo", evidence: { kind: "yaml", title: "Monthly PR Clusters: strategies kept in repo-memory", file: ".github/workflows/monthly-pr-clusters.md", first: 42, lines: ["  repo-memory:","    - id: pr-cluster-rigs","      branch-name: memory/pr-cluster-rigs","      file-glob: [\"*.json\"]","      allowed-extensions: [\".json\"]","      max-file-size: 131072","      max-file-count: 1000","      max-patch-size: 262144"], mark: [43,44,45], note: "Earlier rigs are JSON files on the memory/pr-cluster-rigs branch.", href: "https://github.com/githubnext/rig/blob/564f52a1111710fa71a2976d47cbeb16abbd38dd/.github/workflows/monthly-pr-clusters.md?plain=1#L42-L49" } }),
+      s("text", { class: "pc-day", id: "pc-day", x: 760, y: 70 }),
+      s("text", { class: "pc-meta", id: "pc-meta", x: 900, y: 70 }),
+      s("text", { class: "pc-top", id: "pc-top", x: 760, y: 112 }),
+      BX.map((x, i) => [s("text", { class: "pc-bl", x, y: BY + 34 }, ["#1", "#2", "#3", "other", "unclassified"][i]), s("text", { class: "pc-bn", id: `pc-bn${i}`, x, y: BY + 70 })]),
+      Array.from({ length: N }, (_, i) => s("circle", { class: "pc-d", id: `pc-d${i}`, r: 7, cx: HUB[0], cy: HUB[1] })),
+    ];
     const fsvg = aw.svg({ cls: "fm-svg", viewBox: "0 0 1640 440", label: `Monthly PR Clusters routes the PRs merged in the trailing month into clusters, a new strategy each run. From December 1 to 7 the same 49 PRs went into between ${kMin} and ${kMax} clusters, and the largest cluster changed from day to day.` }, markup);
     const $ = id => fsvg.querySelector("#" + id);
     const dots = Array.from({ length: N }, (_, i) => $("pc-d" + i));

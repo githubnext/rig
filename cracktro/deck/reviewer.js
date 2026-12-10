@@ -25,30 +25,31 @@ window.CracktroDeck.slide({
     @media (prefers-reduced-motion: reduce) { .rv-out, .rv-pk { transition: none; } }
   `,
   build: ({ h, head, em, DATA, measured, table, steps, sfx }) => {
-    const aw = window.CracktroDeck.aw;
+    const { aw, s } = window.CracktroDeck;
     const w = DATA.wf.reviewer;
     const MAX = 13, AX0 = 120, AX1 = 1520, AY = 372;
     const ax = m => AX0 + (AX1 - AX0) * (m / MAX);
     const PK = [0, 1, 2, 3];
-    const ticks = Array.from({ length: MAX + 1 }, (_, m) => `<text class="rv-tk" x="${ax(m)}" y="${AY + 26}">${m}</text>`).join("");
-    const markup =
-      `<rect class="rv-zone" x="20" y="20" width="620" height="290" rx="16"/>` +
-      `<text class="rv-cap" x="44" y="54">SANDBOX · contents: read · pull-requests: read</text>` +
-      `<rect class="rv-wall" x="680" y="20" width="200" height="290" rx="16"/>` +
-      `<text class="rv-cap" x="780" y="54" text-anchor="middle">SAFE OUTPUTS</text>` +
-      `<rect class="rv-zone" x="920" y="20" width="700" height="290" rx="16"/>` +
-      `<text class="rv-cap" x="944" y="54">PULL REQUEST</text>` +
-      aw.agent({ id: "rv-agent", x: 230, y: 180, w: 220, label: "reviewer", engine: "copilot", evidence: { kind: "yaml", title: "Matt Pocock Skills Reviewer: read-only, on ready for review", file: ".github/workflows/mattpocock-skills-reviewer.md", first: 5, lines: ["on:","  pull_request:","    types: [ready_for_review]","  slash_command:","    strategy: centralized","    name: matt","    events: [pull_request_comment, pull_request_review_comment]","permissions:","  contents: read","  pull-requests: read","  copilot-requests: write","engine:","  id: copilot","  version: \"1.0.103\"","  max-continuations: 6","env:","  NPM_CONFIG_MIN_RELEASE_AGE: \"3\"","imports:","  - uses: shared/pr-review-base.md","    with:","      min-integrity: approved","skills:","  - mattpocock/skills/skills/engineering/diagnosing-bugs@6fd947921b935b7e1e69293a200400f0fdd5c15f","  - mattpocock/skills/skills/engineering/tdd@6fd947921b935b7e1e69293a200400f0fdd5c15f","  - mattpocock/skills/skills/engineering/codebase-design@6fd947921b935b7e1e69293a200400f0fdd5c15f","  - mattpocock/skills/skills/engineering/improve-codebase-architecture@6fd947921b935b7e1e69293a200400f0fdd5c15f","  - mattpocock/skills/skills/engineering/grill-with-docs@6fd947921b935b7e1e69293a200400f0fdd5c15f"], mark: [7,13,14,27], note: "Triggered when a PR is marked ready for review, with read-only repository and PR permissions and five engineering skills.", href: "https://github.com/githubnext/rig/blob/564f52a1111710fa71a2976d47cbeb16abbd38dd/.github/workflows/mattpocock-skills-reviewer.md?plain=1#L5-L31" } }) +
-      aw.box({ id: "rv-wallbox", x: 780, y: 180, icon: "shieldCheck", evidence: { kind: "yaml", title: "Matt Pocock Skills Reviewer: what may cross the boundary", file: ".github/workflows/mattpocock-skills-reviewer.md", first: 57, lines: ["safe-outputs:","  add-comment:","    hide-older-comments: true","    max: 1","  create-pull-request-review-comment:","    max: 10","  submit-pull-request-review:","    max: 1"], mark: [61,62,63,64], note: "Up to ten line comments and one review per run. The safe-outputs job posts them, after checking the PR is still the one that triggered the run.", href: "https://github.com/githubnext/rig/blob/564f52a1111710fa71a2976d47cbeb16abbd38dd/.github/workflows/mattpocock-skills-reviewer.md?plain=1#L57-L64" } }) +
-      aw.box({ id: "rv-pr", x: 1100, y: 180, icon: "pr", tooltip: { title: `${w.mergedWithin90s} of ${w.runs} PRs closed within 90 s`, text: "Most PRs it was asked to review were marked ready and merged in the same minute." } }) +
-      aw.box({ id: "rv-human", x: 1460, y: 180, icon: "person", tooltip: { title: "The merge button", text: "Each review run starts on ready_for_review. The merge usually follows seconds later." } }) +
-      `<text class="rv-state" id="rv-state" x="1100" y="262">OPEN</text>` +
-      `<text class="rv-clock" id="rv-clock" x="1280" y="120">0:00</text>` +
-      PK.map(i => `<rect class="rv-pk" id="rv-pk${i}" x="0" y="0" width="34" height="22" rx="5"/>`).join("") +
-      `<line class="rv-ax" x1="${AX0}" y1="${AY}" x2="${AX1}" y2="${AY}"/>` + ticks +
-      `<text class="rv-tk" x="${AX1 + 60}" y="${AY + 26}">min</text>` +
-      `<text class="rv-mk" x="${ax(0.1) + 40}" y="${AY - 14}" fill="#ab7df8">merged</text>` +
-      `<text class="rv-mk" x="${ax(w.reviewMinutes)}" y="${AY - 14}" fill="#58a6ff">review ready · ${w.reviewMinutes} min</text>`;
+    const ticks = Array.from({ length: MAX + 1 }, (_, m) => s("text", { class: "rv-tk", x: `${ax(m)}`, y: `${AY + 26}` }, `${m}`));
+    const markup = [
+      s("rect", { class: "rv-zone", x: "20", y: "20", width: "620", height: "290", rx: "16" }),
+      s("text", { class: "rv-cap", x: "44", y: "54" }, "SANDBOX · contents: read · pull-requests: read"),
+      s("rect", { class: "rv-wall", x: "680", y: "20", width: "200", height: "290", rx: "16" }),
+      s("text", { class: "rv-cap", x: "780", y: "54", "text-anchor": "middle" }, "SAFE OUTPUTS"),
+      s("rect", { class: "rv-zone", x: "920", y: "20", width: "700", height: "290", rx: "16" }),
+      s("text", { class: "rv-cap", x: "944", y: "54" }, "PULL REQUEST"),
+      aw.agent({ id: "rv-agent", x: 230, y: 180, w: 220, label: "reviewer", engine: "copilot", evidence: { kind: "yaml", title: "Matt Pocock Skills Reviewer: read-only, on ready for review", file: ".github/workflows/mattpocock-skills-reviewer.md", first: 5, lines: ["on:","  pull_request:","    types: [ready_for_review]","  slash_command:","    strategy: centralized","    name: matt","    events: [pull_request_comment, pull_request_review_comment]","permissions:","  contents: read","  pull-requests: read","  copilot-requests: write","engine:","  id: copilot","  version: \"1.0.103\"","  max-continuations: 6","env:","  NPM_CONFIG_MIN_RELEASE_AGE: \"3\"","imports:","  - uses: shared/pr-review-base.md","    with:","      min-integrity: approved","skills:","  - mattpocock/skills/skills/engineering/diagnosing-bugs@6fd947921b935b7e1e69293a200400f0fdd5c15f","  - mattpocock/skills/skills/engineering/tdd@6fd947921b935b7e1e69293a200400f0fdd5c15f","  - mattpocock/skills/skills/engineering/codebase-design@6fd947921b935b7e1e69293a200400f0fdd5c15f","  - mattpocock/skills/skills/engineering/improve-codebase-architecture@6fd947921b935b7e1e69293a200400f0fdd5c15f","  - mattpocock/skills/skills/engineering/grill-with-docs@6fd947921b935b7e1e69293a200400f0fdd5c15f"], mark: [7,13,14,27], note: "Triggered when a PR is marked ready for review, with read-only repository and PR permissions and five engineering skills.", href: "https://github.com/githubnext/rig/blob/564f52a1111710fa71a2976d47cbeb16abbd38dd/.github/workflows/mattpocock-skills-reviewer.md?plain=1#L5-L31" } }),
+      aw.box({ id: "rv-wallbox", x: 780, y: 180, icon: "shieldCheck", evidence: { kind: "yaml", title: "Matt Pocock Skills Reviewer: what may cross the boundary", file: ".github/workflows/mattpocock-skills-reviewer.md", first: 57, lines: ["safe-outputs:","  add-comment:","    hide-older-comments: true","    max: 1","  create-pull-request-review-comment:","    max: 10","  submit-pull-request-review:","    max: 1"], mark: [61,62,63,64], note: "Up to ten line comments and one review per run. The safe-outputs job posts them, after checking the PR is still the one that triggered the run.", href: "https://github.com/githubnext/rig/blob/564f52a1111710fa71a2976d47cbeb16abbd38dd/.github/workflows/mattpocock-skills-reviewer.md?plain=1#L57-L64" } }),
+      aw.box({ id: "rv-pr", x: 1100, y: 180, icon: "pr", tooltip: { title: `${w.mergedWithin90s} of ${w.runs} PRs closed within 90 s`, text: "Most PRs it was asked to review were marked ready and merged in the same minute." } }),
+      aw.box({ id: "rv-human", x: 1460, y: 180, icon: "person", tooltip: { title: "The merge button", text: "Each review run starts on ready_for_review. The merge usually follows seconds later." } }),
+      s("text", { class: "rv-state", id: "rv-state", x: "1100", y: "262" }, "OPEN"),
+      s("text", { class: "rv-clock", id: "rv-clock", x: "1280", y: "120" }, "0:00"),
+      PK.map(i => s("rect", { class: "rv-pk", id: `rv-pk${i}`, x: "0", y: "0", width: "34", height: "22", rx: "5" })),
+      s("line", { class: "rv-ax", x1: `${AX0}`, y1: `${AY}`, x2: `${AX1}`, y2: `${AY}` }), ticks,
+      s("text", { class: "rv-tk", x: `${AX1 + 60}`, y: `${AY + 26}` }, "min"),
+      s("text", { class: "rv-mk", x: `${ax(0.1) + 40}`, y: `${AY - 14}`, fill: "#ab7df8" }, "merged"),
+      s("text", { class: "rv-mk", x: `${ax(w.reviewMinutes)}`, y: `${AY - 14}`, fill: "#58a6ff" }, `review ready · ${w.reviewMinutes} min`),
+    ];
     const fsvg = aw.svg({ cls: "fm-svg", viewBox: "0 0 1640 410", label: `The Matt Pocock Skills Reviewer writes its review inside a read-only sandbox. The median run takes ${w.reviewMinutes} minutes; the pull request it reviews has usually merged within seconds, so the safe-outputs job drops the review as obsolete. ${w.skipped} of ${w.ran} reviews were dropped this way; ${w.landed.length} landed.` }, markup);
     const $ = id => fsvg.querySelector("#" + id);
     const pks = PK.map(i => $("rv-pk" + i)), clock = $("rv-clock"), state = $("rv-state");

@@ -29,7 +29,7 @@ window.CracktroDeck.slide({
     @media (prefers-reduced-motion: reduce) { .cc2-ch *, .cc2 .fm-svg { transition: none !important; } }
   `,
   build: ({ h, head, em, DATA, measured, table, steps, sfx }) => {
-    const aw = window.CracktroDeck.aw;
+    const { aw, s } = window.CracktroDeck;
     const w = DATA.wf.claude;
     const opened = { 927: "11-24", 941: "11-25", 955: "11-25", 965: "11-26", 973: "11-27", 981: "11-28", 990: "11-29", 1012: "12-01" };
     const days = DATA.daily.map(d => d[0]).slice(12);
@@ -37,11 +37,11 @@ window.CracktroDeck.slide({
     const X0 = 70, DW = 84, BASE = 300, K = 7.5;
     const xOf = d => X0 + days.indexOf(d) * DW;
     const slot = {};
-    let svg = "";
+    const svg = [];
     days.forEach((d, i) => {
       const c = w.days[first + i];
-      svg += `<rect class="day ${c === "+" ? "ok" : c === "-" ? "out" : ""}" x="${X0 + i * DW + 4}" y="${BASE + 12}" width="${DW - 8}" height="20" rx="4"/>`;
-      if (i % 2 === 0 || i === days.length - 1) svg += `<text class="d" x="${X0 + i * DW + DW / 2}" y="${BASE + 58}">${d}</text>`;
+      svg.push(s("rect", { class: `day ${c === "+" ? "ok" : c === "-" ? "out" : ""}`, x: X0 + i * DW + 4, y: BASE + 12, width: DW - 8, height: 20, rx: 4 }));
+      if (i % 2 === 0 || i === days.length - 1) svg.push(s("text", { class: "d", x: X0 + i * DW + DW / 2, y: BASE + 58 }, d));
     });
     const perDay = {};
     w.pr.forEach(([n]) => (perDay[opened[n]] = (perDay[opened[n]] || 0) + 1));
@@ -51,30 +51,39 @@ window.CracktroDeck.slide({
       const bw = 30, x = xOf(d) + 8 + k * (bw + 6);
       const pair = perDay[d] > 1, tx = pair ? (k ? x : x + bw) : x + bw / 2, ta = pair ? (k ? " as" : " ae") : "";
       const ha = a * K, hd = del * K;
-      svg += `<g style="--i:${i}"><rect class="bar add" x="${x}" y="${BASE - ha - hd}" width="${bw}" height="${ha}" rx="3"/><rect class="bar del" x="${x}" y="${BASE - hd}" width="${bw}" height="${hd}" rx="3"/>` +
-        `<text class="num${ta}" x="${tx}" y="${BASE - ha - hd - 30}">#${n}</text><text class="num${ta}" style="font-size:16px;fill:#9198a1" x="${tx}" y="${BASE - ha - hd - 10}">+${a}/−${del}</text>` +
-        (hrs < 100 ? `<text class="hrs${ta}" x="${tx}" y="${BASE + 88}" style="--i:${i}">${hrs}h</text>` : "") + `</g>`;
+      svg.push(
+        s(
+          "g",
+          { style: `--i:${i}` },
+          s("rect", { class: "bar add", x, y: BASE - ha - hd, width: bw, height: ha, rx: 3 }),
+          s("rect", { class: "bar del", x, y: BASE - hd, width: bw, height: hd, rx: 3 }),
+          s("text", { class: `num${ta}`, x: tx, y: BASE - ha - hd - 30 }, `#${n}`),
+          s("text", { class: `num${ta}`, style: "font-size:16px;fill:#9198a1", x: tx, y: BASE - ha - hd - 10 }, `+${a}/−${del}`),
+          hrs < 100 ? s("text", { class: `hrs${ta}`, x: tx, y: BASE + 88, style: `--i:${i}` }, `${hrs}h`) : null
+        )
+      );
     });
     const o = xOf("12-01") + 8, end = X0 + days.length * DW;
-    svg += `<rect class="open" x="${o}" y="${BASE - 18}" width="${end - o}" height="12" rx="6"/>` +
-      `<rect class="gap" x="${xOf("12-02") + 2}" y="40" width="${end - xOf("12-02") - 4}" height="${BASE - 30}" rx="10"/>` +
-      `<text class="gl" x="${(xOf("12-02") + end) / 2}" y="120" text-anchor="middle">#1012 open ${Math.round(w.pr[7][3])} h</text>` +
-      `<text class="gl" x="${(xOf("12-02") + end) / 2}" y="152" text-anchor="middle" style="font-size:18px;fill:#d29922">0 runs for 6 days</text>` +
-      `<text x="${X0}" y="${BASE + 88}" style="font-size:15px">merge</text>`;
-    const chart = h("div", { role: "img", "aria-label": `Bars for ${w.merged} merged compatibility PRs between November 24 and December 1, each a few dozen lines; all but the last merged within 4 hours. The last, #1012, stayed open 152 hours and no run happened for the next six days.` });
-    chart.innerHTML = `<svg class="cc2-ch" viewBox="0 0 ${end + 20} 400" aria-hidden="true">${svg}</svg>`;
+    svg.push(
+      s("rect", { class: "open", x: o, y: BASE - 18, width: end - o, height: 12, rx: 6 }),
+      s("rect", { class: "gap", x: xOf("12-02") + 2, y: 40, width: end - xOf("12-02") - 4, height: BASE - 30, rx: 10 }),
+      s("text", { class: "gl", x: (xOf("12-02") + end) / 2, y: 120, "text-anchor": "middle" }, `#1012 open ${Math.round(w.pr[7][3])} h`),
+      s("text", { class: "gl", x: (xOf("12-02") + end) / 2, y: 152, "text-anchor": "middle", style: "font-size:18px;fill:#d29922" }, "0 runs for 6 days"),
+      s("text", { x: X0, y: BASE + 88, style: "font-size:15px" }, "merge")
+    );
+    const chart = h("div", { role: "img", "aria-label": `Bars for ${w.merged} merged compatibility PRs between November 24 and December 1, each a few dozen lines; all but the last merged within 4 hours. The last, #1012, stayed open 152 hours and no run happened for the next six days.` }, s("svg", { class: "cc2-ch", viewBox: `0 0 ${end + 20} 400`, "aria-hidden": "true" }, svg));
     const fsvg = aw.svg(
       { cls: "fm-svg", viewBox: "0 0 1640 130", label: "Daily schedule, then a skip-if-match gate on any open rig-claude PR, then the Copilot agent, then one draft PR." },
-      `<defs>${aw.arrows("clcA")}</defs>` +
-        aw.edges([
-          ["clc-e1", "M 196 65 L 480 65", "b", "daily", 338, 44],
-          ["clc-e2", "M 582 65 L 860 65", "b", "no open PR", 721, 44],
-          ["clc-e3", "M 1100 65 L 1380 65", "p", "≤ 4096 B, 40 files", 1240, 44],
-        ], { prefix: "clcA" }) +
-        aw.box({ id: "clc-cal", x: 150, y: 65, icon: "calendar", tooltip: { title: "Daily schedule", text: "The workflow is scheduled once a day and can also be started by hand." } }) +
-        aw.box({ id: "clc-gate", x: 531, y: 65, icon: "lock", evidence: { kind: "yaml", title: "Claude compat: the open-PR gate", file: ".github/workflows/daily-rig-claude-compat.md", first: 7, lines: ["on:","  schedule: daily","  workflow_dispatch:","  skip-if-match: 'is:pr is:open in:title \"[rig-claude]\"'"], mark: [8,10], note: "skip-if-match stops the run while any open PR carries the [rig-claude] title prefix, so only one patch is ever in review.", href: "https://github.com/githubnext/rig/blob/564f52a1111710fa71a2976d47cbeb16abbd38dd/.github/workflows/daily-rig-claude-compat.md?plain=1#L7-L10" } }) +
-        aw.agent({ id: "clc-agent", x: 900, y: 65, w: 180, label: "audit + patch", engine: "copilot", tooltip: { title: "One improvement per day", text: "The agent audits Rig's APIs, docs and samples against Claude dynamic-workflow patterns and applies one high-confidence compatibility change." } }) +
-        aw.box({ id: "clc-pr", x: 1430, y: 65, icon: "pr", evidence: { kind: "yaml", title: "Claude compat: the draft PR it may open", file: ".github/workflows/daily-rig-claude-compat.md", first: 39, lines: ["safe-outputs:","  create-pull-request:","    title-prefix: \"[rig-claude] \"","    labels: [automation, ai-agent]","    draft: true","    reviewers: [copilot]","    max-patch-size: 4096","    max-patch-files: 40","    allowed-files:","      - \"README.md\"","      - \"skills/rig/SKILL.md\"","      - \"skills/rig/*.md\""], mark: [43,45,46,47], note: "A draft PR of at most 4096 bytes across 40 files, limited to Rig docs, samples, rig.ts, the Anthropic engine and their tests.", href: "https://github.com/githubnext/rig/blob/564f52a1111710fa71a2976d47cbeb16abbd38dd/.github/workflows/daily-rig-claude-compat.md?plain=1#L39-L50" } })
+      s("defs", {}, aw.arrows("clcA")),
+      aw.edges([
+        ["clc-e1", "M 196 65 L 480 65", "b", "daily", 338, 44],
+        ["clc-e2", "M 582 65 L 860 65", "b", "no open PR", 721, 44],
+        ["clc-e3", "M 1100 65 L 1380 65", "p", "≤ 4096 B, 40 files", 1240, 44],
+      ], { prefix: "clcA" }),
+      aw.box({ id: "clc-cal", x: 150, y: 65, icon: "calendar", tooltip: { title: "Daily schedule", text: "The workflow is scheduled once a day and can also be started by hand." } }),
+      aw.box({ id: "clc-gate", x: 531, y: 65, icon: "lock", evidence: { kind: "yaml", title: "Claude compat: the open-PR gate", file: ".github/workflows/daily-rig-claude-compat.md", first: 7, lines: ["on:","  schedule: daily","  workflow_dispatch:","  skip-if-match: 'is:pr is:open in:title \"[rig-claude]\"'"], mark: [8,10], note: "skip-if-match stops the run while any open PR carries the [rig-claude] title prefix, so only one patch is ever in review.", href: "https://github.com/githubnext/rig/blob/564f52a1111710fa71a2976d47cbeb16abbd38dd/.github/workflows/daily-rig-claude-compat.md?plain=1#L7-L10" } }),
+      aw.agent({ id: "clc-agent", x: 900, y: 65, w: 180, label: "audit + patch", engine: "copilot", tooltip: { title: "One improvement per day", text: "The agent audits Rig's APIs, docs and samples against Claude dynamic-workflow patterns and applies one high-confidence compatibility change." } }),
+      aw.box({ id: "clc-pr", x: 1430, y: 65, icon: "pr", evidence: { kind: "yaml", title: "Claude compat: the draft PR it may open", file: ".github/workflows/daily-rig-claude-compat.md", first: 39, lines: ["safe-outputs:","  create-pull-request:","    title-prefix: \"[rig-claude] \"","    labels: [automation, ai-agent]","    draft: true","    reviewers: [copilot]","    max-patch-size: 4096","    max-patch-files: 40","    allowed-files:","      - \"README.md\"","      - \"skills/rig/SKILL.md\"","      - \"skills/rig/*.md\""], mark: [43,45,46,47], note: "A draft PR of at most 4096 bytes across 40 files, limited to Rig docs, samples, rig.ts, the Anthropic engine and their tests.", href: "https://github.com/githubnext/rig/blob/564f52a1111710fa71a2976d47cbeb16abbd38dd/.github/workflows/daily-rig-claude-compat.md?plain=1#L39-L50" } })
     );
     const box = h("div", { class: "cc2" }, fsvg, chart);
     const st = steps(box, 3, i => i === 3 && sfx("thud"));

@@ -26,7 +26,7 @@ window.CracktroDeck.slide({
     @media (prefers-reduced-motion: reduce) { .sr-u i, .sr-qs button { transition: none; } }
   `,
   build: ({ h, head, em, DATA, measured, table, steps, sfx }) => {
-    const aw = window.CracktroDeck.aw;
+    const { aw, s } = window.CracktroDeck;
     const w = DATA.wf.sampler;
     const pre = w.issues - w.reports.length;
     const units = [...Array.from({ length: pre }, () => ({ n: null, d: "before 11-24", k: "pre" })), ...w.reports.map(([n, d, s]) => ({ n, d, k: s === "accepted" ? "human" : s === "pending" ? "open" : "bot" }))];
@@ -38,11 +38,11 @@ window.CracktroDeck.slide({
     ];
     const nodes = aw.svg(
       { cls: "fm-svg", viewBox: "0 0 1100 120", label: "Daily Rig Sample Report: a Copilot agent runs five Rig samples through subagents and files one issue." },
-      `<defs>${aw.arrows("srA")}</defs>` +
-        aw.edges([["sr-e", "M 360 60 L 690 60", "p", "create-issue", 525, 38]], { prefix: "srA" }) +
-        aw.agent({ id: "sr-agent", x: 60, y: 60, w: 260, label: "5 samples", engine: "copilot", tooltip: { title: "Five samples a day", text: "The agent picks five Rig samples at random, delegates each to a Rig subagent and collects the results and runtime logs." } }) +
-        aw.box({ id: "sr-issue", x: 740, y: 60, icon: "issue", evidence: { kind: "yaml", title: "Daily Rig Sample Report: its one safe output", file: ".github/workflows/daily-rig-sampler.md", first: 36, lines: ["safe-outputs:","  create-issue:","    title-prefix: \"[rig-sampler] \"","    labels: [automation, ai-agent]","    close-older-issues: true","    expires: 7d"], mark: [37,38,40], note: "One issue per run with this prefix. close-older-issues means each new report closes the previous one as not planned.", href: "https://github.com/githubnext/rig/blob/564f52a1111710fa71a2976d47cbeb16abbd38dd/.github/workflows/daily-rig-sampler.md?plain=1#L36-L41" } }) +
-        `<text x="800" y="66" style="font:500 20px var(--mono);fill:#9198a1">close-older-issues: true</text>`
+      s("defs", {}, aw.arrows("srA")),
+        aw.edges([["sr-e", "M 360 60 L 690 60", "p", "create-issue", 525, 38]], { prefix: "srA" }),
+        aw.agent({ id: "sr-agent", x: 60, y: 60, w: 260, label: "5 samples", engine: "copilot", tooltip: { title: "Five samples a day", text: "The agent picks five Rig samples at random, delegates each to a Rig subagent and collects the results and runtime logs." } }),
+        aw.box({ id: "sr-issue", x: 740, y: 60, icon: "issue", evidence: { kind: "yaml", title: "Daily Rig Sample Report: its one safe output", file: ".github/workflows/daily-rig-sampler.md", first: 36, lines: ["safe-outputs:","  create-issue:","    title-prefix: \"[rig-sampler] \"","    labels: [automation, ai-agent]","    close-older-issues: true","    expires: 7d"], mark: [37,38,40], note: "One issue per run with this prefix. close-older-issues means each new report closes the previous one as not planned.", href: "https://github.com/githubnext/rig/blob/564f52a1111710fa71a2976d47cbeb16abbd38dd/.github/workflows/daily-rig-sampler.md?plain=1#L36-L41" } }),
+        s("text", { x: "800", y: "66", style: "font:500 20px var(--mono);fill:#9198a1" }, "close-older-issues: true")
     );
     const grid = h("div", { class: "sr-u", role: "img", "aria-label": `${w.issues} sample reports: ${count("bot")} closed by the next day's report, ${count("human")} closed as completed by a maintainer, ${count("open")} open and ${pre} filed before adoption tracking began.` }, units.map(u => h("i", { class: u.k, "aria-hidden": "true" }, u.n ? `#${u.n}` : "—", h("b", {}, u.d))));
     const btns = qs.map(([q, a], i) => h("button", { type: "button", "aria-pressed": "false", onclick: () => go(i + 1) }, h("span", {}, q), h("em", {}, a)));

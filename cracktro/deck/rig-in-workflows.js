@@ -19,7 +19,7 @@ window.CracktroDeck.slide({
     @media (prefers-reduced-motion: reduce) { .rw-g { transition: none; } }
   `,
   build: ({ h, head, em, steps, sfx, table }) => {
-    const aw = window.CracktroDeck.aw;
+    const { aw, s } = window.CracktroDeck;
     const SHA = "564f52a1111710fa71a2976d47cbeb16abbd38dd";
     const Y = 70;
     const N = [
@@ -29,8 +29,8 @@ window.CracktroDeck.slide({
       ["rw-sdk", 1170, "Copilot SDK", "a session per agent call"],
       ["rw-out", 1530, "Checked JSON", "then a safe output"],
     ];
-    const markup =
-      `<defs>${aw.arrows("rwA")}</defs>` +
+    const markup = [
+      s("defs", {}, aw.arrows("rwA")),
       aw.edges(
         [
           ["rw-e1", `M 156 ${Y} L 414 ${Y}`, "b", "prompt", 285, Y - 22],
@@ -39,31 +39,32 @@ window.CracktroDeck.slide({
           ["rw-e4", `M 1226 ${Y} L 1484 ${Y}`, "p", "typed value", 1355, Y - 22],
         ],
         { prefix: "rwA" }
-      ) +
+      ),
       aw.box({
         id: "rw-skill",
         x: 110,
         y: Y,
         icon: "package",
         evidence: { kind: "yaml", title: "Rig Skill Integration: the skill and the shared template", file: ".github/workflows/rig-skill-integration.md", first: 17, lines: ["skills:", "  - skills/rig", "imports:", "  - shared/rig.md"], mark: [18, 20], note: "The workflow installs the checkout's Rig skill for its agent and imports the shared Rig template.", href: `https://github.com/githubnext/rig/blob/${SHA}/.github/workflows/rig-skill-integration.md?plain=1#L17-L20` },
-      }) +
+      }),
       aw.agent({
         id: "rw-agent",
         x: 470,
         y: Y,
         evidence: { kind: "markdown", title: "Rig Skill Integration: load the skill first", file: ".github/workflows/rig-skill-integration.md", first: 62, lines: ["1. Load the installed `rig` skill. Read `.github/skills/rig/SKILL.md` and", "   `.github/skills/rig/runtime.md` with file-reading tools, not Bash commands.", "2. Call `run_rig` **once** with `{ \"source\": \"<the complete rig fence below>\" }`.", "   Copy every source line unchanged, without markdown fence markers."], mark: [62, 64], note: "The agent reads the skill, then hands one Rig program to the launcher tool.", href: `https://github.com/githubnext/rig/blob/${SHA}/.github/workflows/rig-skill-integration.md?plain=1#L62-L65` },
-      }) +
+      }),
       aw.box({
         id: "rw-run",
         x: 830,
         y: Y,
         icon: "lock",
         evidence: { kind: "markdown", title: "Shared Rig template: how to launch", file: ".github/workflows/shared/rig.md", first: 19, lines: ["Load the installed `rig` skill and read its Running and engines reference before", "creating or running Rig programs.", "Run Rig programs with Node.js 24 or later using the installed skill's `run.ts`", "launcher and host-provisioned dependencies. Do not install packages from the", "agent prompt; report missing dependencies and stop.", "When the harness exposes `run_rig`, use it with a `source` argument instead of", "Bash. The trusted driver supplies SDK credentials through a private pipe;", "do not inspect or forward tokens yourself. Follow the workflow's launch limit.", "Otherwise, pipe literal source using", "`printf '%s\\n' ... | node <skill-dir>/run.ts`, with one single-quoted argument"], mark: [21, 24, 28], note: "Every workflow that imports the template launches Rig the same way: the run_rig tool when the driver offers it, otherwise printf piped into node run.ts.", href: `https://github.com/githubnext/rig/blob/${SHA}/.github/workflows/shared/rig.md?plain=1#L19-L28` },
-      }) +
-      aw.agent({ id: "rw-sdk", x: 1170, y: Y, tooltip: { title: "One SDK session per agent call", text: "Each time a Rig agent runs, the Copilot SDK engine opens a session, sends the rendered prompt with the output schema, and closes the session when the agent returns. Subagents are described to it in a <subagents> section of the same prompt." } }) +
-      aw.box({ id: "rw-out", x: 1530, y: Y, icon: "shieldCheck", tooltip: { title: "Checked before it leaves", text: "Rig parses the reply against the agent's schema. The workflow agent sees only a typed value or an error, then reports through gh-aw safe outputs such as noop, an issue or a pull request." } }) +
-      N.map(([, x, n, sub]) => `<text class="rw-n" x="${x}" y="${Y + 82}">${n}</text><text class="rw-sub" x="${x}" y="${Y + 110}">${sub}</text>`).join("") +
-      `<circle class="fm-dot" r="9"/>`;
+      }),
+      aw.agent({ id: "rw-sdk", x: 1170, y: Y, tooltip: { title: "One SDK session per agent call", text: "Each time a Rig agent runs, the Copilot SDK engine opens a session, sends the rendered prompt with the output schema, and closes the session when the agent returns. Subagents are described to it in a <subagents> section of the same prompt." } }),
+      aw.box({ id: "rw-out", x: 1530, y: Y, icon: "shieldCheck", tooltip: { title: "Checked before it leaves", text: "Rig parses the reply against the agent's schema. The workflow agent sees only a typed value or an error, then reports through gh-aw safe outputs such as noop, an issue or a pull request." } }),
+      N.map(([, x, n, sub]) => [s("text", { class: "rw-n", x: `${x}`, y: `${Y + 82}` }, n), s("text", { class: "rw-sub", x: `${x}`, y: `${Y + 110}` }, sub)]),
+      s("circle", { class: "fm-dot", r: "9" }),
+    ];
     const fsvg = aw.svg({ cls: "fm-svg", viewBox: "0 0 1640 190", label: "How a workflow uses Rig: the workflow installs the Rig skill, its agent reads SKILL.md and writes a program, the launcher runs it, the Copilot SDK answers one session per agent call, and Rig returns checked JSON that becomes a safe output." }, markup);
     const proc = aw.process({
       svg: fsvg,

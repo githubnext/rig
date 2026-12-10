@@ -15,25 +15,28 @@ window.CracktroDeck.slide({
     @media (prefers-reduced-motion: reduce) { .db-p .ct-card { transition: none; } }
   `,
   build: ({ h, head, em, DATA, measured, table, card, at, steps, sfx }) => {
-    const aw = window.CracktroDeck.aw;
+    const { aw, s } = window.CracktroDeck;
     const w = DATA.wf.bench;
     const silent = [...w.days].slice(16).filter(c => c === "-").length;
     const Y = 70;
     const xs = [300, 960, 1620];
-    const markup =
-      `<defs>${aw.arrows("dbA")}</defs>` +
+    const markup = [
+      s("defs", {}, aw.arrows("dbA")),
       aw.edges(
         [
           ["db-e1", `M ${xs[0] + 56} ${Y} L ${xs[1] - 56} ${Y}`, "p", "2 days", (xs[0] + xs[1]) / 2, Y - 20],
           ["db-e2", `M ${xs[1] + 56} ${Y} L ${xs[2] - 56} ${Y}`, "p", "then 16", (xs[1] + xs[2]) / 2, Y - 20],
         ],
         { prefix: "dbA" }
-      ) +
-      aw.box({ id: "db-spec", x: xs[0], y: Y, icon: "stopwatch", evidence: { kind: "markdown", title: "Decomposition Benchmark: the wall-clock rule", file: ".github/workflows/daily-rig-decomposition-bench.md", first: 95, lines: ["- **The program must bound its own wall clock.** Compute a deadline of roughly 25 minutes","  from module evaluation, and derive every subprocess timeout from the time remaining","  against it: about 2 minutes for a typecheck and 5 minutes for an execution, each clamped","  down to what is left. When the budget is exhausted, skip the remaining work and return","  what was collected instead of blocking."], mark: [95,96], note: "The prompt makes the generated program bound its own wall clock at about 25 minutes, after earlier runs exceeded the job timeout.", href: "https://github.com/githubnext/rig/blob/564f52a1111710fa71a2976d47cbeb16abbd38dd/.github/workflows/daily-rig-decomposition-bench.md?plain=1#L95-L99" } }) +
-      aw.box({ id: "db-issue", x: xs[1], y: Y, icon: "issue", evidence: { kind: "yaml", title: "Decomposition Benchmark: its one safe output", file: ".github/workflows/daily-rig-decomposition-bench.md", first: 40, lines: ["safe-outputs:","  create-issue:","    title-prefix: \"[rig-decomposition-bench] \"","    labels: [automation, ai-agent]","    close-older-issues: true","    expires: 7d"], mark: [41,42,44,45], note: "The only write the agent may make is one issue with this title prefix; a newer issue closes the older ones and each expires after seven days.", href: "https://github.com/githubnext/rig/blob/564f52a1111710fa71a2976d47cbeb16abbd38dd/.github/workflows/daily-rig-decomposition-bench.md?plain=1#L40-L45" } }) +
-      aw.box({ id: "db-none", x: xs[2], y: Y, icon: "xCircle", evidence: { kind: "markdown", title: "Decomposition Benchmark: the step the silent runs skipped", file: ".github/workflows/daily-rig-decomposition-bench.md", first: 207, lines: ["## Step 3 — report","","Emit one `create-issue` safe output with:","","- **title**: `Daily rig decomposition benchmark — <YYYY-MM-DD> — <winner>`"], mark: [209,211], note: "Step 3 asks for one create-issue safe output with a dated title naming the winner. Sixteen runs ended without emitting it.", href: "https://github.com/githubnext/rig/blob/564f52a1111710fa71a2976d47cbeb16abbd38dd/.github/workflows/daily-rig-decomposition-bench.md?plain=1#L207-L211" } }) +
-      `<text class="db-sub" x="${xs[0]}" y="${Y + 76}">spec · 25-minute budget</text><text class="db-sub" x="${xs[1]}" y="${Y + 76}">create-issue</text><text class="db-sub" x="${xs[2]}" y="${Y + 76}">no safe output</text>` +
-      `<circle class="fm-dot" r="9"/>`;
+      ),
+      aw.box({ id: "db-spec", x: xs[0], y: Y, icon: "stopwatch", evidence: { kind: "markdown", title: "Decomposition Benchmark: the wall-clock rule", file: ".github/workflows/daily-rig-decomposition-bench.md", first: 95, lines: ["- **The program must bound its own wall clock.** Compute a deadline of roughly 25 minutes","  from module evaluation, and derive every subprocess timeout from the time remaining","  against it: about 2 minutes for a typecheck and 5 minutes for an execution, each clamped","  down to what is left. When the budget is exhausted, skip the remaining work and return","  what was collected instead of blocking."], mark: [95,96], note: "The prompt makes the generated program bound its own wall clock at about 25 minutes, after earlier runs exceeded the job timeout.", href: "https://github.com/githubnext/rig/blob/564f52a1111710fa71a2976d47cbeb16abbd38dd/.github/workflows/daily-rig-decomposition-bench.md?plain=1#L95-L99" } }),
+      aw.box({ id: "db-issue", x: xs[1], y: Y, icon: "issue", evidence: { kind: "yaml", title: "Decomposition Benchmark: its one safe output", file: ".github/workflows/daily-rig-decomposition-bench.md", first: 40, lines: ["safe-outputs:","  create-issue:","    title-prefix: \"[rig-decomposition-bench] \"","    labels: [automation, ai-agent]","    close-older-issues: true","    expires: 7d"], mark: [41,42,44,45], note: "The only write the agent may make is one issue with this title prefix; a newer issue closes the older ones and each expires after seven days.", href: "https://github.com/githubnext/rig/blob/564f52a1111710fa71a2976d47cbeb16abbd38dd/.github/workflows/daily-rig-decomposition-bench.md?plain=1#L40-L45" } }),
+      aw.box({ id: "db-none", x: xs[2], y: Y, icon: "xCircle", evidence: { kind: "markdown", title: "Decomposition Benchmark: the step the silent runs skipped", file: ".github/workflows/daily-rig-decomposition-bench.md", first: 207, lines: ["## Step 3 — report","","Emit one `create-issue` safe output with:","","- **title**: `Daily rig decomposition benchmark — <YYYY-MM-DD> — <winner>`"], mark: [209,211], note: "Step 3 asks for one create-issue safe output with a dated title naming the winner. Sixteen runs ended without emitting it.", href: "https://github.com/githubnext/rig/blob/564f52a1111710fa71a2976d47cbeb16abbd38dd/.github/workflows/daily-rig-decomposition-bench.md?plain=1#L207-L211" } }),
+      s("text", { class: "db-sub", x: xs[0], y: Y + 76 }, "spec · 25-minute budget"),
+      s("text", { class: "db-sub", x: xs[1], y: Y + 76 }, "create-issue"),
+      s("text", { class: "db-sub", x: xs[2], y: Y + 76 }, "no safe output"),
+      s("circle", { class: "fm-dot", r: 9 }),
+    ];
     const fsvg = aw.svg({ cls: "fm-svg", viewBox: "0 0 1920 170", label: "The benchmark traced in three panels: the specification, the two days it filed an issue, and the sixteen runs that ended with no safe output." }, markup);
     const proc = aw.process({
       svg: fsvg,
