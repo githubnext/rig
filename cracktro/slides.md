@@ -1138,13 +1138,13 @@ devices: annotation, direct-labels, highlight, evidence-drill
 
 #### Rank
 
-total: 68.2
-scores: thesis 2, arc 2, focus 1, encoding 2, evidence 2, voice 3, memorability 3
-fingerprint: 8ada2ca9f25d
+total: 95.5
+scores: thesis 3, arc 3, focus 2, encoding 3, evidence 3, voice 3, memorability 3
+fingerprint: 6bc58b612488
 rubric: 1
 ranked: 2026-12-10
-why: Clock and axis disagree while the grid and log compete with the race.
-fix: Side-by-side race: PRs merged before 36 of 39 automated reviews arrived.
+why: Measured step titles race PR close against a 12.2 min median review on one axis, then a 49-run unit chart and the /matt trigger release, with source, period and limits; last step is wordy.
+fix: Dim the timeline at the release step and move the subtitle to captions.
 
 ### Seven strategies, zero verdicts, no winner {#pr-clusters}
 
