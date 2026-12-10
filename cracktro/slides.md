@@ -41,18 +41,20 @@ fix: Staged reveal: Rig's own agents test, improve, and repair it.
 
 #### Summary
 
-Band header (What is Rig): Rig turns an agent prompt into a typed call, so code gets a schema-checked value or an error instead of free text to parse.
+Band header (What is Rig): stop parsing prose. A bare prompt hands code free text to pick apart; a Rig agent hands it a schema-checked value or a clear error.
 
 #### Keywords
 
-introduction, basics, overview, harness, typed agent, typed call, schema, structured output
+introduction, basics, overview, harness, typed agent, checked value, schema, structured output
 
 #### Captions
 
-- Why would you want calling an agent to feel like calling a function?
-- Because then the reply has a shape. A bare prompt hands back prose you have to pick apart; a Rig agent hands back a value your code can trust, or a clear failure.
-- So that orange box is the whole point?
-- Yes: a value, not prose. Next, where Rig lives and who runs it, then the typed agent itself, then how a program grows while that contract holds.
+- What does a bare prompt hand back to your code?
+- Prose. Something like "Sure, looks like a bug", and now your code has to dig the answer out of a sentence.
+- And the same request through Rig?
+- It comes back as a Triage value that already passed its schema check, or as a clear error. That orange box is the whole point.
+- So where does this part go from here?
+- Where Rig lives and who runs it, then how an agent declares that shape, then how a program grows while every check holds.
 
 #### Visualization
 

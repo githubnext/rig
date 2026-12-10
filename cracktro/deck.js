@@ -60,9 +60,9 @@
 
     /* band header #what-is-rig only: the runtime builds it, deck.js tags it .ct-rigbh and adds the typed-call contrast */
     .bh.ct-rigbh { --rb-ink: var(--bh); --rb-mute: #6e7681; --rb-line: #30363d; }
-    .bh.ct-rigbh .bh-head { top: 160px; width: 1100px; }
+    .bh.ct-rigbh .bh-head { top: 160px; width: 1200px; }
     .bh.ct-rigbh .bh-head h2 { margin-top: 18px; font-size: 52px; }
-    .bh.ct-rigbh .bh-sub { margin-top: 22px; font: 700 84px/1.04 var(--display); font-variation-settings: "wght" 700, "wdth" var(--wdth); color: #f0f6fc; }
+    .bh.ct-rigbh .bh-sub { margin-top: 22px; font: 700 72px/1.06 var(--display); font-variation-settings: "wght" 700, "wdth" var(--wdth); color: #f0f6fc; }
     .bh.ct-rigbh .bh-map { opacity: .5; }
     .bh.ct-rigbh .bh-sub em { white-space: nowrap; font-style: normal; color: var(--rb-ink); }
     .ct-rigbh-call { position: absolute; left: 140px; top: 560px; margin: 0; display: grid; gap: 22px; font: 500 28px/1 var(--mono); }
@@ -83,13 +83,15 @@
     .bh.ct-rigbh .bh-n { font-size: 17px; color: var(--rb-mute); }
     .bh.ct-rigbh .bh-t { font-size: 23px; color: #9198a1; font-variation-settings: "wght" 500, "wdth" var(--wdth); }
     .bh.ct-rigbh .bh-row li:hover .bh-t { color: #f0f6fc; }
-    .active.ct-rigbh .ct-rigbh-call .loose { animation: rise .8s cubic-bezier(.2,.9,.2,1) both 1s; }
-    .active.ct-rigbh .ct-rigbh-call .typed { animation: rise .8s cubic-bezier(.2,.9,.2,1) both 1.7s; }
-    .active.ct-rigbh .ct-rigbh-call .typed .out { animation: ct-rigbh-lock .9s ease-out both 2.3s; }
-    .active.ct-rigbh .bh-row li { animation: ct-rigbh-in .6s ease both calc(var(--i) * 80ms + 2.8s); }
-    @keyframes ct-rigbh-lock { from { box-shadow: 0 0 0 transparent; } 50% { box-shadow: 0 0 44px color-mix(in srgb, var(--rb-ink) 55%, transparent); } }
-    @keyframes ct-rigbh-in { from { opacity: 0; } to { opacity: 1; } }
-    @media (prefers-reduced-motion: reduce) { .active.ct-rigbh .ct-rigbh-call > div, .active.ct-rigbh .ct-rigbh-call .out, .active.ct-rigbh .bh-row li { animation: none; } }
+    .active.ct-rigbh .ct-rigbh-call .loose { animation: rise .8s cubic-bezier(.2,.9,.2,1) both .9s; }
+    .active.ct-rigbh .bh-row li { animation: none; }
+    .ct-rigbh-call .loose, .ct-rigbh-call .typed, .bh.ct-rigbh .bh-row { transition: opacity .5s ease, transform .5s cubic-bezier(.2,.9,.2,1), visibility .5s; }
+    .ct-rigbh[data-rs="0"] .ct-rigbh-call .typed { opacity: 0; visibility: hidden; transform: translateY(18px); }
+    .ct-rigbh[data-rs="1"] .ct-rigbh-call .typed .out { animation: ct-rigbh-lock 1s ease-out both .3s; }
+    .ct-rigbh[data-rs="2"] .ct-rigbh-call .loose { opacity: .45; }
+    .ct-rigbh:not([data-rs="2"]) .bh-row { opacity: 0; visibility: hidden; transform: translateY(18px); }
+    @keyframes ct-rigbh-lock { from { box-shadow: 0 0 0 transparent; } 45% { box-shadow: 0 0 48px color-mix(in srgb, var(--rb-ink) 60%, transparent); } }
+    @media (prefers-reduced-motion: reduce) { .active.ct-rigbh .ct-rigbh-call .loose, .ct-rigbh[data-rs="1"] .ct-rigbh-call .typed .out { animation: none; } .ct-rigbh-call .loose, .ct-rigbh-call .typed, .bh.ct-rigbh .bh-row { transition: none; } }
     body.light .bh.ct-rigbh { --rb-ink: #bc4c00; --rb-mute: #59636e; --rb-line: #d1d9e0; }
     body.light .bh.ct-rigbh .bh-sub { color: #1f2328; }
     body.light .ct-rigbh-call b { color: #59636e; background: #ffffffb3; }
@@ -250,7 +252,7 @@
   // ---------- bands ----------
   // group -> [header title, subtitle, pinned header id]; solo groups (title, spark, finale) get no header slide.
   const BANDS = {
-    harness: ["What is Rig", "Rig turns an agent prompt into a typed call.", "what-is-rig"],
+    harness: ["What is Rig", "Stop parsing prose: Rig hands your code a checked value.", "what-is-rig"],
     samples: ["Build on one contract", "Declare the shape, add workspace context, then a specialist. The check stays put.", "rig-samples"],
     intro: ["The setting", "What does a TypeScript agent harness need automated?", "the-setting"],
     selftest: ["Rig tests itself", "Can four engines run the skill every day, and who reads the result?", "rig-tests-itself"],
@@ -318,7 +320,8 @@
     voice: window.CracktroVoice,
   });
 
-  // #what-is-rig header: accent the claim and show a prompt-only reply beside a typed call (illustrative shapes).
+  // #what-is-rig header: accent the claim, then step from a prompt-only reply to a checked value (illustrative shapes)
+  // and release to the chapter tiles.
   {
     const head = [...document.querySelectorAll("section.slide.bh")].find(s => s.querySelector(".bh-mrow.on .bh-ml")?.textContent === BANDS.harness[0]);
     if (head) {
@@ -330,7 +333,7 @@
       };
       const arr = () => el("span", "arr", "→");
       const sub = head.querySelector(".bh-sub"),
-        key = "typed call",
+        key = "checked value",
         at = sub.textContent.indexOf(key);
       if (at >= 0) sub.replaceChildren(sub.textContent.slice(0, at), el("em", "", key), sub.textContent.slice(at + key.length));
       const call = el(
@@ -351,6 +354,19 @@
       }
       head.classList.add("ct-rigbh");
       head.querySelector(".bh-head").after(call);
+      const N = 2;
+      let i = 0;
+      const paint = () => (head.dataset.rs = String(i));
+      const slide = window.CracktroDeck.deck()?.slides.find(s => s.el === head);
+      if (slide)
+        Object.assign(slide, {
+          enter(dir = 1) { i = dir < 0 ? N : 0; paint(); },
+          steps: () => [i, N],
+          onNext() { if (i >= N) return false; i++; paint(); return true; },
+          onPrev() { if (i <= 0) return false; i--; paint(); return true; },
+        });
+      else i = N;
+      paint();
     }
   }
 })();
