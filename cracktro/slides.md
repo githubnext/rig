@@ -923,13 +923,13 @@ animation: progressive-reveal
 
 #### Rank
 
-total: 62.1
-scores: thesis 2, arc 2, focus 1, encoding 2, evidence 2, voice 2, memorability 2
-fingerprint: 5e724fc08741
+total: 80.3
+scores: thesis 3, arc 2, focus 2, encoding 2, evidence 3, voice 3, memorability 2
+fingerprint: 41827ac75f0d
 rubric: 1
 ranked: 2026-12-10
-why: Dense flow and SHAs obscure a result driven by more than the 10% gate.
-fix: Funnel with evidence strip: Three of nine header runs opened PRs; all three merged.
+why: Accurate action titles and measured funnel from 9 runs to 3 merged patches, with the noop split relabelled as run outcome; peak jumps back after the merge step with no separate release.
+fix: Put the noop row before merges so the missing-SHA segment lands as the accent peak.
 
 ### 2% of runs spent 69% of the fleet's tokens {#task-generator}
 
