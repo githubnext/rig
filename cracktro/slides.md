@@ -593,18 +593,19 @@ tests, integration tests, engines, benchmarks, reports
 
 #### Captions
 
-- When the same test runs on different engines, who gets to call it a pass?
-- The agent runs the fixture, but a separate Node step grades it. That's where the integration chapters stop.
-- The benchmark goes as far as filing issues, even when there's no comparison to show. And the file digests were filed, whether or not anyone opened them.
-- What's different about the sample reports?
-- We can tell a maintainer marked reports completed. That's a human action, not a readership measure. Let's start with who calls the test a pass.
+- Host: Does a green check tell us anyone read the result?
+- Builder: No. Start on the lowest stair: plain Node checks a shared fixture across engines. That establishes a test result, not a reader.
+- Host: And the reports on the middle stair?
+- Builder: They establish delivery. The benchmark filed issues even without a comparison, and the digests were filed whether anyone opened them or not.
+- Host: So what makes Human action the peak?
+- Builder: A maintainer marked two of fourteen tracked sample reports completed. That's a stronger signal than delivery, but even that action isn't a read receipt. Keep that gap in mind as we open the integration test.
 
 #### Reading
 
 [
   {
     "type": "text",
-    "text": "The staircase places each chapter at the strongest evidence it shows. Check: Integration test and Engine comparison use the same fixture and plain Node checks. Output: Decomposition benchmark filed two issues without a comparison, and File digests filed summaries without recorded completion. Human action: a maintainer marked two of 14 tracked sample reports completed; tracking began November 24. Closure by a bot or by a person does not prove readership. Sources: gh aw logs, Actions, and issues, November 8 to December 7, 2026 (UTC)."
+    "text": "The staircase places each chapter at the strongest evidence it shows; stair heights order signal types, not quantities. Check: Integration test and Engine comparison use the same fixture and plain Node checks. Output: Decomposition benchmark filed two issues without a comparison, and File digests filed summaries without recorded completion. Human action is the accented peak: two of 14 tracked sample reports were marked completed by a maintainer. A strip shows one mark per tracked report, with only those two highlighted. Source: gh aw logs adoption, November 24 to December 7, 2026 (UTC), snapshot December 8; earlier reports are outside this denominator. Show evidence opens all fourteen historical outcomes. Closure by a bot or by a person does not prove readership. Overall sources: gh aw logs, Actions, and issues, November 8 to December 7, 2026 (UTC)."
   }
 ]
 

@@ -228,11 +228,20 @@
     .ct-testbh-ladder { position: absolute; left: 140px; right: 140px; top: 445px; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); align-items: start; }
     .ct-testbh-rung { --tb-stroke: var(--tb-line); position: relative; grid-row: 1; grid-column: calc(var(--tb-level) + 1); margin-top: calc((2 - var(--tb-level)) * var(--tb-rise)); padding: 15px 24px 0; color: var(--tb-mid); border-top: 4px solid var(--tb-stroke); }
     .ct-testbh-rung:not(:first-child)::before { content: ""; position: absolute; left: -4px; top: -4px; width: 4px; height: calc(var(--tb-rise) + 4px); background: var(--tb-stroke); }
-    .ct-testbh-rung.on { --tb-stroke: var(--tb-ink); color: var(--tb-hi); }
+    .ct-testbh-rung.on { color: var(--tb-hi); }
+    .ct-testbh-rung.peak { --tb-stroke: var(--tb-ink); }
+    .ct-testbh-rung.peak h3 { color: var(--tb-ink); }
     .ct-testbh-rung h3 { margin: 0 0 8px; font: 700 43px/1.1 var(--display); }
     .ct-testbh-rung p { margin: 0; font: 500 26px/1.3 var(--sans); }
-    .bh.ct-testbh .bh-row { top: 607px; bottom: auto; display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 0; align-items: start; }
-    .bh.ct-testbh .bh-row li { grid-row: 1; grid-column: var(--tb-chip); height: 60px; margin: calc((2 - var(--tb-level)) * var(--tb-rise)) 12px 0 24px; padding: 8px 14px; justify-content: center; border: 1px solid var(--tb-line); background: transparent; }
+    .ct-testbh-measure { margin-top: 14px; }
+    .ct-testbh-measure b { font: 600 24px/1.3 var(--mono); color: var(--tb-ink); }
+    .ct-testbh-units { display: grid; grid-template-columns: repeat(14, 1fr); gap: 7px; width: 350px; margin-top: 10px; }
+    .ct-testbh-units i { height: 12px; background: var(--tb-line); }
+    .ct-testbh-units i.completed { background: var(--tb-ink); }
+    .ct-testbh-rung .ct-testbh-source { margin-top: 12px; font: 500 19px/1.3 var(--mono); color: var(--tb-mid); }
+    .ct-testbh-source button { margin-left: 10px; vertical-align: middle; color: var(--tb-mid); }
+    .bh.ct-testbh .bh-row { top: 607px; bottom: auto; display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 0; align-items: start; pointer-events: none; }
+    .bh.ct-testbh .bh-row li { grid-row: 1; grid-column: var(--tb-chip); height: 60px; margin: calc((2 - var(--tb-level)) * var(--tb-rise) + var(--tb-detail, 0px)) 12px 0 24px; padding: 8px 14px; justify-content: center; border: 1px solid var(--tb-line); background: transparent; pointer-events: auto; }
     .bh.ct-testbh .bh-row li:hover { border-color: var(--tb-ink); }
     .bh.ct-testbh .bh-n { display: none; }
     /* Labels fit two lines; the runtime's row fitter also measures hidden tiles. */
@@ -242,7 +251,7 @@
     .active.ct-testbh .ct-testbh-rung.on { animation: ct-testbh-reveal .3s ease-out both; }
     @keyframes ct-testbh-reveal { from { opacity: 0; } }
     @media (prefers-reduced-motion: reduce) { .active.ct-testbh .ct-testbh-rung.on { animation: none; } }
-    .ct-testbh-limit { position: absolute; left: 140px; bottom: 74px; margin: 0; border-left: 4px solid var(--tb-ink); padding-left: 20px; font: 600 29px/1.2 var(--sans); color: var(--tb-hi); }
+    .ct-testbh-limit { position: absolute; left: 140px; bottom: 74px; margin: 0; border-left: 4px solid var(--tb-line); padding-left: 20px; font: 600 29px/1.2 var(--sans); color: var(--tb-hi); }
     .bh.ct-testbh .bh-row li[hidden] { display: none; }
   `;
 
@@ -533,7 +542,7 @@
       const ladder = [
         ["Check", "Plain Node checks the same fixture across engines.", [["run-flow", "Integration test"], ["engine-race", "Engine comparison"]]],
         ["Output", `The benchmark filed ${bench.issues} issues, neither with a comparison.`, [["decomp-bench", "Decomposition benchmark"], ["summaries", "File digests"]]],
-        ["Human action", `A maintainer marked ${sampler.completed} of ${sampler.reports.length} tracked reports completed.`, [["sample-report", "Sample reports"]]],
+        ["Human action", "Maintainer-marked completions", [["sample-report", "Sample reports"]]],
       ];
       const chapters = new Map(ladder.flatMap(([, , tiles], level) =>
         tiles.map(([id, name], i) => [id, { name, level, column: level * 2 + i + 1 }])
@@ -548,10 +557,28 @@
         label.textContent = name;
         tile.style.setProperty("--tb-level", level);
         tile.style.setProperty("--tb-chip", column);
+        if (level === 2) tile.style.setProperty("--tb-detail", "100px");
         tiles.push({ tile, level });
       }
       const rungs = ladder.map(([title, text], level) =>
         h("div", { class: "ct-testbh-rung", "--tb-level": level }, h("h3", {}, title), h("p", {}, text))
+      );
+      const evidence = window.CracktroDeck.evidence({
+        kind: "run", title: "Sample reports: historical adoption tracking",
+        file: "cracktro/deck.js DATA.wf.sampler.reports", first: 1,
+        lines: ["Issue | Day (2026) | Adoption status", ...sampler.reports.map(([issue, day, status]) => `#${issue} | ${day} | ${status}`)],
+        href: "https://github.com/githubnext/rig/issues/930",
+        note: `Source: gh aw logs adoption; snapshot ${DATA.snapshot}. Tracking covers November 24 to December 7, 2026 UTC, within the fleet window ${DATA.window.join(" to ")}. Accepted means closed as completed by a maintainer (${sampler.completed} of ${sampler.reports.length}); rejected means closed as not planned by the next report (${sampler.notPlanned}); pending means still open (${sampler.open}). Earlier reports are outside this denominator. These are closure outcomes, not read receipts. The staircase height orders signal types; it is not a numeric scale.`,
+      });
+      evidence.setAttribute("aria-label", "Show evidence: sample report completion tracking");
+      evidence.title = "Show evidence: sample report completion tracking";
+      rungs[2].classList.add("peak");
+      rungs[2].append(
+        h("div", { class: "ct-testbh-measure", role: "img", "aria-label": `${sampler.completed} of ${sampler.reports.length} tracked reports marked completed by a maintainer` },
+          h("b", {}, `${sampler.completed} of ${sampler.reports.length} tracked reports`),
+          h("div", { class: "ct-testbh-units", "aria-hidden": "true" }, sampler.reports.map(([, , status]) => h("i", { class: status === "accepted" ? "completed" : "" })))
+        ),
+        h("p", { class: "ct-testbh-source" }, "Measured · gh aw logs adoption", h("br"), "Nov 24 – Dec 7, 2026 UTC", evidence)
       );
       const dates = DATA.window.map(date => new Date(date));
       const period = new Intl.DateTimeFormat("en-US", { month: "short", day: "numeric", year: "numeric", timeZone: "UTC" }).formatRange(...dates);
