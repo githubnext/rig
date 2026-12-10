@@ -620,13 +620,13 @@ devices: direct-labels, highlight
 
 #### Rank
 
-total: 61.4
-scores: thesis 2, arc 2, focus 1, encoding 2, evidence -, voice 2, memorability 2
-fingerprint: 1b95be354b01
+total: 86.4
+scores: thesis 3, arc 3, focus 3, encoding 2, evidence 2, voice 3, memorability 2
+fingerprint: 68369333be40
 rubric: 1
 ranked: 2026-12-10
-why: Agenda cards dominate; labels don't show the shift from passing tests to using reports.
-fix: Direct labels and muted context: Rig tests itself, but who uses the results?
+why: Action title holds while the staircase climbs Check, Output, then an accented measured 2 of 14 human-action peak with evidence and a closure caveat; stairs show order only.
+fix: Give the Output stair its own marks and evidence.
 
 ### Read-only agent, assert in plain code, write nothing {#run-flow}
 
