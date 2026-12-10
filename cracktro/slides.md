@@ -1184,13 +1184,13 @@ devices: annotation, direct-labels, highlight, evidence-drill
 
 #### Rank
 
-total: 74.2
-scores: thesis 3, arc 2, focus 1, encoding 2, evidence 2, voice 3, memorability 3
-fingerprint: 856a747c7056
+total: 90.9
+scores: thesis 3, arc 3, focus 2, encoding 3, evidence 2, voice 3, memorability 3
+fingerprint: 36077adb0005
 rubric: 1
 ranked: 2026-12-10
-why: The return path and 9x result are dim next to the rejection log.
-fix: Swimlane hand-off loop: A missing permission blocked the same repair nine times.
+why: Four clear steps from 3 of 18 merged to 15 refused to one missing workflows permission, carried by unit squares and a retry arc.
+fix: Reveal only the flow and neutral squares at step 0 and add a one-line limit beside the source.
 
 ### 36 of 39 outputs arrived after the PR closed {#reviewer}
 
