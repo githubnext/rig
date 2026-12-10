@@ -298,13 +298,13 @@ devices: evidence-drill
 
 #### Rank
 
-total: 60.6
-scores: thesis 2, arc 2, focus 2, encoding 1, evidence 2, voice 3, memorability 1
-fingerprint: 986a46e9c1e1
+total: 86.4
+scores: thesis 3, arc 3, focus 2, encoding 2, evidence 3, voice 3, memorability 2
+fingerprint: b75d86ae7076
 rubric: 1
 ranked: 2026-12-10
-why: The code and three cards do not direct attention from the schema to its payoff, a checked return value.
-fix: Code-to-consequence split: Declare the shape so callers get checked data.
+why: Action title holds as the code builds to a matching checked result, then a mismatch that throws, then the shape-is-not-correctness limit, with labelled illustrative replies and evidence; dense listing.
+fix: Dim all but the schema line and connect it to the mismatch card.
 
 ### Prompt templates carry intent {#sample-intents}
 
