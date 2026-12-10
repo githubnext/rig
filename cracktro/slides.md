@@ -390,20 +390,37 @@ fix: Juxtaposition: Await the researcher when research must come first.
 
 #### Summary
 
-Band header (The setting): what a TypeScript agent harness needs automated, and the month of agent runs this talk measures.
+Band header (The setting): a run count is not a verdict; frequency, failure stage and missing starts explain different limits of the fleet's activity.
 
 #### Keywords
 
-context, scale, fleet, overview, inventory
+context, run count, denominator, failure stage, manual dispatch, inventory
 
 #### Captions
 
-- Next, the setting: the repository and its month of agent runs.
-- We'll size the fleet, look at an outage that shaped the numbers, and map every workflow.
+- Host: Does a busy fleet mean its automation is working?
+- Builder: Not by itself. Start with the downloaded runs, then ask what the count leaves out: repeated attempts, failures before an agent starts, and work nobody triggered.
+- Host: So the not-equal sign is the point?
+- Builder: Yes. Repair's 150 runs produced 21 successful conclusions, not proof of 21 useful repairs. We'll inspect that concentration, the CLI outage, and the unstarted manual test separately, rather than turn activity into a verdict.
+
+#### Reading
+
+[
+  {
+    "type": "text",
+    "text": "A run count is not a verdict. The slide begins with 506 downloaded workflow runs with artifacts, not every Actions run. Three independent questions qualify that count: frequency, where Action Failure Repair ran 150 times with 21 successful run conclusions; failure stage, where the CLI outage stopped runs before the agent; and missing starts, where the manual-only Gemini test never started. A not-equal sign is the peak: activity alone cannot explain outcomes, and a successful run is not proof of a useful repair. The release keeps this distinction on screen while the original chapter tiles open the concentration, outage and inventory slides. The inventory includes sixteen workflows, fifteen with runs. Sources: gh aw logs and workflow frontmatter, November 8 to December 7, 2026 UTC; snapshot December 8, 2026. Show evidence opens the downloaded-run denominator and repair subset; each chapter provides its own detailed evidence."
+  }
+]
 
 #### Visualization
 
 slide-type: header
+analytical-intent: comparison
+narrative-pattern: contextualization, reveal
+techniques: custom:typographic-inequality
+composition: single
+animation: progressive-reveal
+devices: annotation, direct-labels, highlight, evidence-drill
 
 #### Rank
 

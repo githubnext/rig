@@ -58,6 +58,42 @@
     .ct-title p { position: relative; margin: 0; max-width: 1320px; font-size: 36px; color: #c9d1d9; }
     .ct-title p em { font-style: normal; color: var(--ac); }
 
+    /* #the-setting: a tally becomes a question, not a verdict. */
+    .bh.ct-settingbh { --st-hi: #f0f6fc; --st-mid: #c9d1d9; --st-muted: #9198a1; --st-line: #3d444d; --st-ac: #5fed83; }
+    .bh.ct-settingbh .l-grad .ch { background-image: none; color: var(--st-muted); -webkit-text-fill-color: var(--st-muted); }
+    .bh.ct-settingbh .bh-head { top: 150px; width: 1300px; }
+    .bh.ct-settingbh .bh-head h2 { margin-top: 18px; font-size: 52px; }
+    .bh.ct-settingbh .bh-sub { margin-top: 22px; color: var(--st-hi); font: 700 72px/1.08 var(--display); }
+    .bh.ct-settingbh .bh-map { opacity: .5; }
+    .bh.ct-settingbh .bh-mrow.on i { background: var(--st-muted); box-shadow: none; }
+    .bh.ct-settingbh .bh-mrow.on i.hd { background: transparent; box-shadow: inset 0 0 0 2px var(--st-muted); }
+    .ct-settingbh-figure { position: absolute; left: 140px; top: 440px; width: 1640px; margin: 0; color: var(--st-hi); }
+    .ct-settingbh-equation { display: grid; grid-template-columns: 620px 180px 1fr; align-items: center; min-height: 200px; gap: 30px; }
+    .ct-settingbh-count { display: grid; gap: 20px; }
+    .ct-settingbh-count strong { font: 800 164px/1.15 var(--display); font-variant-numeric: tabular-nums; }
+    .ct-settingbh-count span { color: var(--st-muted); font: 500 26px/1.2 var(--sans); }
+    .ct-settingbh-not { color: var(--st-ac); font: 500 164px/1 var(--sans); text-align: center; }
+    .ct-settingbh-verdict { font: 700 90px/1.05 var(--display); }
+    .ct-settingbh-questions { display: grid; grid-template-columns: repeat(3, 1fr); gap: 50px; margin-top: 24px; }
+    .ct-settingbh-question { border-top: 1px solid var(--st-line); padding-top: 16px; }
+    .ct-settingbh-question b { display: block; margin-bottom: 10px; color: var(--st-muted); font: 500 20px/1.2 var(--mono); text-transform: uppercase; letter-spacing: .06em; }
+    .ct-settingbh-question span { color: var(--st-mid); font: 500 28px/1.3 var(--sans); }
+    .bh.ct-settingbh .bh-row { bottom: 140px; gap: 24px; }
+    .bh.ct-settingbh .bh-row li { height: 100px; padding: 14px 20px; justify-content: center; border: 1px solid var(--st-line); background: transparent; }
+    .bh.ct-settingbh .bh-row li:hover { border-color: var(--st-muted); background: transparent; }
+    .bh.ct-settingbh .bh-n { display: none; }
+    .bh.ct-settingbh .bh-t { color: var(--st-mid); font: 500 25px/1.25 var(--sans); }
+    .active.ct-settingbh .bh-row li { animation: none; }
+    .ct-settingbh-source { position: absolute; left: 140px; bottom: 82px; margin: 0; display: flex; align-items: center; gap: 16px; color: var(--st-muted); font: 500 19px/1.2 var(--mono); }
+    .ct-settingbh-source .cr-evidence { color: var(--st-muted); }
+    .ct-settingbh-not, .ct-settingbh-verdict, .ct-settingbh-questions, .bh.ct-settingbh .bh-row { transition: opacity .4s ease, visibility .4s; }
+    .ct-settingbh[data-rs="0"] .ct-settingbh-questions,
+    .ct-settingbh:is([data-rs="0"], [data-rs="1"]) .ct-settingbh-not,
+    .ct-settingbh:is([data-rs="0"], [data-rs="1"]) .ct-settingbh-verdict,
+    .ct-settingbh:not([data-rs="3"]) .bh-row { opacity: 0; visibility: hidden; }
+    body.light .bh.ct-settingbh { --st-hi: #1f2328; --st-mid: #424a53; --st-muted: #59636e; --st-line: #afb8c1; --st-ac: #116329; }
+    @media (prefers-reduced-motion: reduce) { .ct-settingbh-not, .ct-settingbh-verdict, .ct-settingbh-questions, .bh.ct-settingbh .bh-row { transition: none; } }
+
     /* band header #what-is-rig only: the runtime builds it, deck.js tags it .ct-rigbh and adds the typed-call contrast */
     .bh.ct-rigbh { --rb-ink: var(--bh); --rb-hi: #e6edf3; --rb-mute: #6e7681; --rb-line: #30363d; }
     .bh.ct-rigbh .l-grad .ch { background-image: linear-gradient(#9198a1, #9198a1); }
@@ -446,7 +482,7 @@
   const BANDS = {
     harness: ["What is Rig", "Stop parsing prose: Rig hands your code a checked value.", "what-is-rig"],
     samples: ["Build on one contract", "Declare the shape, add workspace context, then a specialist. The check stays put.", "rig-samples"],
-    intro: ["The setting", "What does a TypeScript agent harness need automated?", "the-setting"],
+    intro: ["The setting", "A run count is not a verdict.", "the-setting"],
     selftest: ["Rig tests itself", "A green check isn't a read receipt.", "rig-tests-itself"],
     improve: ["Rig improves itself", "Rig's agents work on Rig itself. Each loop is limited somewhere different.", "rig-improves-itself"],
     ops: ["Rig keeps itself running", "Permissions, triggers, feedback and scope set each loop's outcome.", "rig-keeps-itself-running"],
@@ -511,6 +547,85 @@
     captions: window.CracktroCaptions,
     voice: window.CracktroVoice,
   });
+
+  // #the-setting: preserve the generated header and chapter navigation; add only its evidence frame and real steps.
+  {
+    const { h, evidence } = window.CracktroDeck;
+    const deck = window.CracktroDeck.deck();
+    const slide = deck.slides.find(s => s.id === BANDS.intro[2]);
+    if (slide) {
+      const head = slide.el;
+      const repair = DATA.wf.repair;
+      const proof = evidence({
+        kind: "markdown",
+        title: "Downloaded runs and the repair subset",
+        file: "cracktro/refresh/aw-fleet.md",
+        first: 69,
+        lines: [
+          "| Figure | Value |",
+          "|---|---|",
+          "| runs / successful | 506 / 209 |",
+          "| tokens / Actions minutes / run time | 40,473,487 / 3,608 / 55.8 h |",
+          "| outage runs (Install GitHub Copilot CLI) | 90 |",
+          "| adoption items / accepted / human-verified / rejected / pending | 85 / 31 / 21 / 33 / 15 |",
+          "| Task Generator tokens | 28,082,202 in 12 runs |",
+          "| Action Failure Repair runs / successful | 150 / 21 |",
+        ],
+        mark: [71, 76],
+        href: "https://github.com/githubnext/rig/blob/dd686b5eb4f83bbd8761e360858202bfba7842c3/cracktro/refresh/aw-fleet.md?plain=1#L69-L76",
+        note: `Measured: gh aw logs, ${DATA.window.join(" to ")} UTC; snapshot ${DATA.snapshot}. The denominator is downloaded runs with artifacts, not every Actions run. Repair's successful runs are run conclusions, not verified repairs. The outage chapter locates CLI-install failures before the agent; the inventory chapter checks all sixteen workflow triggers and the manual-only Gemini test with no runs. These are separate questions, not sequential stages or a conversion funnel.`,
+      });
+      proof.setAttribute("aria-label", "Show evidence: downloaded run denominator and repair subset");
+      const figure = h("figure", { class: "ct-settingbh-figure", role: "img" },
+        h("div", { class: "ct-settingbh-equation" },
+          h("div", { class: "ct-settingbh-count" },
+            h("strong", {}, String(DATA.totals.runs)),
+            h("span", {}, "downloaded runs with artifacts")),
+          h("span", { class: "ct-settingbh-not" }, "≠"),
+          h("div", { class: "ct-settingbh-verdict" }, "a verdict")),
+        h("div", { class: "ct-settingbh-questions" },
+          h("div", { class: "ct-settingbh-question" },
+            h("b", {}, "Frequency"), h("span", {}, `Repair: ${repair.runs} runs, ${repair.ok} succeeded`)),
+          h("div", { class: "ct-settingbh-question" },
+            h("b", {}, "Failure stage"), h("span", {}, "CLI outage: before the agent")),
+          h("div", { class: "ct-settingbh-question" },
+            h("b", {}, "Missing starts"), h("span", {}, "Gemini: manual-only, never started"))));
+      const row = head.querySelector(".bh-row");
+      for (const tile of row.children) {
+        const label = tile.querySelector(".bh-t");
+        const chapter = deck.slides[+tile.dataset.go];
+        const heading = chapter?.el.querySelector("h2")?.cloneNode(true);
+        heading?.querySelectorAll("br").forEach(br => br.replaceWith(" "));
+        const name = heading?.textContent.replace(/\s+/g, " ").trim();
+        if (!label || !name) continue;
+        tile.title = tile.title.replace(label.textContent, name);
+        label.textContent = name;
+      }
+      head.classList.add("ct-settingbh");
+      head.querySelector(".bh-head").after(figure);
+      head.append(h("p", { class: "ct-settingbh-source" },
+        `Measured · gh aw logs + workflow triggers · Nov 8-Dec 7, 2026 UTC · snapshot ${DATA.snapshot}`, proof));
+      const last = 3;
+      let step = 0;
+      const show = next => {
+        step = next;
+        head.dataset.rs = String(step);
+        figure.setAttribute("aria-label", [
+          `${DATA.totals.runs} downloaded workflow runs with artifacts.`,
+          step >= 1 ? `Three independent questions: frequency, Repair ${repair.runs} runs and ${repair.ok} succeeded; failure stage, the CLI outage occurred before the agent; missing starts, the manual-only Gemini test never started.` : "",
+          step >= 2 ? "The accented not-equal sign separates the run count from a verdict: activity alone cannot explain outcomes." : "",
+        ].filter(Boolean).join(" "));
+      };
+      Object.assign(slide, {
+        notes: `What: Read the downloaded-run count, then separate frequency, failure stage and missing starts. The peak is the not-equal sign: a run count is not a verdict.\nWhy: Repair's ${repair.runs} of ${DATA.totals.runs} downloaded runs produced ${repair.ok} successful conclusions, not proof of useful repairs. The CLI outage failed before agents started; the idle Gemini workflow needed manual dispatch. No claim says these are the same population or successive stages.\nWhen: Three forward steps build the questions, reveal the distinction, then add the chapter headings while retaining the whole visual. Measured: gh aw logs and workflow frontmatter, ${DATA.window.join(" to ")} UTC, snapshot ${DATA.snapshot}; chapter slides carry the detailed evidence.`,
+        enter(dir = 1) { show(dir < 0 ? last : 0); },
+        steps: () => [step, last],
+        onNext() { if (step >= last) return false; show(step + 1); return true; },
+        onPrev() { if (step <= 0) return false; show(step - 1); return true; },
+      });
+      show(0);
+    }
+  }
 
   // #what-is-rig header: accent the claim, then step from a prompt-only reply to a checked value (illustrative shapes)
   // and release to the chapter tiles.
