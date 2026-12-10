@@ -527,13 +527,13 @@ devices: highlight, annotation, direct-labels, predict-reveal, evidence-drill
 
 #### Rank
 
-total: 42.4
-scores: thesis 2, arc 0, focus 0, encoding 2, evidence 2, voice 2, memorability 1
-fingerprint: 5c5a0934cba0
+total: 80.3
+scores: thesis 3, arc 2, focus 2, encoding 2, evidence 3, voice 3, memorability 2
+fingerprint: a10ea10d3541
 rubric: 1
 ranked: 2026-12-10
-why: Static clock and dense cards obscure the sole idle workflow.
-fix: Stepped timeline: Rig automates three jobs, and 15 of its 16 workflows ran.
+why: Finding heading with accented peak clause; temporal small multiples truthfully encode the never-ran lane; dense grid and gated gaps compete with the anomaly.
+fix: Grey strips first, then trigger marks, then accent only the empty manual lane; mute gated gaps with one legend.
 
 ### Give each agent one file and one job {#spark}
 
