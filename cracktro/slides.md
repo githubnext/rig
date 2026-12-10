@@ -111,22 +111,24 @@ ranked: 2026-12-10
 why: The file tree and cards repeat information; captions repeat the steps.
 fix: Trace across panels: One skill install gives agents the instructions and runtime.
 
-### Agents write Rig, then run it {#rig-in-workflows}
+### 13 of 16 workflows install Rig or may edit it {#rig-in-workflows}
 
 #### Summary
 
-Rig ships as a skill: a workflow agent reads it, writes a Rig program and runs it through a launcher, and most of this repository's workflows either use the skill or change Rig itself.
+The agents in Rig's own repository are Rig users: most of its agentic workflows install the Rig skill the way any user would, and a few more list Rig's files in their pull-request allow-lists.
 
 #### Keywords
 
-skill install, SKILL.md, run_rig, launcher, Copilot SDK, session, safe outputs, workflow frontmatter, imports
+skill install, skills frontmatter, gh skill install, allowed-files, safe outputs, workflow frontmatter, run_rig, launcher, dogfooding, unit chart
 
 #### Captions
 
-- How do agentic workflows use Rig?
-- The workflow installs the Rig skill. Its agent reads the skill, writes a small program, and a launcher runs it, one model session per agent call.
-- And the result?
-- Checked JSON, which the workflow turns into a safe output. Most workflows here run the skill, and a few edit Rig's own code.
+- So who actually installs that skill?
+- Start with every workflow in this repository, one tile each, names only. Before I sort them, guess how many touch Rig at all.
+- Which ones install it?
+- Ten. Seven list it under skills in their frontmatter, three run gh skill install. Three more never install it, but their pull-request allow-lists name Rig's own files, so they may edit it.
+- So the blank in the title is thirteen?
+- Thirteen of sixteen, by configuration. And five of those installers are Rig testing itself: each runs a three-judge test through a different engine adapter. Rig's own agents are its users, so what do they actually write?
 
 #### Reading
 
@@ -134,13 +136,13 @@ deck
 
 #### Visualization
 
-slide-type: diagram
-analytical-intent: flow, part-to-whole
-narrative-pattern: journey
-techniques: flow-diagram, big-number
-composition: sequential
-animation: playhead, progressive-reveal
-devices: evidence-drill
+slide-type: data
+analytical-intent: part-to-whole, comparison
+narrative-pattern: reveal, transformation
+techniques: unit-chart, big-number
+composition: single
+animation: morph, progressive-reveal
+devices: predict-reveal, direct-labels, highlight, perspective, evidence-drill
 
 #### Rank
 
