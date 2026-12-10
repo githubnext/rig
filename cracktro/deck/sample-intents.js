@@ -33,7 +33,7 @@ window.CracktroDeck.slide({
       h("div", { class: "ct-ev-row" }, ev, h("a", { href: "https://github.com/githubnext/rig/blob/b20ffe70c26e85c285cdf5fa764464accb2fc60b/src/samples/02-review-git-diff.ts#L22-L25", target: "_blank", rel: "noopener" }, "Typed invocation source")));
     return {
       group: "samples",
-      el: h("section", { class: "slide ct g-samples" }, head("Rig samples / context", ["Prompt templates ", em("carry intent")], "Use p`...` to compose instructions with requests for workspace context."), body),
+      el: h("section", { class: "slide ct g-samples" }, head("Rig in code", ["Prompt templates ", em("carry intent")], "Use p`...` to compose instructions with requests for workspace context."), body),
       notes: "What: The complete prompt-template program from Markdown sample 02, wrapped across lines for projection. The lower panels show its real launcher command and the typed invocation in its TypeScript counterpart.\nWhy: p.bash is declarative: it asks the model to use its tools, rather than running a process inside the harness. Availability and permissions still depend on the engine. A prompt-only program does not declare the typed result contract shown previously.\nWhen: Use this form for a concise task, or put the same intents in typed inputs when another caller needs checked data.",
       ...steps(body, 3),
       still: () => body.querySelectorAll("[data-at]").forEach(x => x.classList.add("on")),

@@ -49,7 +49,7 @@ window.CracktroDeck.slide({
     return {
       group: "samples",
       el: h("section", { class: "slide ct g-samples" },
-        head("Rig samples / contract", ["Declare the shape. ", em("Call the agent.")], "A runnable adaptation of catalog sample 02, with the same structured output."),
+        head("Rig in code", ["Declare a shape, ", em("call an agent")], "A runnable adaptation of catalog sample 02, with the same structured output."),
         body),
       notes: "What: A compact adaptation of the catalog's typed diff reviewer, with a literal input so the call is visible. Walk from s.object and s.array to the awaited result.\nWhy: Schemas serve both TypeScript and runtime validation; an optional line number is not an untyped escape hatch. The example uses small rather than the source fixture's mini alias and omits its status field.\nWhen: Start here when a caller needs a predictable review record. The evidence opens the canonical source; this is code, not a measured model result.",
       ...steps(body, 3),

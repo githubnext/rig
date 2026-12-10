@@ -249,7 +249,7 @@ ranked: 2026-12-10
 why: The generic heading and topic cards orient the audience but don't preview the answer.
 fix: Transform pipeline: Build a workflow from one checked agent.
 
-### Declare the shape. Call the agent. {#sample-contract}
+### Declare a shape, call an agent {#sample-contract}
 
 #### Summary
 
@@ -331,7 +331,7 @@ ranked: 2026-12-10
 why: The key distinction between requesting and executing a tool lands in a footnote.
 fix: Boundary map: Request shell work without running it in Rig.
 
-### Keep the contract. Add a specialist. {#sample-compose}
+### Compose with a specialist {#sample-compose}
 
 #### Summary
 

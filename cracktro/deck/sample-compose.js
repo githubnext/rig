@@ -45,10 +45,10 @@ window.CracktroDeck.slide({
         at(2, card("You choose the order", "Plain TypeScript composes calls", h("pre", { class: "ct-code", style: "white-space:pre-wrap;overflow-wrap:anywhere" }, explicit), h("p", {}, "TypeScript sample 36: its own typed inputs."))),
         at(3, h("p", { class: "ct-note" }, h("b", {}, "The fleet runs these same small programs."))),
         h("div", { class: "ct-ev-row", style: "font-size:22px" }, ev,
-          h("a", { href: "https://github.com/githubnext/rig/blob/b20ffe70c26e85c285cdf5fa764464accb2fc60b/src/samples/36-subagent-delegation.ts#L37-L41", target: "_blank", rel: "noopener" }, "Explicit composition source"))));
+          h("a", { href: "https://github.com/githubnext/rig/blob/b20ffe70c26e85c285cdf5fa764464accb2fc60b/src/samples/36-subagent-delegation.ts#L32-L36", target: "_blank", rel: "noopener" }, "Explicit composition source"))));
     return {
       group: "samples",
-      el: h("section", { class: "slide ct g-samples" }, head("Rig samples / composition", ["Keep the contract. ", em("Add a specialist.")], "Choose model-driven delegation or explicit awaited calls; they are different control flows."), body),
+      el: h("section", { class: "slide ct g-samples" }, head("Rig in code", ["Compose with ", em("a specialist")], "Choose model-driven delegation or explicit awaited calls; they are different control flows."), body),
       notes: "What: An adapted, runnable Markdown sample 36 registers a researcher under a planner. The side panel contrasts explicit sequencing from its TypeScript counterpart, not a second invocation of the displayed Markdown definitions.\nWhy: Registering a child makes delegation available; it does not force the model to call it. If order matters, await the calls yourself and pass the typed result onward. Source models are mini; the adaptation uses small.\nWhen: Add specialists for distinct jobs, then use the fleet story to see who writes, runs and evaluates these programs.",
       ...steps(body, 3),
       still: () => body.querySelectorAll("[data-at]").forEach(x => x.classList.add("on")),
