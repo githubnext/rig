@@ -1263,13 +1263,13 @@ devices: direct-labels, annotation, highlight, evidence-drill
 
 #### Rank
 
-total: 61.4
-scores: thesis 2, arc 2, focus 1, encoding 2, evidence -, voice 3, memorability 1
-fingerprint: 70cc9f066acf
+total: 84.8
+scores: thesis 3, arc 2, focus 3, encoding 2, evidence 3, voice 3, memorability 2
+fingerprint: 08157e732786
 rubric: 1
 ranked: 2026-12-10
-why: Bright cards overpower the vague question.
-fix: Selective highlighting: Trace how agent work reaches a release.
+why: Action title holds as the finished receipt raises follow-up questions and lands on the measured 31 of 85 peak with source and limit; release swaps the visual for text cards.
+fix: Keep the receipt and bar beside the chapter claims at the release.
 
 ### Agents worked minutes; hand-offs waited hours for a person {#handoffs}
 
