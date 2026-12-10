@@ -1289,13 +1289,13 @@ devices: direct-labels, annotation, evidence-drill
 
 #### Rank
 
-total: 45.5
-scores: thesis 2, arc 1, focus 1, encoding 1, evidence 1, voice 2, memorability 2
-fingerprint: 29b8c2fedddf
+total: 80.3
+scores: thesis 3, arc 2, focus 2, encoding 2, evidence 3, voice 3, memorability 2
+fingerprint: 33f173f1be58
 rubric: 1
 ranked: 2026-12-10
-why: The live end state reaches 36 dropped reviews, but the closing caption conflates runs and maintainer dispatches with blocked writes.
-fix: Code-to-consequence split: Guardrails stopped agent writes, even useful ones.
+why: Measured gate outcomes and caveats are well supported, but two dense cases divide attention and lack one dominant peak.
+fix: Data-comic gate sequence: Passing guardrails does not prove useful work.
 
 ### A month of agents: 31 outputs kept {#results}
 
