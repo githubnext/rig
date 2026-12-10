@@ -306,22 +306,22 @@ ranked: 2026-12-10
 why: Action title holds as the code builds to a matching checked result, then a mismatch that throws, then the shape-is-not-correctness limit, with labelled illustrative replies and evidence; dense listing.
 fix: Dim all but the schema line and connect it to the mismatch card.
 
-### Prompt templates carry intent {#sample-intents}
+### Request shell work without running it {#sample-intents}
 
 #### Summary
 
-Catalog sample 02 composes a p template with p.bash intents and runs through the Markdown launcher; its TypeScript counterpart passes those intents as typed input fields.
+Catalog sample 02 puts p.bash requests inside one runnable prompt template. Rig renders those intents into prompt instructions; execution belongs to the engine's tools and permissions, not template construction. This prompt-only program declares no output schema.
 
 #### Keywords
 
-p, prompt template, p.bash, intent, launcher, Markdown, invocation, sample 02, git diff
+p, prompt template, p.bash, intent, request, execution boundary, permissions, Markdown, sample 02, git diff
 
 #### Captions
 
 - How does the reviewer get the state of the workspace?
-- This tiny catalog program puts requests for git diff and git status inside a prompt template. The launcher can run that Markdown file directly.
+- The catalog's prompt-only form asks for git diff and git status. Watch the first request leave the program as words, not as command output.
 - Does the template run those commands itself?
-- No. It asks the model to use its tools, under the engine's permissions. The same requests can fill typed input fields when you need the earlier contract.
+- No. That is the boundary: the template requests; the engine's tools execute, if allowed. There is no local shell hidden inside the interpolation. And unlike the previous checked contract, this tiny form declares no output schema.
 
 #### Reading
 
@@ -332,10 +332,10 @@ deck
 slide-type: code
 analytical-intent: flow
 narrative-pattern: transformation
-techniques: code-listing
-composition: sequential
+techniques: custom:request-execution-boundary, code-listing
+composition: juxtaposed
 animation: progressive-reveal
-devices: evidence-drill
+devices: annotation, direct-labels, evidence-drill
 
 #### Rank
 
