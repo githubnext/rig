@@ -27,6 +27,7 @@ window.CracktroDeck.slide({
       "});",
       "",
       'const result = await reviewDiff({ diff: "+ fix()" });',
+      "console.log(result.summary);",
       "export default reviewDiff;",
     ].join("\n");
     const ev = window.CracktroDeck.evidence({

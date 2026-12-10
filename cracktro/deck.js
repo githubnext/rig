@@ -210,7 +210,7 @@
   // group -> [header title, subtitle, pinned header id]; solo groups (title, spark, finale) get no header slide.
   const BANDS = {
     harness: ["What is Rig", "What does a small typed agent harness give you?", "what-is-rig"],
-    samples: ["Read it, run it, compose it", "How do a few lines of Rig become a workflow?", "rig-samples"],
+    samples: ["Rig in code", "How do a few lines of Rig become a workflow?", "rig-samples"],
     intro: ["The setting", "What does a TypeScript agent harness need automated?", "the-setting"],
     selftest: ["Rig tests itself", "Can four engines run the skill every day, and who reads the result?", "rig-tests-itself"],
     improve: ["Rig improves itself", "Which agent pull requests get merged without a touch?", "rig-improves-itself"],

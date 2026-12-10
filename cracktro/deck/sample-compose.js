@@ -42,10 +42,10 @@ window.CracktroDeck.slide({
       h("pre", { class: "ct-code" }, src),
       h("div", { class: "sm-side" },
         at(1, card("Model chooses the handoff", "agents: { researcher }", h("p", {}, "The planner can ask a named specialist for help, then return its own checked result."))),
-        at(2, card("You choose the order", "Plain TypeScript composes calls", h("pre", { class: "ct-code", style: "white-space:pre-wrap;overflow-wrap:anywhere" }, explicit), h("p", {}, "Excerpt from the TypeScript sample 36; uses its declared input schemas."))),
-        at(3, h("p", { class: "ct-note" }, h("b", {}, "From program to fleet: "), "the workflows ahead write and run these same small programs.")),
-        ev,
-        h("a", { href: "https://github.com/githubnext/rig/blob/b20ffe70c26e85c285cdf5fa764464accb2fc60b/src/samples/36-subagent-delegation.ts#L37-L41", target: "_blank", rel: "noopener" }, "Explicit composition source")));
+        at(2, card("You choose the order", "Plain TypeScript composes calls", h("pre", { class: "ct-code", style: "white-space:pre-wrap;overflow-wrap:anywhere" }, explicit), h("p", {}, "TypeScript sample 36: its own typed inputs."))),
+        at(3, h("p", { class: "ct-note" }, h("b", {}, "The fleet runs these same small programs."))),
+        h("div", { class: "ct-ev-row", style: "font-size:22px" }, ev,
+          h("a", { href: "https://github.com/githubnext/rig/blob/b20ffe70c26e85c285cdf5fa764464accb2fc60b/src/samples/36-subagent-delegation.ts#L37-L41", target: "_blank", rel: "noopener" }, "Explicit composition source"))));
     return {
       group: "samples",
       el: h("section", { class: "slide ct g-samples" }, head("Rig samples / composition", ["Keep the contract. ", em("Add a specialist.")], "Choose model-driven delegation or explicit awaited calls; they are different control flows."), body),

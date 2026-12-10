@@ -167,11 +167,11 @@ techniques: table, code-listing
 composition: single
 animation: progressive-reveal
 
-### Read it, run it, compose it {#rig-samples}
+### Rig in code {#rig-samples}
 
 #### Summary
 
-Band header (Read it, run it, compose it): catalog-backed examples turn Rig's vocabulary into runnable contracts, prompt intents and multi-agent programs.
+Band header (Rig in code): catalog-backed examples turn Rig's vocabulary into runnable contracts, prompt intents and multi-agent programs.
 
 #### Keywords
 
