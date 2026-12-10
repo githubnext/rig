@@ -52,7 +52,7 @@ introduction, basics, overview, harness, typed agent, checked value, schema, str
 - What does a bare prompt hand back to your code?
 - Prose. Something like "Sure, looks like a bug", and now your code has to dig the answer out of a sentence.
 - And the same request through Rig?
-- It comes back as a Triage value that already passed its schema check, or as a clear error. That orange box is the whole point.
+- It comes back as a Triage value that already passed its schema check. If the reply is still wrong after a repair, your code gets an error, never a guess. That orange box is the whole point.
 - So where does this part go from here?
 - Where Rig lives and who runs it, then how an agent declares that shape, then how a program grows while every check holds.
 

@@ -59,12 +59,15 @@
     .ct-title p em { font-style: normal; color: var(--ac); }
 
     /* band header #what-is-rig only: the runtime builds it, deck.js tags it .ct-rigbh and adds the typed-call contrast */
-    .bh.ct-rigbh { --rb-ink: var(--bh); --rb-mute: #6e7681; --rb-line: #30363d; }
+    .bh.ct-rigbh { --rb-ink: var(--bh); --rb-hi: #e6edf3; --rb-mute: #6e7681; --rb-line: #30363d; }
+    .bh.ct-rigbh .l-grad .ch { background-image: linear-gradient(#9198a1, #9198a1); }
     .bh.ct-rigbh .bh-head { top: 160px; width: 1200px; }
     .bh.ct-rigbh .bh-head h2 { margin-top: 18px; font-size: 52px; }
     .bh.ct-rigbh .bh-sub { margin-top: 22px; font: 700 72px/1.06 var(--display); font-variation-settings: "wght" 700, "wdth" var(--wdth); color: #f0f6fc; }
     .bh.ct-rigbh .bh-map { opacity: .5; }
-    .bh.ct-rigbh .bh-sub em { white-space: nowrap; font-style: normal; color: var(--rb-ink); }
+    .bh.ct-rigbh .bh-mrow.on i { background: var(--rb-mute); box-shadow: none; }
+    .bh.ct-rigbh .bh-mrow.on i.hd { background: transparent; box-shadow: inset 0 0 0 2px var(--rb-mute); }
+    .bh.ct-rigbh .bh-sub em { white-space: nowrap; font-style: normal; text-decoration: underline; text-decoration-thickness: 4px; text-underline-offset: 10px; text-decoration-color: var(--rb-mute); }
     .ct-rigbh-call { position: absolute; left: 140px; top: 560px; margin: 0; display: grid; gap: 22px; font: 500 28px/1 var(--mono); }
     .ct-rigbh-call > div { display: flex; align-items: center; gap: 16px; white-space: nowrap; }
     .ct-rigbh-call .tag { width: 200px; font: 600 18px/1 var(--mono); letter-spacing: .12em; text-transform: uppercase; color: var(--rb-mute); }
@@ -72,27 +75,34 @@
     .ct-rigbh-call .arr { color: var(--rb-mute); }
     .ct-rigbh-call .note { font: 500 22px/1 var(--sans); color: var(--rb-mute); }
     .ct-rigbh-call .loose .out { border-style: dashed; color: var(--rb-mute); }
-    .ct-rigbh-call .typed .tag { color: var(--rb-ink); }
+    .ct-rigbh-call .typed .tag { color: var(--rb-hi); }
     .ct-rigbh-call .typed b { color: #e6edf3; border-color: #3d444d; }
     .ct-rigbh-call .typed .out { color: var(--rb-ink); border: 2px solid var(--rb-ink); box-shadow: 0 0 24px color-mix(in srgb, var(--rb-ink) 28%, transparent); }
     .ct-rigbh-call .typed .note { color: #e6edf3; font-weight: 600; }
-    .ct-rigbh-call .typed .note i { font-style: normal; color: var(--rb-ink); margin-right: 8px; }
-    .bh.ct-rigbh .bh-row { bottom: 120px; gap: 18px; }
-    .bh.ct-rigbh .bh-row li { height: 118px; padding: 16px 22px; background: transparent; border: 1px solid var(--rb-line); }
-    .bh.ct-rigbh .bh-row li:hover { border-color: var(--rb-ink); }
-    .bh.ct-rigbh .bh-n { font-size: 17px; color: var(--rb-mute); }
+    .ct-rigbh-call .typed .note i { font-style: normal; margin-right: 8px; }
+    .ct-rigbh-call .fail { margin-top: -8px; gap: 12px; }
+    .ct-rigbh-call .fail .fork { font: 500 26px/1 var(--mono); color: var(--rb-mute); }
+    .ct-rigbh-call .fail b { padding: 8px 14px; font-size: 22px; border-style: dashed; color: #9198a1; }
+    .ct-rigbh-call .fail .note { font-size: 20px; }
+    .ct-rigbh-next { position: absolute; left: 140px; bottom: 74px; margin: 0; font: 500 26px/1.2 var(--sans); color: #9198a1; }
+    .bh.ct-rigbh .bh-row { bottom: 140px; gap: 18px; }
+    .bh.ct-rigbh .bh-row li { height: 84px; padding: 14px 22px; justify-content: center; background: transparent; border: 1px solid var(--rb-line); }
+    .bh.ct-rigbh .bh-row li:hover { border-color: #8b949e; }
+    .bh.ct-rigbh .bh-n { display: none; }
     .bh.ct-rigbh .bh-t { font-size: 23px; color: #9198a1; font-variation-settings: "wght" 500, "wdth" var(--wdth); }
     .bh.ct-rigbh .bh-row li:hover .bh-t { color: #f0f6fc; }
     .active.ct-rigbh .ct-rigbh-call .loose { animation: rise .8s cubic-bezier(.2,.9,.2,1) both .9s; }
     .active.ct-rigbh .bh-row li { animation: none; }
-    .ct-rigbh-call .loose, .ct-rigbh-call .typed, .bh.ct-rigbh .bh-row { transition: opacity .5s ease, transform .5s cubic-bezier(.2,.9,.2,1), visibility .5s; }
-    .ct-rigbh[data-rs="0"] .ct-rigbh-call .typed { opacity: 0; visibility: hidden; transform: translateY(18px); }
+    .ct-rigbh-call .loose, .ct-rigbh-call .typed, .ct-rigbh-call .fail, .bh.ct-rigbh .bh-row, .ct-rigbh-next { transition: opacity .5s ease, transform .5s cubic-bezier(.2,.9,.2,1), visibility .5s; }
+    .ct-rigbh[data-rs="0"] .ct-rigbh-call .typed, .ct-rigbh[data-rs="0"] .ct-rigbh-call .fail { opacity: 0; visibility: hidden; transform: translateY(18px); }
     .ct-rigbh[data-rs="1"] .ct-rigbh-call .typed .out { animation: ct-rigbh-lock 1s ease-out both .3s; }
     .ct-rigbh[data-rs="2"] .ct-rigbh-call .loose { opacity: .45; }
-    .ct-rigbh:not([data-rs="2"]) .bh-row { opacity: 0; visibility: hidden; transform: translateY(18px); }
+    .ct-rigbh:not([data-rs="2"]) .bh-row, .ct-rigbh:not([data-rs="2"]) .ct-rigbh-next { opacity: 0; visibility: hidden; transform: translateY(18px); }
     @keyframes ct-rigbh-lock { from { box-shadow: 0 0 0 transparent; } 45% { box-shadow: 0 0 48px color-mix(in srgb, var(--rb-ink) 60%, transparent); } }
-    @media (prefers-reduced-motion: reduce) { .active.ct-rigbh .ct-rigbh-call .loose, .ct-rigbh[data-rs="1"] .ct-rigbh-call .typed .out { animation: none; } .ct-rigbh-call .loose, .ct-rigbh-call .typed, .bh.ct-rigbh .bh-row { transition: none; } }
-    body.light .bh.ct-rigbh { --rb-ink: #bc4c00; --rb-mute: #59636e; --rb-line: #d1d9e0; }
+    @media (prefers-reduced-motion: reduce) { .active.ct-rigbh .ct-rigbh-call .loose, .ct-rigbh[data-rs="1"] .ct-rigbh-call .typed .out { animation: none; } .ct-rigbh-call .loose, .ct-rigbh-call .typed, .ct-rigbh-call .fail, .bh.ct-rigbh .bh-row, .ct-rigbh-next { transition: none; } }
+    body.light .bh.ct-rigbh { --rb-ink: #bc4c00; --rb-hi: #1f2328; --rb-mute: #59636e; --rb-line: #d1d9e0; }
+    body.light .bh.ct-rigbh .l-grad .ch { background-image: linear-gradient(#59636e, #59636e); }
+    body.light .ct-rigbh-call .fail b, body.light .ct-rigbh-next { color: #59636e; }
     body.light .bh.ct-rigbh .bh-sub { color: #1f2328; }
     body.light .ct-rigbh-call b { color: #59636e; background: #ffffffb3; }
     body.light .ct-rigbh-call .typed b, body.light .ct-rigbh-call .typed .note { color: #1f2328; border-color: #afb8c1; }
@@ -100,6 +110,7 @@
     body.light .bh.ct-rigbh .bh-row li { background: transparent; border-color: var(--rb-line); }
     body.light .bh.ct-rigbh .bh-t { color: #59636e; }
     body.light .bh.ct-rigbh .bh-row li:hover .bh-t { color: #1f2328; }
+    body.light .bh.ct-rigbh .bh-row li:hover { border-color: #818b98; }
   `;
 
   // ---------- measured data (gh aw logs) ----------
@@ -340,10 +351,11 @@
         "div",
         "ct-rigbh-call",
         el("div", "loose", el("span", "tag", "Prompt only"), el("b", "", '"triage this"'), arr(), el("b", "", "model"), arr(), el("b", "out", '"Sure! Looks like a bug…"'), el("span", "note", "free text, you parse it")),
-        el("div", "typed", el("span", "tag", "Rig agent"), el("b", "", "Issue"), arr(), el("b", "", "agent"), arr(), el("b", "out", "Triage { label, reason }"), el("span", "note", el("i", "", "✓"), "checked, or an error"))
+        el("div", "typed", el("span", "tag", "Rig agent"), el("b", "", "Issue"), arr(), el("b", "", "agent"), arr(), el("b", "out", "Triage { label, reason }"), el("span", "note", el("i", "", "✓"), "checked")),
+        el("div", "fail", el("span", "tag", ""), el("span", "fork", "↳ ✗"), el("b", "", "still invalid after repair"), arr(), el("b", "", "error"), el("span", "note", "never a guess"))
       );
       call.setAttribute("role", "img");
-      call.setAttribute("aria-label", "Illustrative contrast: a prompt-only call returns free text you parse; a Rig agent takes a typed Issue and returns a schema-checked Triage value or an error.");
+      call.setAttribute("aria-label", "Illustrative contrast: a prompt-only call returns free text you parse; a Rig agent takes a typed Issue and returns a schema-checked Triage value; a reply still invalid after repair becomes an error.");
       const slides = document.querySelector(".stage")?.children;
       for (const li of head.querySelectorAll(".bh-row li")) {
         const t = li.querySelector(".bh-t"),
@@ -354,9 +366,15 @@
       }
       head.classList.add("ct-rigbh");
       head.querySelector(".bh-head").after(call);
+      const agent = call.querySelector(".typed b:nth-of-type(2)"),
+        failTag = call.querySelector(".fail .tag");
+      head.append(el("p", "ct-rigbh-next", "Next: how that check travels from a skill to a workflow."));
       const N = 2;
       let i = 0;
-      const paint = () => (head.dataset.rs = String(i));
+      const paint = () => {
+        head.dataset.rs = String(i);
+        failTag.style.width = `${agent.offsetLeft + 8}px`;
+      };
       const slide = window.CracktroDeck.deck()?.slides.find(s => s.el === head);
       if (slide)
         Object.assign(slide, {
