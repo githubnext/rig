@@ -70,11 +70,11 @@ ranked: 2026-12-10
 why: Action title plus stepped prose-to-checked-value build with drawn error path and muted roadmap release; familiar comparison and plain roadmap boxes.
 fix: Turn the roadmap boxes into a linked path and keep dark-skin row labels high-contrast.
 
-### Rig is a harness as a skill {#rig-skill}
+### Install the instructions. Get the harness. {#rig-skill}
 
 #### Summary
 
-Rig ships as an agent skill: one gh skill install puts the runtime, launcher, SKILL.md, focused references, engine adapters and sample programs in a coding agent's skills folder, and the agent reads, writes and runs Rig programs from there.
+Rig distributes construction guidance and executable harness code together as an agent skill. A coding agent reads the instructions, writes a program and launches it through the bundled runtime; SDK dependencies and engine access are provisioned separately.
 
 #### Keywords
 
@@ -82,10 +82,12 @@ agent skill, gh skill install, SKILL.md, focused references, run.ts, launcher, h
 
 #### Captions
 
-- So what is Rig, exactly?
-- Rig is a harness as a skill. You do not add a library; you run gh skill install, and your coding agent gets the whole harness in its skills folder.
-- How does the agent use it?
-- It reads a short SKILL.md, loads only the reference the task needs, then writes a program and runs it with the launcher that ships in the same folder.
+- A checked value sounds useful. How does a coding agent learn to build one?
+- Give it the skill. The entry point routes it to the guidance for this task, rather than asking it to digest the whole reference library.
+- And after it has written a program, is that where the documentation stops?
+- No. The manual ships with the machine. The launcher and the code that checks the answer arrive together. This sketch leaves the program body out; the next example will show the actual contract.
+- Does that install make the environment ready to call a model?
+- It copies files, not dependencies or credentials. Provision those separately. Now, who uses that same skill in this repository?
 
 #### Reading
 
@@ -95,9 +97,9 @@ deck
 
 slide-type: diagram
 analytical-intent: flow
-narrative-pattern: overview-to-detail
-techniques: tree-diagram, code-listing, flow-diagram
-composition: juxtaposed
+narrative-pattern: journey, reveal
+techniques: custom:skill-folder-trace, code-listing
+composition: single
 animation: progressive-reveal
 devices: highlight, evidence-drill
 
