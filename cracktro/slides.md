@@ -678,22 +678,22 @@ ranked: 2026-12-10
 why: Daily cells and all-run totals silently use different denominators.
 fix: Side-by-side race: Only Codex passed in the first 14 days of the same test.
 
-### Two reports, then sixteen clean exits with nothing filed {#decomp-bench}
+### The agent exited cleanly. No report followed. {#decomp-bench}
 
 #### Summary
 
-The decomposition benchmark shows that a clean exit is not a result: its runs finished without filing the report they were asked for.
+The decomposition benchmark separates three signals: an agent can exit cleanly without filing its report, and a filed report can still contain no comparison.
 
 #### Keywords
 
-decomposition benchmark, missing safe output, noop, agent vs workflow, report, clean exit
+decomposition benchmark, missing terminal safe output, Actions artifacts, manual dispatch, report, exit code, show evidence
 
 #### Captions
 
-- The hardest test asks an agent to write and run a whole Rig program. How did it go?
-- It filed twice. After that, every run exited cleanly and filed nothing.
-- Green, but empty?
-- Exactly. The failure is in the agent's last step, not in Rig or the runner.
+- After the CLI outage, did the benchmark finally give us a winner?
+- The two issues tell us why it couldn't: one hit a TLS error; the other never picked a task.
+- Then the agent driver returned zero on all 16 later runs, but the expected output never arrived. What did Actions count?
+- It marked those workflows as failed. If you need a comparison, check both that an issue exists and what it actually contains.
 
 #### Reading
 
@@ -701,13 +701,13 @@ deck
 
 #### Visualization
 
-slide-type: diagram
-analytical-intent: flow, temporal
+slide-type: data
+analytical-intent: temporal, part-to-whole
 narrative-pattern: reveal
-techniques: flow-diagram, timeline
-composition: panels
-animation: staged-transition
-devices: evidence-drill
+techniques: timeline, unit-chart
+composition: single
+animation: progressive-reveal
+devices: direct-labels, annotation, evidence-drill
 
 #### Rank
 
