@@ -891,22 +891,22 @@ ranked: 2026-12-10
 why: The visual shows seven merge times and an eighth PR still open, not eight merges.
 fix: Event timeline with drill-in: One open PR paused the compatibility fixer for six days.
 
-### Nine runs, three PRs: the 10% gate decides, not the schedule {#header-chain}
+### All three patches merged. Four noops need an audit. {#header-chain}
 
 #### Summary
 
-A header-maintenance agent runs daily but proposes a change only when the API or a tenth of the header changed, so most days the right answer is no pull request.
+A header-maintenance agent can deliver merged improvements without a PR every day, but its noops need auditing: missing history is not proof that a change gate worked.
 
 #### Keywords
 
-rig.ts header, change gate, ratio, last-analyzed, shallow checkout, noop
+rig.ts header, change gate, ratio, last-analyzed, shallow checkout, noop, merged proposals, show evidence
 
 #### Captions
 
-- This agent rewrites the summary header at the top of rig.ts every day. Does it open a PR daily?
-- No. Only when the API or a tenth of the header changed. Most days it stops.
-- And the ones it opened?
-- All merged. A few noops also exposed a shallow-checkout gap worth fixing.
+- Does every daily maintenance run need to produce a patch? This one keeps the API summary at the top of rig.ts current.
+- Only three of nine recorded runs proposed a change. The other six ended without a pull request.
+- And all three proposals merged. That's acceptance of the output, not proof of fast or untouched review.
+- But four of those six noops reported missing history. Audit why an agent stopped before calling its restraint a success. What does a more prolific generator cost?
 
 #### Reading
 
@@ -915,10 +915,10 @@ deck
 #### Visualization
 
 slide-type: data
-analytical-intent: temporal, flow
-narrative-pattern: journey
-techniques: timeline, flow-diagram
-composition: sequential
+analytical-intent: flow
+narrative-pattern: reveal
+techniques: funnel, stacked-bar
+composition: single
 animation: progressive-reveal
 
 #### Rank
