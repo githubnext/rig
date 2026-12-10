@@ -220,6 +220,16 @@ composition: single
 animation: progressive-reveal
 devices: annotation, direct-labels, highlight
 
+#### Rank
+
+total: 80.3
+scores: thesis 3, arc 2, focus 3, encoding 2, evidence 2, voice 3, memorability 2
+fingerprint: ad4e0f827105
+rubric: 1
+ranked: 2026-12-10
+why: The live slide is focused and legible; the schematic does not show the output check working after composition.
+fix: Code-to-consequence split: Add agents without changing the caller's schema.
+
 ### Build on one contract {#rig-samples}
 
 #### Summary
@@ -783,6 +793,16 @@ composition: juxtaposed
 animation: progressive-reveal
 devices: direct-labels, annotation, evidence-drill
 continuity: the preceding sample-report unit chart contrasts human closure with automated closure; this grid instead separates filed outputs from tracked closure and leaves readership unknown
+
+#### Rank
+
+total: 77.3
+scores: thesis 2, arc 3, focus 1, encoding 3, evidence 2, voice 3, memorability 2
+fingerprint: b502315af07c
+rubric: 1
+ranked: 2026-12-10
+why: The grid separates 15 tracked summaries and one unmatched filing, but the heading leaves the zero's scope implicit.
+fix: Drillable unit chart: Put 0 of 15 tracked issues closed as completed in the peak and show the expiry source.
 
 ### Rig improves itself {#rig-improves-itself}
 
