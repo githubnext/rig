@@ -387,13 +387,13 @@ continuity: The band keeps runnable catalog code visible; this release contrasts
 
 #### Rank
 
-total: 75.8
-scores: thesis 3, arc 2, focus 2, encoding 2, evidence 2, voice 3, memorability 2
-fingerprint: 42575703830b
+total: 86.4
+scores: thesis 3, arc 3, focus 2, encoding 2, evidence 3, voice 3, memorability 2
+fingerprint: f08196f277fe
 rubric: 1
 ranked: 2026-12-10
-why: The control-flow labels land the decision, but unequal snippets obscure the comparison and the closing fleet claim is unsubstantiated.
-fix: Juxtaposition: Await the researcher when research must come first.
+why: Clean progression from shared definitions to optional delegation to explicit await, peaking at Available is not required; evidence buttons back the code.
+fix: Fold shared definitions into a muted stub and draw the researcher-to-planner handoff as an arrow.
 
 ### The setting {#the-setting}
 
