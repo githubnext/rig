@@ -760,24 +760,23 @@ ranked: 2026-12-10
 why: The open issue contradicts the claim that the next report closed the rest.
 fix: Drillable unit chart: A maintainer closed two daily sample reports as completed.
 
-### Sixteen summaries filed. No recorded completion. {#summaries}
+### Filing is proven. Reading is unknown. {#summaries}
 
 #### Summary
 
-A daily file-summary digest demonstrates report creation, but automated closure is not a read receipt and the recorded outcomes do not establish use.
+The digest passes the creation test, but its evidence stops there: no tracked summary was recorded as completed, and use, the band's real question, was not measured.
 
 #### Keywords
 
-file summarizer, subagents, fan-out, digest, adoption, recorded closure, readership unknown, show evidence
+file summarizer, subagents, fan-out, digest, adoption, recorded closure, readership unknown, evidence staircase, show evidence
 
 #### Captions
 
-- The sample reports had a human signal. What about the file-by-file digest?
-- It filed sixteen summaries. Fifteen appear in the historical adoption list, all closed as not planned. The evidence does not explain why the other output is absent.
-- How many were closed as completed?
-- Zero in those fifteen tracked issues. The workflow closes older reports and sets an expiry, so closure alone cannot tell us whether anyone read or used them.
-- So where does that leave the self-test?
-- Execution, output and use are different tests. We measured the first two; readership is still unknown.
+- The sample reports had a human signal. Does the file-by-file digest leave one?
+- Sixteen digests filed. Fifteen reached the adoption list, and the history does not say why one is missing.
+- Completion is where use would first show up. Watch the tracked bar fall away: not one is recorded as completed.
+- This workflow is set to auto-close and expire old reports, so a closure cannot answer the band's question. Reading is simply blank in this record.
+- That is unknown, not a verdict that nobody read them. Proving use needs a signal this record does not contain.
 
 #### Reading
 
@@ -786,23 +785,13 @@ deck
 #### Visualization
 
 slide-type: data
-analytical-intent: part-to-whole
+analytical-intent: part-to-whole, comparison
 narrative-pattern: reveal
-techniques: unit-chart
+techniques: bar-chart, funnel
 composition: juxtaposed
 animation: progressive-reveal
 devices: direct-labels, annotation, evidence-drill
-continuity: the preceding sample-report unit chart contrasts human closure with automated closure; this grid instead separates filed outputs from tracked closure and leaves readership unknown
-
-#### Rank
-
-total: 77.3
-scores: thesis 2, arc 3, focus 1, encoding 3, evidence 2, voice 3, memorability 2
-fingerprint: b502315af07c
-rubric: 1
-ranked: 2026-12-10
-why: The grid separates 15 tracked summaries and one unmatched filing, but the heading leaves the zero's scope implicit.
-fix: Drillable unit chart: Put 0 of 15 tracked issues closed as completed in the peak and show the expiry source.
+continuity: the preceding sample-report unit chart asks who closed each report; this staircase measures how far the digests got through filed, tracked, completed and used, with the completion bar collapsing to zero and the use rung left unmeasured
 
 ### Rig improves itself {#rig-improves-itself}
 
