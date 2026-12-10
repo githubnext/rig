@@ -919,13 +919,13 @@ devices: annotation, evidence-drill, direct-labels
 
 #### Rank
 
-total: 69.7
-scores: thesis 2, arc 3, focus 2, encoding 2, evidence 0, voice 3, memorability 3
-fingerprint: 30af166a52bf
+total: 89.4
+scores: thesis 3, arc 3, focus 2, encoding 2, evidence 3, voice 3, memorability 3
+fingerprint: ba81dbc3671f
 rubric: 1
 ranked: 2026-12-10
-why: The visual shows seven merge times and an eighth PR still open, not eight merges.
-fix: Event timeline with drill-in: One open PR paused the compatibility fixer for six days.
+why: Steps build from seven fast merges with n and median to the 151.9h #1012 wait and the run gap beneath it, with measured source and evidence; last step carries two messages.
+fix: Draw every merge duration as a bar and trim the run-gap step.
 
 ### All three patches merged. Four noops need an audit. {#header-chain}
 
