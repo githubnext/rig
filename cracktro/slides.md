@@ -1120,7 +1120,7 @@ ranked: 2026-12-10
 why: Clock and axis disagree while the grid and log compete with the race.
 fix: Side-by-side race: PRs merged before 36 of 39 automated reviews arrived.
 
-### Sibling reports got verdicts, these 12 got none {#pr-clusters}
+### Seven strategies, zero verdicts, no winner {#pr-clusters}
 
 #### Summary
 
@@ -1132,10 +1132,10 @@ PR clusters, clustering strategy, dot plot, report, variety, feedback
 
 #### Captions
 
-- Host: Does fixing the timing give us useful feedback? Builder: Not by itself. This workflow writes a new clustering strategy every day; take the seven December reports that each cover 49 merged PRs.
+- Host: The reviewer's comments arrived after the merge. Does this report get any feedback at all? Builder: Let's check. This workflow writes a new clustering strategy every morning; take the seven December reports that each cover 49 merged PRs.
 - Host: What changes from day to day? Builder: Each dot is one report's cluster count on the same scale from zero, and the dots refuse to line up.
 - Host: Which day stands out? Builder: December 5: only six clusters, because just 26 of 49 PRs were classified. The coverage column keeps that visible, so a short answer cannot pass for a complete one.
-- Host: So which strategy helped? Builder: Nobody has said. The same adoption tracking records verdicts on 13 of 14 Sample Reports and 15 of 15 File Summaries, but none on these twelve. Without a verdict, variety cannot pick a winner. Next, the release workflow keeps the agent's decision deliberately narrow.
+- Host: So which strategy helped? Builder: Nobody has said. On the same seven days, the sample report got a verdict six times and the file summarizer seven, but these cluster reports none. Without a verdict, variety cannot pick a winner. Next, the release workflow keeps the agent's decision deliberately narrow.
 
 #### Reading
 
