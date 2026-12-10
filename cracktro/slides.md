@@ -1153,13 +1153,13 @@ devices: direct-labels, annotation, highlight, evidence-drill
 
 #### Rank
 
-total: 56.1
-scores: thesis 3, arc 1, focus 1, encoding 1, evidence 2, voice 2, memorability 2
-fingerprint: f6584201bf24
+total: 86.4
+scores: thesis 3, arc 2, focus 2, encoding 3, evidence 3, voice 3, memorability 2
+fingerprint: 65b06d692960
 rubric: 1
 ranked: 2026-12-10
-why: The capture foregrounds a different 35-PR example instead of the fixed-input spread.
-fix: Dot plot: The same 49 PRs yielded 6 to 13 clusters.
+why: Action titles end on zero verdicts; zero-based dot plot, coverage bars and verdict grid encode honestly with measured provenance; Dec 5 coverage step is a second peak.
+fix: Fold the Dec 5 outlier into the dot step and give the empty verdict column the single peak.
 
 ### Six releases, all within 270 tokens {#release-train}
 
