@@ -711,13 +711,13 @@ devices: direct-labels, annotation, evidence-drill
 
 #### Rank
 
-total: 40.9
-scores: thesis 1, arc 2, focus 1, encoding 1, evidence 0, voice 1, memorability 3
-fingerprint: 6da8f2e52bb9
+total: 95.5
+scores: thesis 3, arc 3, focus 2, encoding 3, evidence 3, voice 3, memorability 3
+fingerprint: f9495a40bf2d
 rubric: 1
 ranked: 2026-12-10
-why: The title and arrow say 16; the final card says 14.
-fix: Stepped timeline with reconciled counts: The benchmark exited cleanly without filing a report.
+why: The timeline distinguishes clean exit, report delivery and actual comparison with measured scope and limitations; issue details slightly dilute focus.
+fix: Direct-label hierarchy: Validate the report, not the exit code.
 
 ### Sixteen reports; a person closed two, the next report closed the rest {#sample-report}
 
