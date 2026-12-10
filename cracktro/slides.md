@@ -424,13 +424,13 @@ devices: annotation, direct-labels, highlight, evidence-drill
 
 #### Rank
 
-total: 61.4
-scores: thesis 2, arc 2, focus 1, encoding 2, evidence -, voice 3, memorability 1
-fingerprint: a22e8d86d335
+total: 80.3
+scores: thesis 3, arc 2, focus 2, encoding 2, evidence 3, voice 3, memorability 2
+fingerprint: c1911dd7fb8f
 rubric: 1
 ranked: 2026-12-10
-why: Bright navigation cards overpower the low-contrast framing question.
-fix: Direct labeling: Rig's workflows test it, improve it, and keep it running.
+why: Action title and measured source frame 506 downloaded runs as not a verdict; the three qualifications arrive before the peak and preview cards compete at the release.
+fix: Show only 506 is not a verdict as the peak, then reveal the lenses and chapter cards.
 
 ### One repair loop outran every other workflow {#context}
 
