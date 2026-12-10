@@ -927,22 +927,22 @@ ranked: 2026-12-10
 why: Dense flow and SHAs obscure a result driven by more than the 10% gate.
 fix: Funnel with evidence strip: Three of nine header runs opened PRs; all three merged.
 
-### 12 runs, 69% of all tokens, 21 samples {#task-generator}
+### 2% of runs spent 69% of the fleet's tokens {#task-generator}
 
 #### Summary
 
-One sample-generating workflow used most of the fleet's tokens, which makes cost per merged sample the number to discuss.
+One sample-generating workflow ran a small share of the fleet's runs but spent most of its tokens; its pull requests merged, so the price of each merged sample is the open question.
 
 #### Keywords
 
-task generator, token cost, samples, cache-memory, typecheck, spend concentration
+task generator, token cost, token share, samples, cost per merged sample, spend concentration
 
 #### Captions
 
-- Where did the tokens go?
-- Mostly to one workflow. The task generator expands tasks into sample programs and typechecks them.
-- Was it worth it?
-- It merged a set of samples. Cost per merged sample is the number to argue about.
+- Twelve runs out of five hundred. How much of the token bill can that be?
+- Sixty-nine percent. Each run expands up to ten tasks through a subagent and typechecks every program; on average one of its runs costs as much as ninety-three runs of the rest.
+- Did its pull requests get merged, like the compatibility and header fixes?
+- Four of five, carrying twenty-one samples. Acceptance was never the problem; the open question is the price, about one point three million tokens per merged sample.
 
 #### Reading
 
@@ -952,11 +952,11 @@ deck
 
 slide-type: data
 analytical-intent: part-to-whole, comparison
-narrative-pattern: contrast
-techniques: unit-chart
-composition: single
-animation: progressive-reveal
-devices: pictograms
+narrative-pattern: contrast, reveal
+techniques: stacked-bar, unit-chart
+composition: juxtaposed
+animation: staged-transition
+devices: highlight, direct-labels, annotation, evidence-drill
 
 #### Rank
 
