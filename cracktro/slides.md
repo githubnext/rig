@@ -960,13 +960,13 @@ devices: highlight, direct-labels, annotation, evidence-drill
 
 #### Rank
 
-total: 59.1
-scores: thesis 1, arc 2, focus 1, encoding 2, evidence 2, voice 2, memorability 3
-fingerprint: 76edaedfdb0a
+total: 95.5
+scores: thesis 3, arc 3, focus 2, encoding 3, evidence 3, voice 3, memorability 3
+fingerprint: 70a984ada843
 rubric: 1
 ranked: 2026-12-10
-why: The headline lists numbers, and three panels compete; the per-sample figure is an average.
-fix: Rescaled big number: The task generator used 69% of fleet tokens to produce 21 merged samples.
+why: Run-share to token-share ribbon reveals that 2% of runs spent 69% of tokens, then what it bought, with measured provenance and baseline; step 1 adds a second ratio.
+fix: Move the per-run ratio to captions and shorten the cost line.
 
 ### The guardrail worked. The improvement loop did not. {#rule-miner}
 
