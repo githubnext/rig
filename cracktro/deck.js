@@ -189,7 +189,6 @@
     .ct-opsbh-map .set b { font-weight: 700; color: var(--ob-ink); }
     .ct-opsbh-map .set b::before { content: ""; display: inline-block; width: 12px; height: 12px; margin-right: 12px; border-radius: 50%; vertical-align: 3px; background: var(--ob-ink); box-shadow: 0 0 16px color-mix(in srgb, var(--ob-ink) 60%, transparent); }
     .ct-opsbh-map .key { grid-column: 1 / -1; align-self: end; font: 500 19px/1 var(--mono); color: var(--ob-mute); white-space: nowrap; }
-    .ct-opsbh-next { position: absolute; left: 140px; bottom: 74px; margin: 0; font: 500 26px/1.2 var(--sans); color: var(--ob-mid); }
     .bh.ct-opsbh .bh-row { bottom: 140px; gap: 18px; }
     .bh.ct-opsbh .bh-row li { height: 84px; padding: 14px 22px; justify-content: center; background: transparent; border: 1px solid var(--ob-line); }
     .bh.ct-opsbh .bh-row li:hover { border-color: #8b949e; }
@@ -198,7 +197,7 @@
     .bh.ct-opsbh .bh-row li:hover .bh-t { color: #f0f6fc; }
     .active.ct-opsbh .bh-row li { animation: none; }
     .ct-opsbh-map .got, .ct-opsbh-map .set, .ct-opsbh-map .ax.c3, .ct-opsbh-map .ax.c4 { transition: opacity .4s ease calc(var(--i, 0) * 120ms), transform .45s cubic-bezier(.2,.9,.2,1) calc(var(--i, 0) * 120ms); }
-    .ct-opsbh-map, .bh.ct-opsbh .bh-row, .ct-opsbh-next { transition: opacity .5s ease, transform .5s cubic-bezier(.2,.9,.2,1), visibility .5s; }
+    .ct-opsbh-map, .bh.ct-opsbh .bh-row { transition: opacity .5s ease, transform .5s cubic-bezier(.2,.9,.2,1), visibility .5s; }
     .ct-opsbh[data-rs="0"] .ct-opsbh-map :is(.got, .ax.c3) { opacity: 0; transform: translateX(-14px); }
     .ct-opsbh:is([data-rs="0"], [data-rs="1"]) .ct-opsbh-map :is(.set, .ax.c4) { opacity: 0; transform: translateX(-14px); }
     .ct-opsbh[data-rs="3"] .ct-opsbh-map { opacity: .8; }
@@ -206,8 +205,8 @@
     .ct-opsbh[data-rs="3"] .ct-opsbh-map :is(.did, .ax:nth-child(2)) { opacity: .55; }
     .ct-opsbh-map .did, .ct-opsbh-map .ax:nth-child(2) { transition: opacity .4s ease; }
     body.light .ct-opsbh[data-rs="3"] .ct-opsbh-map .who { color: #424a53; }
-    .ct-opsbh:not([data-rs="3"]) .bh-row, .ct-opsbh:not([data-rs="3"]) .ct-opsbh-next { opacity: 0; visibility: hidden; transform: translateY(18px); }
-    @media (prefers-reduced-motion: reduce) { .ct-opsbh-map .did, .ct-opsbh-map .got, .ct-opsbh-map .set, .ct-opsbh-map .ax, .ct-opsbh-map, .bh.ct-opsbh .bh-row, .ct-opsbh-next { transition: none; } }
+    .ct-opsbh:not([data-rs="3"]) .bh-row { opacity: 0; visibility: hidden; transform: translateY(18px); }
+    @media (prefers-reduced-motion: reduce) { .ct-opsbh-map .did, .ct-opsbh-map .got, .ct-opsbh-map .set, .ct-opsbh-map .ax, .ct-opsbh-map, .bh.ct-opsbh .bh-row { transition: none; } }
     body.light .bh.ct-opsbh { --ob-ink: #9a6700; --ob-hi: #1f2328; --ob-mid: #59636e; --ob-mute: #59636e; --ob-line: #d1d9e0; }
     body.light .bh.ct-opsbh .l-grad .ch { background-image: linear-gradient(#59636e, #59636e); }
     body.light .bh.ct-opsbh .bh-sub { color: #1f2328; }
@@ -595,12 +594,12 @@
       const bills = release.perRun.filter(r => r[2]).map(r => r[2]);
       const spread = Math.max(...bills) - Math.min(...bills);
       const rows = [
-        ["Repair loop", "diagnoses a failure, pushes a fix", `the same fix refused ${refused} times`, "Permission", ": no workflows scope"],
+        ["Repair loop", "pushes a fix", `one fix refused ${refused} times`, "Permission", ": no workflows permission"],
         ["Reviewer", `writes a ${Math.round(reviewer.reviewMinutes)}-minute review`, `${reviewer.skipped} of ${reviewer.ran} reviews dropped`, "Trigger", ": on ready, but PRs merge in seconds"],
-        ["PR clusters", "tries a new strategy each day", `${week.length} strategies, no winner`, "Feedback", `: ${verdicts ? `${verdicts} of ${week.length}` : "no"} report got a verdict`],
+        ["PR clusters", "tries a new strategy daily", `${week.length} strategies, no winner`, "Feedback", `: ${verdicts ? `${verdicts} of ${week.length}` : "no"} report got a verdict`],
         ["Release train", "picks the next version", `${bills.length} releases within ${spread.toLocaleString("en-US")} tokens`, "Scope", ": one turn, one string"],
       ];
-      const map = el("div", "ct-opsbh-map", el("span", "ax", ""), el("span", "ax", "The agent"), el("span", "ax c3", "What came of it"), el("span", "ax c4", "Decided by its setup"));
+      const map = el("div", "ct-opsbh-map", el("span", "ax", ""), el("span", "ax", "The agent"), el("span", "ax c3", "Outcome"), el("span", "ax c4", "Set by"));
       rows.forEach(([who, did, got, lim, why], r) => {
         const g = el("span", "got", got),
           s = el("span", "set", el("b", "", lim), why);
@@ -608,35 +607,25 @@
         s.style.setProperty("--i", r);
         map.append(el("span", "who", who), el("span", "did", did), g, s);
       });
-      map.append(el("p", "key", "Measured with gh aw logs, November 8 to December 7, 2026. Each chapter slide shows the runs."));
+      map.append(el("p", "key", "gh aw logs, Nov 8 – Dec 7, 2026. Headers summarise; each chapter shows its measured runs."));
       map.setAttribute("role", "img");
       map.setAttribute(
         "aria-label",
-        `Four operations loops. The repair loop diagnoses failures and pushes fixes; the same fix was refused ${refused} times because its token lacks the workflows permission. The reviewer writes a ${Math.round(reviewer.reviewMinutes)}-minute review; ${reviewer.skipped} of ${reviewer.ran} reviews were dropped because it triggers on ready for review and most pull requests merged seconds later. PR clusters tries a new strategy each day; ${verdicts ? `${verdicts} of ${week.length}` : "none"} of its ${week.length} December reports got a verdict, so no strategy wins. The release train picks the next version; ${bills.length} releases within ${spread.toLocaleString("en-US")} tokens, because its scope is one turn and one string.`
+        `Four operations loops. The repair loop pushes fixes; one fix was refused ${refused} times because its token lacks the workflows permission. The reviewer writes a ${Math.round(reviewer.reviewMinutes)}-minute review; ${reviewer.skipped} of ${reviewer.ran} reviews were dropped because it triggers on ready for review and most pull requests merged seconds later. PR clusters tries a new strategy each day; ${verdicts ? `${verdicts} of ${week.length}` : "none"} of its ${week.length} December reports got a verdict, so no strategy wins. The release train picks the next version; ${bills.length} releases within ${spread.toLocaleString("en-US")} tokens, because its scope is one turn and one string.`
       );
       const slides = window.CracktroDeck.deck()?.slides;
-      const heading = s => {
-        const h2 = s?.el.querySelector("h2")?.cloneNode(true);
-        h2?.querySelectorAll("br").forEach(br => br.replaceWith(" "));
-        return h2?.textContent.replace(/\s+/g, " ").trim();
-      };
-      const settled = s => {
-        if (typeof s?.still !== "function" || typeof s.enter !== "function") return heading(s);
-        s.still();
-        const t = heading(s);
-        s.enter(1);
-        return t;
-      };
+      // tiles name the loop only; the chapter's heading carries its numbers
+      const names = { "repair-loop": "Repair loop", reviewer: "Reviewer", "pr-clusters": "PR clusters", "release-train": "Release train" };
+      const list = window.CracktroDeck.deck()?.list();
       for (const li of head.querySelectorAll(".bh-row li")) {
         const t = li.querySelector(".bh-t"),
-          h2 = settled(slides?.[+li.dataset.go]);
-        if (!t || !h2) continue;
-        li.title = li.title.replace(t.textContent, h2);
-        t.textContent = h2;
+          name = names[list?.[+li.dataset.go]?.id];
+        if (!t || !name) continue;
+        li.title = li.title.replace(t.textContent, name);
+        t.textContent = name;
       }
       head.classList.add("ct-opsbh");
       head.querySelector(".bh-head").after(map);
-      head.append(el("p", "ct-opsbh-next", `Next: the repair loop, and the one fix refused ${refused} times.`));
       const N = 3;
       let i = 0;
       const paint = () => (head.dataset.rs = String(i));
