@@ -821,7 +821,7 @@ fix: Consolidate annotations: Filing proves production, not readership.
 
 #### Summary
 
-Band header (Rig improves itself): Rig's own agents propose its fixes, and each improvement loop is limited somewhere different: missing tools, its own change gate, a waiting review, or the token cost of what merges.
+Band header (Rig improves itself): Rig's own agents work on Rig itself, and each improvement loop is limited somewhere different: missing tools, its own change gate, a waiting review, or the token cost of what merges.
 
 #### Keywords
 
@@ -829,7 +829,7 @@ pull requests, improvements, code changes, merges, samples, review, change gate,
 
 #### Captions
 
-- If agents write the fixes, does every change just flow from a scheduled run into main?
+- If agents work on Rig itself, does every change just flow from a scheduled run into main?
 - Three of these four do get work merged. But each loop is throttled somewhere else, and that's the interesting part.
 - Throttled where?
 - One never had the tools to start. One holds itself back by design most days. One waits on a single open review. And the one that merges the most also burns most of the tokens.

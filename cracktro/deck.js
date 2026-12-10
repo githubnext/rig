@@ -134,6 +134,9 @@
     .ct-impbh-map .note.limit { color: var(--ib-hi); }
     .ct-impbh-map .ax.lt { left: 1110px; transform: none; transition: opacity .35s ease; }
     .ct-impbh:is([data-rs="0"], [data-rs="1"]) .ct-impbh-map .ax.lt { opacity: 0; }
+    .ct-impbh-map .row.cost .lim { left: 1110px; transform: translate(0, -50%); }
+    .ct-impbh:is([data-rs="0"], [data-rs="1"]) .ct-impbh-map .row.cost .lim { transform: translate(0, -50%) scale(.3); }
+    .ct-impbh-map .row.cost .note.limit { padding-left: 40px; }
     .ct-impbh-map .key { position: absolute; left: 0; top: 284px; font: 500 19px/1 var(--mono); color: var(--ib-mute); white-space: nowrap; }
     .ct-impbh-next { position: absolute; left: 140px; bottom: 74px; margin: 0; font: 500 26px/1.2 var(--sans); color: var(--ib-mid); }
     .bh.ct-impbh .bh-row { bottom: 140px; gap: 18px; }
@@ -153,7 +156,9 @@
     .ct-impbh:is([data-rs="0"], [data-rs="1"]) .ct-impbh-map .note.limit { opacity: 0; }
     .ct-impbh:is([data-rs="2"], [data-rs="3"]) .ct-impbh-map .note.reach { display: none; }
     .ct-impbh:not(:is([data-rs="2"], [data-rs="3"])) .ct-impbh-map .note.limit { display: none; }
-    .ct-impbh[data-rs="3"] .ct-impbh-map { opacity: .6; }
+    .ct-impbh[data-rs="3"] .ct-impbh-map { opacity: .8; }
+    .ct-impbh[data-rs="3"] .ct-impbh-map .who { color: #c9d1d9; }
+    body.light .ct-impbh[data-rs="3"] .ct-impbh-map .who { color: #424a53; }
     .ct-impbh:not([data-rs="3"]) .bh-row, .ct-impbh:not([data-rs="3"]) .ct-impbh-next { opacity: 0; visibility: hidden; transform: translateY(18px); }
     @media (prefers-reduced-motion: reduce) { .ct-impbh-map .trk, .ct-impbh-map .end, .ct-impbh-map .lim, .ct-impbh-map .note, .ct-impbh-map, .bh.ct-impbh .bh-row, .ct-impbh-next { transition: none; } }
     body.light .bh.ct-impbh { --ib-ink: #8250df; --ib-hi: #1f2328; --ib-mid: #59636e; --ib-mute: #59636e; --ib-line: #d1d9e0; }
@@ -319,7 +324,7 @@
     samples: ["Build on one contract", "Declare the shape, add workspace context, then a specialist. The check stays put.", "rig-samples"],
     intro: ["The setting", "What does a TypeScript agent harness need automated?", "the-setting"],
     selftest: ["Rig tests itself", "Can four engines run the skill every day, and who reads the result?", "rig-tests-itself"],
-    improve: ["Rig improves itself", "Agents write Rig's fixes. Each loop is limited somewhere different.", "rig-improves-itself"],
+    improve: ["Rig improves itself", "Rig's agents work on Rig itself. Each loop is limited somewhere different.", "rig-improves-itself"],
     ops: ["Rig keeps itself running", "Who repairs, reviews and releases when nobody is watching?", "rig-keeps-itself-running"],
     fleet: ["The fleet", "Does it hold together?", "the-fleet"],
   };
@@ -441,7 +446,7 @@
   }
 
   // #rig-improves-itself header: show how far each agent's changes get, then accent where each loop is limited (tools,
-  // its own change gate, review, token cost) as a staircase, and release to the chapter tiles. Stage positions are
+  // its own change gate, review) as a staircase, with token cost marked off the stage axis, and release to the chapter tiles. Stage positions are
   // qualitative; each chapter slide carries the measured runs.
   {
     const head = [...document.querySelectorAll("section.slide.bh")].find(s => s.querySelector(".bh-mrow.on .bh-ml")?.textContent === BANDS.improve[0]);
@@ -469,25 +474,36 @@
         ["Rule miner", 0, 0, "never opens a PR", "reports missing tools"],
         ["Header updater", 3, 1, "its PRs merge", "its own gate: most runs open no PR"],
         ["Claude compat fixer", 3, 2, "its PRs merge", "one open PR pauses the loop"],
-        ["Task generator", 3, 3, "its samples merge", "uses most of the fleet's tokens"],
+        ["Task generator", 3, -1, "its samples merge", "token cost: most of the fleet's tokens"],
       ].forEach(([who, reach, limit, got, why], r) => {
         const row = el("div", "row", el("span", "who", who), el("i", "trk"), el("i", "end"), el("i", "lim"), el("span", "note reach", got), el("span", "note limit", why));
         row.style.top = `${44 + r * 56}px`;
         row.style.setProperty("--to", `${X[reach]}px`);
-        row.style.setProperty("--at", `${X[limit]}px`);
+        if (limit < 0) row.classList.add("cost");
+        else row.style.setProperty("--at", `${X[limit]}px`);
         row.style.setProperty("--i", r);
         map.append(row);
       });
       map.append(el("p", "key", "Qualitative stages. Each chapter slide shows the measured runs."));
       map.setAttribute("role", "img");
-      map.setAttribute("aria-label", "Qualitative stage map. The rule miner never opens a PR; it reports missing tools. The header updater's PRs merge, but its own change gate means most runs open no PR. The Claude compatibility fixer's PRs merge, but one open PR pauses its loop at review. The task generator's samples merge, but it uses most of the fleet's tokens.");
+      map.setAttribute("aria-label", "Qualitative stage map. The rule miner never opens a PR; it reports missing tools. The header updater's PRs merge, but its own change gate means most runs open no PR. The Claude compatibility fixer's PRs merge, but one open PR pauses its loop at review. The task generator's samples reach merge; its limit is token cost, most of the fleet's tokens, which is not a stage.");
       const slides = window.CracktroDeck.deck()?.slides;
-      // tiles show each chapter's heading; the rule miner's heading changes per step, so use its settled claim
-      const titles = { "rule-miner": "Six safe stops. Zero rules." };
+      // tiles show each chapter's settled heading: a slide whose heading changes per step is read at its last step, then reset
+      const heading = s => {
+        const h2 = s?.el.querySelector("h2")?.cloneNode(true);
+        h2?.querySelectorAll("br").forEach(br => br.replaceWith(" "));
+        return h2?.textContent.replace(/\s+/g, " ").trim();
+      };
+      const settled = s => {
+        if (typeof s?.still !== "function" || typeof s.enter !== "function") return heading(s);
+        s.still();
+        const t = heading(s);
+        s.enter(1);
+        return t;
+      };
       for (const li of head.querySelectorAll(".bh-row li")) {
         const t = li.querySelector(".bh-t"),
-          s = slides?.[+li.dataset.go],
-          h2 = titles[s?.id] || s?.el.querySelector("h2")?.textContent.trim();
+          h2 = settled(slides?.[+li.dataset.go]);
         if (!t || !h2) continue;
         li.title = li.title.replace(t.textContent, h2);
         t.textContent = h2;
