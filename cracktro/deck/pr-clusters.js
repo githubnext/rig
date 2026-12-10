@@ -19,6 +19,7 @@ window.CracktroDeck.slide({
     .pc-chart .pc-cell { fill: none; stroke: #9198a1; stroke-width: 3; }
     .pc-chart .pc-cell.on { fill: #9198a1; }
     .pc-chart .pc-units .pc-cell { stroke: var(--ac); }
+    .pc-chart .pc-x { stroke: #9198a1; stroke-width: 3; stroke-linecap: round; }
     .pc-chart .pc-units text { fill: var(--ac); font-weight: 800; }
     .pc[data-step="2"] .pc-note { fill: var(--ac); font-weight: 800; }
     .pc[data-step="2"] .pc-peak { stroke: var(--ac); }
@@ -34,7 +35,9 @@ window.CracktroDeck.slide({
     const counts = fixed.map(r => r[3]);
     const lo = Math.min(...counts), hi = Math.max(...counts);
     const classified = fixed.map(r => r[2]);
-    const verdicts = key => fixed.map(r => (DATA.wf[key].reports.find(x => x[1] === r[0]) || [])[2] || "pending").map(v => v !== "pending");
+    const statusOf = key => fixed.map(r => (DATA.wf[key].reports.find(x => x[1] === r[0]) || [])[2] || "pending");
+    const verdicts = key => statusOf(key).map(v => v !== "pending");
+    const statuses = { sample: statusOf("sampler"), files: statusOf("summarizer"), clusters: statusOf("clusters") };
     const cols = [["sampler", "sample"], ["summarizer", "files"], ["clusters", "clusters"]].map(([k, label]) => [label, verdicts(k)]);
     const tally = v => v.filter(Boolean).length;
     const [mine, sample, files] = [cols[2][1], cols[0][1], cols[1][1]].map(tally);
@@ -50,7 +53,14 @@ window.CracktroDeck.slide({
       s("text", { x: 880, y: 24 }, "VERDICT"),
       cols.map(([label, v], c) => s("g", { class: c === 2 ? "pc-units" : "" },
         s("text", { class: c === 2 ? "" : "pc-small", x: 892 + c * 90, y: 52, "text-anchor": "middle", style: c === 2 ? "font-size: 18px" : "" }, label),
-        v.map((on, i) => s("rect", { class: on ? "pc-cell on" : "pc-cell", x: 881 + c * 90, y: y(i) - 11, width: 22, height: 22, rx: 3 })),
+        v.map((on, i) => {
+          const x0 = 881 + c * 90, y0 = y(i) - 11, st = statuses[label][i];
+          return st === "rejected" ? [
+            s("rect", { class: "pc-cell", x: x0, y: y0, width: 22, height: 22, rx: 3 }),
+            s("line", { class: "pc-x", x1: x0 + 5, y1: y0 + 5, x2: x0 + 17, y2: y0 + 17 }),
+            s("line", { class: "pc-x", x1: x0 + 17, y1: y0 + 5, x2: x0 + 5, y2: y0 + 17 }),
+          ] : s("rect", { class: on ? "pc-cell on" : "pc-cell", x: x0, y: y0, width: 22, height: 22, rx: 3 });
+        }),
         s("text", { class: c === 2 ? "" : "pc-small", x: 892 + c * 90, y: 418, "text-anchor": "middle", style: c === 2 ? "font-size: 20px" : "" }, `${tally(v)}/${v.length}`)
       ))
     );
@@ -81,6 +91,8 @@ window.CracktroDeck.slide({
         s("text", { x: x(i * 2), y: 410, "text-anchor": "middle" }, i * 2),
       ]),
       dots, coverage, spread, verdictGrid,
+      s("text", { class: "pc-layer pc-small", "data-pc-at": 3, x: 880, y: 452 },
+        [Object.values(statuses).flat().includes("accepted") ? "■ accepted" : null, "✕ rejected", "□ no verdict"].filter(Boolean).join("  ")),
     ]);
     const side = h("div", { class: "pc-side" },
       h("div", { class: "pc-number pc-figure" }),
