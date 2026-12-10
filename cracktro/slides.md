@@ -251,13 +251,13 @@ slide-type: header
 
 #### Rank
 
-total: 64.9
-scores: thesis 1, arc 2, focus 3, encoding 2, evidence -, voice 3, memorability 1
-fingerprint: 0074c9312a19
+total: 72.7
+scores: thesis 2, arc 3, focus 3, encoding 2, evidence 1, voice 2, memorability 2
+fingerprint: 9eaa887e9e15
 rubric: 1
 ranked: 2026-12-10
-why: The generic heading and topic cards orient the audience but don't preview the answer.
-fix: Transform pipeline: Build a workflow from one checked agent.
+why: The examples change schemas, so they demonstrate a recurring validation boundary, not one unchanged contract.
+fix: Direct labels: Add context and specialists without dropping validation.
 
 ### Declare a shape, call an agent {#sample-contract}
 
@@ -292,13 +292,13 @@ devices: evidence-drill
 
 #### Rank
 
-total: 66.7
-scores: thesis 2, arc 2, focus 2, encoding 2, evidence 2, voice 3, memorability 1
-fingerprint: e22f8b90fe3f
+total: 60.6
+scores: thesis 2, arc 2, focus 2, encoding 1, evidence 2, voice 3, memorability 1
+fingerprint: 986a46e9c1e1
 rubric: 1
 ranked: 2026-12-10
-why: The code's checked result is described rather than shown.
-fix: Code-to-consequence split: Declare the shape; get checked data back.
+why: The code and three cards do not direct attention from the schema to its payoff, a checked return value.
+fix: Code-to-consequence split: Declare the shape so callers get checked data.
 
 ### Prompt templates carry intent {#sample-intents}
 
@@ -333,13 +333,13 @@ devices: evidence-drill
 
 #### Rank
 
-total: 69.7
-scores: thesis 2, arc 2, focus 2, encoding 2, evidence 2, voice 3, memorability 2
-fingerprint: e9858dc3f3a2
+total: 60.6
+scores: thesis 2, arc 2, focus 1, encoding 2, evidence 1, voice 3, memorability 2
+fingerprint: b06da54a0504
 rubric: 1
 ranked: 2026-12-10
-why: The key distinction between requesting and executing a tool lands in a footnote.
-fix: Boundary map: Request shell work without running it in Rig.
+why: Three code panels bury request versus execution; the typed call adds status without context from its own schema.
+fix: Transform pipeline: Request shell work without running it in the template.
 
 ### Compose with a specialist {#sample-compose}
 
@@ -375,12 +375,12 @@ devices: evidence-drill
 #### Rank
 
 total: 75.8
-scores: thesis 2, arc 3, focus 2, encoding 2, evidence 2, voice 3, memorability 2
-fingerprint: 4122a2960dbf
+scores: thesis 3, arc 2, focus 2, encoding 2, evidence 2, voice 3, memorability 2
+fingerprint: 42575703830b
 rubric: 1
 ranked: 2026-12-10
-why: The uneven code panels make readers infer the difference in control flow.
-fix: Swimlane hand-off: Delegate when useful; use await when order matters.
+why: The control-flow labels land the decision, but unequal snippets obscure the comparison and the closing fleet claim is unsubstantiated.
+fix: Juxtaposition: Await the researcher when research must come first.
 
 ### The setting {#the-setting}
 
