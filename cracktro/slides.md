@@ -6,26 +6,40 @@ Reading (optional; `deck` when the slide supplies `reading.blocks`), Visualizati
 Band headers are generated from `BANDS` in deck.js; they are listed too, with a Summary starting `Band header (<band>):`.
 Add, remove or move a section together with its `deck/<id>.js` file and its `<script>` tag in index.html.
 
-### Rig {#title}
+### Rig's own agents test, improve and repair it {#title}
 
 #### Summary
 
-Title slide: Rig is a TypeScript agent harness whose own agentic workflows test it, improve it and keep it running.
+Title slide: Rig is a TypeScript harness for typed agents whose own agentic workflows test it, improve it and repair it, and the talk asks what stops their runs from succeeding.
 
 #### Keywords
 
-rig, typed agents, agent harness, TypeScript, gh-aw, agentic workflows, run ring
+rig, typed agents, agent harness, TypeScript, gh-aw, agentic workflows, run ring, test, improve, repair, success rate, unit chart
 
 #### Captions
 
-- Welcome! Today's story is Rig, a small TypeScript harness for typed agents.
-- And the twist: most of the agents working on Rig are written with Rig, so the repository is its own test bed.
+- Welcome! Today's story is Rig, a small TypeScript harness for typed agents. Before any code, what's this ring of dots around the name?
+- Every dot is one agentic workflow run in Rig's own repository over the past month. No sample data, just the project's logs.
+- So what are those runs actually doing to Rig?
+- Sorted by job, three groups fall out: agents that test Rig, agents that improve it, and one that repairs failed workflows. The harness is its own first customer.
+- Nice. And did they actually work?
+- Fewer than half did. Count a run as a success only when it finishes cleanly, and most of the ring goes grey.
+- What about the repair agent, the busiest one?
+- It barely lights up, about one run in seven. Why is what the rest of this talk is about.
+
+#### Reading
+
+deck
 
 #### Visualization
 
 slide-type: title
+analytical-intent: part-to-whole, comparison
+narrative-pattern: reveal
 techniques: unit-chart
-animation: ambient
+composition: single
+animation: morph, progressive-reveal
+devices: direct-labels, highlight
 
 #### Rank
 
