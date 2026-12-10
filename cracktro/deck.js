@@ -111,6 +111,58 @@
     body.light .bh.ct-rigbh .bh-t { color: #59636e; }
     body.light .bh.ct-rigbh .bh-row li:hover .bh-t { color: #1f2328; }
     body.light .bh.ct-rigbh .bh-row li:hover { border-color: #818b98; }
+    /* band header #rig-improves-itself only: the runtime builds it, deck.js tags it .ct-impbh and adds the limit staircase */
+    .bh.ct-impbh { --ib-ink: var(--bh); --ib-hi: #e6edf3; --ib-mid: #9198a1; --ib-mute: #8b949e; --ib-line: #3d444d; }
+    .bh.ct-impbh .l-grad .ch { background-image: linear-gradient(#9198a1, #9198a1); }
+    .bh.ct-impbh .bh-head { top: 150px; width: 1300px; }
+    .bh.ct-impbh .bh-head h2 { margin-top: 18px; font-size: 52px; }
+    .bh.ct-impbh .bh-sub { margin-top: 22px; font: 700 68px/1.06 var(--display); font-variation-settings: "wght" 700, "wdth" var(--wdth); color: #f0f6fc; }
+    .bh.ct-impbh .bh-sub em { white-space: nowrap; font-style: normal; text-decoration: underline; text-decoration-thickness: 4px; text-underline-offset: 10px; text-decoration-color: var(--ib-ink); }
+    .bh.ct-impbh .bh-map { opacity: .5; }
+    .bh.ct-impbh .bh-mrow.on i { background: #6e7681; box-shadow: none; }
+    .bh.ct-impbh .bh-mrow.on i.hd { background: transparent; box-shadow: inset 0 0 0 2px #6e7681; }
+    .ct-impbh-map { position: absolute; left: 140px; top: 496px; width: 1640px; height: 310px; margin: 0; }
+    .ct-impbh-map .ax { position: absolute; top: 0; font: 600 18px/1 var(--mono); letter-spacing: .12em; text-transform: uppercase; color: var(--ib-mute); transform: translateX(-50%); white-space: nowrap; }
+    .ct-impbh-map .col { position: absolute; top: 32px; height: 236px; width: 0; border-left: 1px dashed var(--ib-line); }
+    .ct-impbh-map .row { position: absolute; left: 0; right: 0; height: 52px; display: flex; align-items: center; }
+    .ct-impbh-map .who { width: 300px; font: 600 24px/1 var(--sans); color: var(--ib-mid); white-space: nowrap; }
+    .ct-impbh-map .trk { position: absolute; left: 300px; top: 25px; height: 2px; width: var(--to); background: #6e7681; transform-origin: left; }
+    .ct-impbh-map .end { position: absolute; left: calc(300px + var(--to)); top: 50%; width: 12px; height: 12px; border-radius: 50%; background: #6e7681; transform: translate(-6px, -50%); }
+    .ct-impbh-map .lim { position: absolute; left: calc(300px + var(--at)); top: 50%; width: 26px; height: 26px; border-radius: 50%; box-sizing: border-box; border: 3px solid var(--ib-ink); background: color-mix(in srgb, var(--ib-ink) 28%, transparent); box-shadow: 0 0 20px color-mix(in srgb, var(--ib-ink) 50%, transparent); transform: translate(-13px, -50%); }
+    .ct-impbh-map .note { position: absolute; left: 1110px; top: 50%; transform: translateY(-50%); font: 500 24px/1 var(--sans); white-space: nowrap; }
+    .ct-impbh-map .note.reach { color: var(--ib-mute); }
+    .ct-impbh-map .note.limit { color: var(--ib-hi); }
+    .ct-impbh-map .ax.lt { left: 1110px; transform: none; transition: opacity .35s ease; }
+    .ct-impbh:is([data-rs="0"], [data-rs="1"]) .ct-impbh-map .ax.lt { opacity: 0; }
+    .ct-impbh-map .key { position: absolute; left: 0; top: 284px; font: 500 19px/1 var(--mono); color: var(--ib-mute); white-space: nowrap; }
+    .ct-impbh-next { position: absolute; left: 140px; bottom: 74px; margin: 0; font: 500 26px/1.2 var(--sans); color: var(--ib-mid); }
+    .bh.ct-impbh .bh-row { bottom: 140px; gap: 18px; }
+    .bh.ct-impbh .bh-row li { height: 84px; padding: 14px 22px; justify-content: center; background: transparent; border: 1px solid var(--ib-line); }
+    .bh.ct-impbh .bh-row li:hover { border-color: #8b949e; }
+    .bh.ct-impbh .bh-n { display: none; }
+    .bh.ct-impbh .bh-t { font-size: 22px; padding-bottom: .2em; margin-bottom: -.2em; color: var(--ib-mid); font-variation-settings: "wght" 500, "wdth" var(--wdth); }
+    .bh.ct-impbh .bh-row li:hover .bh-t { color: #f0f6fc; }
+    .active.ct-impbh .bh-row li { animation: none; }
+    .ct-impbh-map .trk { transition: transform .7s cubic-bezier(.2,.9,.2,1) calc(var(--i) * 120ms); }
+    .ct-impbh-map .end, .ct-impbh-map .note.reach { transition: opacity .35s ease calc(var(--i) * 120ms + .4s); }
+    .ct-impbh-map .lim, .ct-impbh-map .note.limit { transition: opacity .35s ease calc(var(--i) * 160ms), transform .45s cubic-bezier(.2,.9,.2,1) calc(var(--i) * 160ms); }
+    .ct-impbh-map, .bh.ct-impbh .bh-row, .ct-impbh-next { transition: opacity .5s ease, transform .5s cubic-bezier(.2,.9,.2,1), visibility .5s; }
+    .ct-impbh[data-rs="0"] .ct-impbh-map .trk { transform: scaleX(0); }
+    .ct-impbh[data-rs="0"] .ct-impbh-map .end, .ct-impbh[data-rs="0"] .ct-impbh-map .note.reach { opacity: 0; }
+    .ct-impbh:is([data-rs="0"], [data-rs="1"]) .ct-impbh-map .lim { opacity: 0; transform: translate(-13px, -50%) scale(.3); }
+    .ct-impbh:is([data-rs="0"], [data-rs="1"]) .ct-impbh-map .note.limit { opacity: 0; }
+    .ct-impbh:is([data-rs="2"], [data-rs="3"]) .ct-impbh-map .note.reach { display: none; }
+    .ct-impbh:not(:is([data-rs="2"], [data-rs="3"])) .ct-impbh-map .note.limit { display: none; }
+    .ct-impbh[data-rs="3"] .ct-impbh-map { opacity: .6; }
+    .ct-impbh:not([data-rs="3"]) .bh-row, .ct-impbh:not([data-rs="3"]) .ct-impbh-next { opacity: 0; visibility: hidden; transform: translateY(18px); }
+    @media (prefers-reduced-motion: reduce) { .ct-impbh-map .trk, .ct-impbh-map .end, .ct-impbh-map .lim, .ct-impbh-map .note, .ct-impbh-map, .bh.ct-impbh .bh-row, .ct-impbh-next { transition: none; } }
+    body.light .bh.ct-impbh { --ib-ink: #8250df; --ib-hi: #1f2328; --ib-mid: #59636e; --ib-mute: #59636e; --ib-line: #d1d9e0; }
+    body.light .bh.ct-impbh .l-grad .ch { background-image: linear-gradient(#59636e, #59636e); }
+    body.light .bh.ct-impbh .bh-sub { color: #1f2328; }
+    body.light .ct-impbh-map .trk, body.light .ct-impbh-map .end { background: #afb8c1; }
+    body.light .bh.ct-impbh .bh-row li { background: transparent; border-color: var(--ib-line); }
+    body.light .bh.ct-impbh .bh-row li:hover .bh-t { color: #1f2328; }
+    body.light .bh.ct-impbh .bh-row li:hover { border-color: #818b98; }
   `;
 
   // ---------- measured data (gh aw logs) ----------
@@ -267,7 +319,7 @@
     samples: ["Build on one contract", "Declare the shape, add workspace context, then a specialist. The check stays put.", "rig-samples"],
     intro: ["The setting", "What does a TypeScript agent harness need automated?", "the-setting"],
     selftest: ["Rig tests itself", "Can four engines run the skill every day, and who reads the result?", "rig-tests-itself"],
-    improve: ["Rig improves itself", "Which agent pull requests get merged without a touch?", "rig-improves-itself"],
+    improve: ["Rig improves itself", "Agents write Rig's fixes. Each loop is limited somewhere different.", "rig-improves-itself"],
     ops: ["Rig keeps itself running", "Who repairs, reviews and releases when nobody is watching?", "rig-keeps-itself-running"],
     fleet: ["The fleet", "Does it hold together?", "the-fleet"],
   };
@@ -376,6 +428,77 @@
         failTag.style.width = `${agent.offsetLeft + 8}px`;
       };
       const slide = window.CracktroDeck.deck()?.slides.find(s => s.el === head);
+      if (slide)
+        Object.assign(slide, {
+          enter(dir = 1) { i = dir < 0 ? N : 0; paint(); },
+          steps: () => [i, N],
+          onNext() { if (i >= N) return false; i++; paint(); return true; },
+          onPrev() { if (i <= 0) return false; i--; paint(); return true; },
+        });
+      else i = N;
+      paint();
+    }
+  }
+
+  // #rig-improves-itself header: show how far each agent's changes get, then accent where each loop is limited (tools,
+  // its own change gate, review, token cost) as a staircase, and release to the chapter tiles. Stage positions are
+  // qualitative; each chapter slide carries the measured runs.
+  {
+    const head = [...document.querySelectorAll("section.slide.bh")].find(s => s.querySelector(".bh-mrow.on .bh-ml")?.textContent === BANDS.improve[0]);
+    if (head) {
+      const el = (tag, cls, ...kids) => {
+        const n = document.createElement(tag);
+        if (cls) n.className = cls;
+        n.append(...kids);
+        return n;
+      };
+      const sub = head.querySelector(".bh-sub"),
+        key = "somewhere different",
+        at = sub.textContent.indexOf(key);
+      if (at >= 0) sub.replaceChildren(sub.textContent.slice(0, at), el("em", "", key), sub.textContent.slice(at + key.length));
+      const X = [90, 300, 510, 720];
+      const map = el("div", "ct-impbh-map");
+      ["Tools", "Change gate", "Review", "Merge"].forEach((t, k) => {
+        const ax = el("span", "ax", t),
+          col = el("span", "col");
+        ax.style.left = col.style.left = `${300 + X[k]}px`;
+        map.append(col, ax);
+      });
+      map.append(el("span", "ax lt", "What limits it"));
+      [
+        ["Rule miner", 0, 0, "never opens a PR", "reports missing tools"],
+        ["Header updater", 3, 1, "its PRs merge", "its own gate: most runs open no PR"],
+        ["Claude compat fixer", 3, 2, "its PRs merge", "one open PR pauses the loop"],
+        ["Task generator", 3, 3, "its samples merge", "uses most of the fleet's tokens"],
+      ].forEach(([who, reach, limit, got, why], r) => {
+        const row = el("div", "row", el("span", "who", who), el("i", "trk"), el("i", "end"), el("i", "lim"), el("span", "note reach", got), el("span", "note limit", why));
+        row.style.top = `${44 + r * 56}px`;
+        row.style.setProperty("--to", `${X[reach]}px`);
+        row.style.setProperty("--at", `${X[limit]}px`);
+        row.style.setProperty("--i", r);
+        map.append(row);
+      });
+      map.append(el("p", "key", "Qualitative stages. Each chapter slide shows the measured runs."));
+      map.setAttribute("role", "img");
+      map.setAttribute("aria-label", "Qualitative stage map. The rule miner never opens a PR; it reports missing tools. The header updater's PRs merge, but its own change gate means most runs open no PR. The Claude compatibility fixer's PRs merge, but one open PR pauses its loop at review. The task generator's samples merge, but it uses most of the fleet's tokens.");
+      const slides = window.CracktroDeck.deck()?.slides;
+      // tiles show each chapter's heading; the rule miner's heading changes per step, so use its settled claim
+      const titles = { "rule-miner": "Six safe stops. Zero rules." };
+      for (const li of head.querySelectorAll(".bh-row li")) {
+        const t = li.querySelector(".bh-t"),
+          s = slides?.[+li.dataset.go],
+          h2 = titles[s?.id] || s?.el.querySelector("h2")?.textContent.trim();
+        if (!t || !h2) continue;
+        li.title = li.title.replace(t.textContent, h2);
+        t.textContent = h2;
+      }
+      head.classList.add("ct-impbh");
+      head.querySelector(".bh-head").after(map);
+      head.append(el("p", "ct-impbh-next", "Next: the fixer whose one open PR paused the loop."));
+      const N = 3;
+      let i = 0;
+      const paint = () => (head.dataset.rs = String(i));
+      const slide = slides?.find(s => s.el === head);
       if (slide)
         Object.assign(slide, {
           enter(dir = 1) { i = dir < 0 ? N : 0; paint(); },

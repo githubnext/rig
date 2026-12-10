@@ -821,16 +821,20 @@ fix: Consolidate annotations: Filing proves production, not readership.
 
 #### Summary
 
-Band header (Rig improves itself): which agent pull requests to Rig get merged without a touch?
+Band header (Rig improves itself): Rig's own agents propose its fixes, and each improvement loop is limited somewhere different: missing tools, its own change gate, a waiting review, or the token cost of what merges.
 
 #### Keywords
 
-pull requests, improvements, code changes, merges, samples
+pull requests, improvements, code changes, merges, samples, review, change gate, token cost, missing tools
 
 #### Captions
 
-- Second band: Rig improves itself.
-- These agents open pull requests against Rig's own code. Which ones get merged as they are?
+- If agents write the fixes, does every change just flow from a scheduled run into main?
+- Three of these four do get work merged. But each loop is throttled somewhere else, and that's the interesting part.
+- Throttled where?
+- One never had the tools to start. One holds itself back by design most days. One waits on a single open review. And the one that merges the most also burns most of the tokens.
+- So what should we judge them by?
+- What lands, and what it costs to land. First up, the fixer that one open pull request paused.
 
 #### Visualization
 
