@@ -189,11 +189,11 @@ ranked: 2026-12-10
 why: Dense code and four prose cards bury the validation payoff.
 fix: Code-to-consequence split: Rig returns a checked value or an error.
 
-### Grow the program. Keep the contract. {#rig-parts}
+### Grow the program. Keep every contract. {#rig-parts}
 
 #### Summary
 
-Rig programs can grow from one prompted agent into composed work while keeping schema-defined input and checked output boundaries; add delegation, turn guidance and engine choice only when needed.
+As a Rig program grows from one agent into a workflow with delegated specialists, addons and a chosen engine, every agent keeps its own typed input and schema-checked output, so composition adds capability without removing a check.
 
 #### Keywords
 
@@ -201,10 +201,10 @@ s.*, schema helpers, prompt intents, p.bash, subagents, workflow, call, pipeline
 
 #### Captions
 
-- Does a bigger job mean learning a different kind of program?
-- No. Begin with the small function you just saw. When the work grows, you can coordinate calls yourself or make specialists available to the model.
-- And what stays dependable as the inside changes?
-- The boundary: declare what goes in and check what comes back. That is the point of the enclosing lines. You do not need every capability on day one; the runnable progression lets you add them as the need appears.
+- Once one agent is not enough, what changes in how you build?
+- Less than you might expect. The orchestration is ordinary TypeScript you already know, and a specialist is offered to the model, not wired in by hand.
+- Doesn't all that machinery dilute the guarantee you started with?
+- That is the surprise: the guarantee grows with the program. A bad reply is caught at the agent that produced it, before it can poison the next step. Let's earn that, one runnable program at a time.
 
 #### Reading
 
@@ -217,18 +217,8 @@ analytical-intent: hierarchy
 narrative-pattern: accumulation, reveal
 techniques: illustration
 composition: single
-animation: progressive-reveal
+animation: progressive-reveal, morph
 devices: annotation, direct-labels, highlight
-
-#### Rank
-
-total: 80.3
-scores: thesis 3, arc 2, focus 3, encoding 2, evidence 2, voice 3, memorability 2
-fingerprint: ad4e0f827105
-rubric: 1
-ranked: 2026-12-10
-why: The live slide is focused and legible; the schematic does not show the output check working after composition.
-fix: Code-to-consequence split: Add agents without changing the caller's schema.
 
 ### Build on one contract {#rig-samples}
 
