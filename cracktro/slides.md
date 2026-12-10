@@ -220,6 +220,16 @@ composition: single
 animation: progressive-reveal, morph
 devices: annotation, direct-labels, highlight
 
+#### Rank
+
+total: 84.8
+scores: thesis 3, arc 2, focus 3, encoding 2, evidence 3, voice 3, memorability 2
+fingerprint: c40e6c51a9f1
+rubric: 1
+ranked: 2026-12-10
+why: Clear thesis, restrained live rendering, visible schematic/source attribution, and captions articulating the invariant; final topology asserts rather than demonstrates enforcement.
+fix: Retain typed-input and checked-output labels on one enlarged boundary, then repeat its check across the composition.
+
 ### Build on one contract {#rig-samples}
 
 #### Summary
