@@ -238,24 +238,69 @@ ranked: 2026-12-10
 why: Clear thesis, restrained live rendering, visible schematic/source attribution, and captions articulating the invariant; final topology asserts rather than demonstrates enforcement.
 fix: Retain typed-input and checked-output labels on one enlarged boundary, then repeat its check across the composition.
 
-### Build on one contract {#rig-samples}
+### Know what's guaranteed {#rig-samples}
 
 #### Summary
 
-Band header (Build on one contract): three catalog-backed samples grow one program in order — declare a checked output contract, add workspace context through prompt intents, then hand part of the work to a specialist — while the validated shape stays the boundary at every step.
+Band header (samples): each catalog sample adds one capability and marks a boundary. A declared output schema guarantees a matching value or an error, and explicit awaits guarantee order; prompt intents and registered specialists only request shell work and specialist calls from the model and engine. The samples declare different schemas, and a prompt-only form declares none.
 
 #### Keywords
 
-samples, syntax, catalog, typed agent, contract, prompt template, prompt intents, context, specialist, composition
+samples, catalog, guarantee, request, output schema, validation, prompt intents, p.bash, specialist, agents, await, delegation, boundary
 
 #### Captions
 
-- So what does adding one capability at a time look like in code?
-- Three runnable catalog samples, in order: declare the checked shape, give the agent workspace context, then hand part of the work to a specialist. The contract never moves.
+- Host: Three samples, three new capabilities. Which parts can my code actually count on?
+- Builder: Start with the output schema. A reply that fits comes back as a value; one that doesn't throws. What it can't promise is that the review is right.
+- Host: And asking for git diff?
+- Builder: Rig writes that request into the prompt. Whether git ever runs is up to the engine's tools and permissions.
+- Host: Then specialists. If I list a researcher, does it get called?
+- Builder: Only if the model chooses. Await it yourself and research comes first, every time. The await is your code's promise; the agents list is the model's choice.
+
+#### Reading
+
+[
+  {
+    "type": "text",
+    "text": "Each catalog sample adds one capability, and the ledger sorts what it declares into what the program can count on and what it only asks the model or engine to do. The third row is the peak: the same researcher and planner appear in both columns. The release keeps the ledger and adds the three chapter headings. Sources: 02-review-git-diff (TypeScript and Markdown), src/samples/36-subagent-delegation.ts, and skills/rig/rig.ts at a pinned commit; an illustrative mechanism, not a measured run. A matching shape does not make a review correct."
+  },
+  {
+    "type": "table",
+    "caption": "Guaranteed versus only requested",
+    "columns": [
+      "Sample",
+      "Guaranteed",
+      "Only requested"
+    ],
+    "rows": [
+      [
+        "Declare a shape (sample 02, TypeScript)",
+        "output: s.object(…) returns a matching value or throws an error",
+        "a correct review"
+      ],
+      [
+        "Add context (sample 02, Markdown)",
+        "p.bash(\"git diff --stat\") becomes an instruction in the prompt",
+        "git diff runs, if the engine's tools and permissions allow"
+      ],
+      [
+        "Add a specialist (sample 36, TypeScript)",
+        "await researcher(…) completes before the planner receives research",
+        "agents: { researcher, planner } lets the model call either specialist, or neither"
+      ]
+    ]
+  }
+]
 
 #### Visualization
 
 slide-type: header
+analytical-intent: comparison
+narrative-pattern: contrast, reveal
+techniques: table, custom:guarantee-ledger
+composition: single
+animation: progressive-reveal
+devices: direct-labels, highlight, evidence-drill
 
 #### Rank
 

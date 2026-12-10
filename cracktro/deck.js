@@ -147,6 +147,52 @@
     body.light .bh.ct-rigbh .bh-t { color: #59636e; }
     body.light .bh.ct-rigbh .bh-row li:hover .bh-t { color: #1f2328; }
     body.light .bh.ct-rigbh .bh-row li:hover { border-color: #818b98; }
+    /* band header #rig-samples only: the runtime builds it, deck.js tags it .ct-smpbh and adds the guaranteed/requested ledger */
+    .bh.ct-smpbh { --sp-ink: var(--bh); --sp-hi: #f0f6fc; --sp-mid: #c9d1d9; --sp-mute: #9198a1; --sp-line: #3d444d; }
+    .bh.ct-smpbh .l-grad .ch { background-image: none; color: var(--sp-mute); -webkit-text-fill-color: var(--sp-mute); }
+    .bh.ct-smpbh .bh-head { top: 140px; width: 1300px; }
+    .bh.ct-smpbh .bh-head h2 { margin-top: 18px; font-size: 52px; }
+    .bh.ct-smpbh .bh-sub { margin-top: 20px; color: var(--sp-hi); font: 700 64px/1.08 var(--display); }
+    .bh.ct-smpbh .bh-map { opacity: .5; }
+    .bh.ct-smpbh .bh-mrow.on i { background: var(--sp-mute); box-shadow: none; }
+    .bh.ct-smpbh .bh-mrow.on i.hd { background: transparent; box-shadow: inset 0 0 0 2px var(--sp-mute); }
+    .ct-smpbh-ledger { position: absolute; left: 140px; top: 460px; width: 1640px; margin: 0; display: grid; grid-template-columns: 236px 648px 1fr; column-gap: 24px; row-gap: 14px; align-items: stretch; }
+    .ct-smpbh-ledger > b { color: var(--sp-mute); font: 600 19px/1 var(--mono); letter-spacing: .1em; text-transform: uppercase; padding-bottom: 4px; border-bottom: 1px solid var(--sp-line); }
+    .ct-smpbh-step { display: flex; flex-direction: column; justify-content: center; gap: 6px; }
+    .ct-smpbh-step strong { color: var(--sp-hi); font: 600 28px/1.15 var(--sans); }
+    .ct-smpbh-step span { color: var(--sp-mute); font: 500 18px/1.2 var(--mono); }
+    .ct-smpbh-cell { display: flex; align-items: center; gap: 16px; min-height: 84px; padding: 0 20px; border-radius: 10px; white-space: nowrap; }
+    .ct-smpbh-cell code { font: 500 20px/1 var(--mono); }
+    .ct-smpbh-cell span { font: 500 25px/1.2 var(--sans); }
+    .ct-smpbh-cell.ok { border: 2px solid var(--sp-mid); color: var(--sp-hi); }
+    .ct-smpbh-cell.ok span::before { content: "✓ "; }
+    .ct-smpbh-cell.ask { border: 2px dashed var(--sp-line); color: var(--sp-mute); }
+    .ct-smpbh-cell.ask code { color: var(--sp-mid); }
+    .ct-smpbh-ledger :is(.ct-smpbh-step, .ct-smpbh-cell) { transition: opacity .45s ease, transform .45s cubic-bezier(.2,.9,.2,1), visibility .45s, border-color .45s, color .45s, box-shadow .45s; }
+    .ct-smpbh-ledger [data-at] { opacity: 0; visibility: hidden; transform: translateY(14px); }
+    .ct-smpbh[data-rs="0"] .ct-smpbh-ledger [data-at="0"],
+    .ct-smpbh[data-rs="1"] .ct-smpbh-ledger :is([data-at="0"], [data-at="1"]),
+    .ct-smpbh[data-rs="2"] .ct-smpbh-ledger :is([data-at="0"], [data-at="1"], [data-at="2"]),
+    .ct-smpbh:is([data-rs="3"], [data-rs="4"]) .ct-smpbh-ledger [data-at] { opacity: 1; visibility: visible; transform: none; }
+    .ct-smpbh[data-rs="3"] .ct-smpbh-cell.peak { border-color: var(--sp-ink); color: var(--sp-ink); box-shadow: 0 0 28px color-mix(in srgb, var(--sp-ink) 30%, transparent); }
+    .ct-smpbh[data-rs="3"] .ct-smpbh-cell.peak span { color: var(--sp-hi); font-weight: 600; }
+    .ct-smpbh-twist { grid-column: 2 / 4; margin: 2px 0 0; color: var(--sp-mid); font: 500 24px/1.2 var(--sans); transition: opacity .45s ease, visibility .45s; }
+    .ct-smpbh:not([data-rs="3"]) .ct-smpbh-twist { opacity: 0; visibility: hidden; }
+    .ct-smpbh-source { position: absolute; left: 140px; bottom: 70px; margin: 0; display: flex; align-items: center; gap: 14px; color: var(--sp-mute); font: 500 19px/1.2 var(--mono); }
+    .ct-smpbh-source .cr-evidence { color: var(--sp-mute); }
+    .bh.ct-smpbh .bh-row { bottom: 118px; gap: 20px; transition: opacity .45s ease, visibility .45s; }
+    .bh.ct-smpbh .bh-row li { height: 76px; padding: 12px 20px; justify-content: center; border: 1px solid var(--sp-line); background: transparent; }
+    .bh.ct-smpbh .bh-row li:hover { border-color: var(--sp-mute); background: transparent; }
+    .bh.ct-smpbh .bh-n { display: none; }
+    .bh.ct-smpbh .bh-t { color: var(--sp-mid); font: 500 24px/1.2 var(--sans); }
+    .bh.ct-smpbh .bh-row li:hover .bh-t { color: var(--sp-hi); }
+    .active.ct-smpbh .bh-row li { animation: none; }
+    .ct-smpbh:not([data-rs="4"]) .bh-row { opacity: 0; visibility: hidden; }
+    .ct-smpbh[data-rs="4"] .ct-smpbh-ledger { opacity: .6; }
+    .ct-smpbh-ledger { transition: opacity .45s ease; }
+    @media (prefers-reduced-motion: reduce) { .ct-smpbh-ledger, .ct-smpbh-ledger :is(.ct-smpbh-step, .ct-smpbh-cell), .ct-smpbh-twist, .bh.ct-smpbh .bh-row { transition: none; } }
+    body.light .bh.ct-smpbh { --sp-ink: #bc4c00; --sp-hi: #1f2328; --sp-mid: #424a53; --sp-mute: #59636e; --sp-line: #afb8c1; }
+    body.light .ct-smpbh-cell { background: #ffffffb3; }
     /* band header #rig-improves-itself only: the runtime builds it, deck.js tags it .ct-impbh and adds the limit staircase */
     .bh.ct-impbh { --ib-ink: var(--bh); --ib-hi: #e6edf3; --ib-mid: #9198a1; --ib-mute: #8b949e; --ib-line: #3d444d; }
     .bh.ct-impbh .l-grad .ch { background-image: linear-gradient(#9198a1, #9198a1); }
@@ -481,7 +527,7 @@
   // group -> [header title, subtitle, pinned header id]; solo groups (title, spark, finale) get no header slide.
   const BANDS = {
     harness: ["What is Rig", "Stop parsing prose: Rig hands your code a checked value.", "what-is-rig"],
-    samples: ["Build on one contract", "Declare the shape, add workspace context, then a specialist. The check stays put.", "rig-samples"],
+    samples: ["Know what's guaranteed", "Schemas and awaits guarantee. Intents and specialists only request.", "rig-samples"],
     intro: ["The setting", "A run count is not a verdict.", "the-setting"],
     selftest: ["Rig tests itself", "A green check isn't a read receipt.", "rig-tests-itself"],
     improve: ["Rig improves itself", "Rig's agents work on Rig itself. Each loop is limited somewhere different.", "rig-improves-itself"],
@@ -681,6 +727,138 @@
         });
       else i = N;
       paint();
+    }
+  }
+
+  // #rig-samples header: sort each sample's declarations into what the program guarantees and what it only requests;
+  // the peak puts the same specialists in both columns. Release keeps the ledger and adds the chapter headings.
+  {
+    const { h, evidence } = window.CracktroDeck;
+    const deck = window.CracktroDeck.deck();
+    const slide = deck.slides.find(s => s.id === BANDS.samples[2]);
+    if (slide) {
+      const head = slide.el;
+      const revision = "b20ffe70c26e85c285cdf5fa764464accb2fc60b";
+      const rig = "skills/rig/rig.ts";
+      const link = (file, first, last) => `https://github.com/githubnext/rig/blob/${revision}/${file}?plain=1#L${first}-L${last}`;
+      const checkProof = evidence({
+        kind: "markdown",
+        title: "A reply that misses the schema throws",
+        file: rig,
+        first: 2165,
+        lines: [
+          "        if (context.response !== undefined) {",
+          "          const analysis = analyzeResponse(context.response, context.outputSchema, context.spec.name, context.turn);",
+          "          if (analysis.ok) {",
+          "            debugAgentComplete({ agent: normalizedSpec.name, turn, output: analysis.output });",
+          "            return analysis.output;",
+          "          }",
+          "          debugAgentError({ agent: normalizedSpec.name, turn, error: analysis.error });",
+          "          throw analysis.error;",
+          "        }",
+        ],
+        mark: [2166, 2169, 2172],
+        href: link(rig, 2165, 2173),
+        note: "The agent returns the parsed value only when it matches the declared output schema; otherwise the call throws. A matching shape does not make the review correct.",
+      });
+      checkProof.setAttribute("aria-label", "Show evidence: a reply that misses the schema throws");
+      const intentProof = evidence({
+        kind: "markdown",
+        title: "p.bash becomes a prompt instruction",
+        file: rig,
+        first: 3126,
+        lines: [
+          "function renderPromptIntentInstruction(intent: PromptIntent): string {",
+          "  const options = formatPromptIntentOptions(intent.options);",
+          "  switch (intent.mode) {",
+          '    case "prompt.text":',
+          "      return `Run bash command and return stdout as text: ${intent.command}${promptExecutionContext()}${options}`;",
+        ],
+        mark: [3130],
+        href: link(rig, 3126, 3130),
+        note: "Rig renders the intent as text in the prompt; whether the command runs depends on the engine's tools and permissions.",
+      });
+      intentProof.setAttribute("aria-label", "Show evidence: p.bash becomes a prompt instruction");
+      const sample = "src/samples/36-subagent-delegation.ts";
+      const composeProof = evidence({
+        kind: "markdown",
+        title: "Sample 36: awaited calls and registered specialists",
+        file: sample,
+        first: 32,
+        lines: [
+          "const research = await researcher({",
+          "  topic: \"Explain runtime-visible schemas in one paragraph.\",",
+          "});",
+          "",
+          "await planner(research);",
+          "",
+          "// Agent role: orchestrate research and planning as the runnable root for delegation.",
+          "const delegateTask = agent({",
+          "  model: \"mini\",",
+          "  instructions: \"Use the provided subagents to research a topic and produce practical next steps.\",",
+          "  output: s.object({",
+          "    decision: s.string,",
+          "    nextSteps: s.array(s.string),",
+          "  }),",
+          "  agents: { researcher, planner },",
+          "});",
+        ],
+        mark: [32, 36, 46],
+        href: link(sample, 32, 47),
+        note: `Explicit awaits make research a prerequisite of planning. The agents field lists both specialists in the prompt (${rig} lines 2788-2798) for the model to call or skip.`,
+      });
+      composeProof.setAttribute("aria-label", "Show evidence: awaited calls and registered specialists in sample 36");
+      const cell = (kind, at, code, text, extra = "") => h("div", { class: `ct-smpbh-cell ${kind} ${extra}`.trim(), "data-at": String(at) }, h("code", {}, code), h("span", {}, text));
+      const row = (at, title, label) => h("div", { class: "ct-smpbh-step", "data-at": String(at) }, h("strong", {}, title), h("span", {}, label));
+      const twist = h("p", { class: "ct-smpbh-twist" }, "Same specialists, both columns: listed is a request, awaited is a guarantee.");
+      const ledger = h("figure", { class: "ct-smpbh-ledger", role: "img" },
+        h("b", {}, "Sample"), h("b", {}, "Guaranteed"), h("b", {}, "Only requested"),
+        row(0, "Declare a shape", "sample 02 · TS"),
+        cell("ok", 0, "output: s.object(…)", "matching value or error"),
+        cell("ask", 0, "", "a correct review"),
+        row(1, "Add context", "sample 02 · Markdown"),
+        cell("ok", 1, 'p.bash("git diff --stat")', "a prompt instruction"),
+        cell("ask", 1, "", "git diff runs, if tools allow"),
+        row(2, "Add a specialist", "sample 36 · TS"),
+        cell("ok", 3, "await researcher(…)", "research before planner", "peak"),
+        cell("ask", 2, "agents: { researcher, planner }", "model may call them"),
+        twist);
+      ledger.querySelectorAll(".ct-smpbh-cell code:empty").forEach(code => code.remove());
+      const tiles = head.querySelector(".bh-row");
+      for (const tile of tiles.children) {
+        const label = tile.querySelector(".bh-t");
+        const heading = deck.slides[+tile.dataset.go]?.el.querySelector("h2")?.cloneNode(true);
+        heading?.querySelectorAll("br").forEach(br => br.replaceWith(" "));
+        const name = heading?.textContent.replace(/\s+/g, " ").trim();
+        if (!label || !name) continue;
+        tile.title = tile.title.replace(label.textContent, name);
+        label.textContent = name;
+      }
+      head.classList.add("ct-smpbh");
+      head.querySelector(".bh-head").after(ledger);
+      head.append(h("p", { class: "ct-smpbh-source" },
+        "Sources · 02-review-git-diff.{ts,md}, 36-subagent-delegation.ts, skills/rig/rig.ts · mechanism, not a measured run", checkProof, intentProof, composeProof));
+      const last = 4;
+      let step = 0;
+      const show = next => {
+        step = next;
+        head.dataset.rs = String(step);
+        ledger.setAttribute("aria-label", [
+          "Ledger with columns Guaranteed and Only requested.",
+          "Declare a shape: an output schema guarantees a matching value or an error; a correct review is only requested.",
+          step >= 1 ? "Add context: p.bash guarantees an instruction in the prompt; git diff running is only requested and depends on the engine's tools." : "",
+          step >= 2 ? "Add a specialist: listing researcher and planner under agents only lets the model call them." : "",
+          step >= 3 ? "Accented: awaiting researcher before planner guarantees research comes first. The same specialists sit in both columns." : "",
+        ].filter(Boolean).join(" "));
+      };
+      Object.assign(slide, {
+        notes: "What: A ledger sorts each sample's declaration into Guaranteed or Only requested. The peak is the third row: the same researcher and planner appear in both columns, requested when listed under agents, guaranteed in order when awaited.\nWhy: The output schema check returns a matching value or throws (skills/rig/rig.ts, the agent loop); it does not judge whether the review is right. p.bash renders an instruction; the engine's tools and permissions decide whether git runs. The agents field lists specialists in the prompt; only explicit awaits make research a prerequisite. The samples declare different schemas, and the Markdown prompt-only form declares none, so this band is not one unchanged contract.\nWhen: Four forward steps add one row each, then accent the awaited call; the release keeps the ledger and adds the three chapter headings. Sources: catalog samples 02 and 36 and skills/rig/rig.ts; illustrative mechanism, not a measured run.",
+        enter(dir = 1) { show(dir < 0 ? last : 0); },
+        steps: () => [step, last],
+        onNext() { if (step >= last) return false; show(step + 1); return true; },
+        onPrev() { if (step <= 0) return false; show(step - 1); return true; },
+      });
+      show(0);
     }
   }
 
