@@ -415,22 +415,24 @@ ranked: 2026-12-10
 why: Bright navigation cards overpower the low-contrast framing question.
 fix: Direct labeling: Rig's workflows test it, improve it, and keep it running.
 
-### A month, 506 agent runs, one small harness {#context}
+### Repair drove nearly 30% of runs {#context}
 
 #### Summary
 
-A month of agentic workflow runs against Rig, ranked by workflow and coloured by whether each tests Rig, improves it or runs the repository.
+One repair loop accounts for nearly a third of the downloaded workflow runs, a measure of activity rather than successful fixes or impact.
 
 #### Keywords
 
-runs, tokens, Actions minutes, agent hours, ranking, workflow volume, gh aw logs
+runs, repair, denominator, unit chart, workflow volume, gh aw logs, show evidence
 
 #### Captions
 
 - How busy was the fleet?
-- Hundreds of runs in a month, tens of millions of tokens, and one repair loop running far more often than anything else.
-- So volume alone says little?
-- Right. The code-writing workflows ran a handful of times each, and they matter most.
+- We downloaded 506 runs with artifacts. Each square is one of those runs, including failures. That's the denominator for this view, not every Actions run.
+- And the green group?
+- Action Failure Repair: 150 of those 506 runs, or 29.6 percent. Nearly one run in three came from that single loop, the largest share in the fleet.
+- That's a lot of repair activity. Did it all work?
+- Activity isn't impact, and those aren't 150 successful fixes. First, let's see the outage that shaped this month.
 
 #### Reading
 
@@ -439,11 +441,12 @@ deck
 #### Visualization
 
 slide-type: data
-analytical-intent: ranking, comparison
-narrative-pattern: contextualization
-techniques: big-number, bar-chart
-composition: dashboard
+analytical-intent: part-to-whole
+narrative-pattern: contextualization, reveal
+techniques: unit-chart, big-number
+composition: single
 animation: progressive-reveal
+devices: highlight, direct-labels, perspective, evidence-drill
 
 #### Rank
 
