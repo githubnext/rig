@@ -1347,13 +1347,13 @@ devices: direct-labels, annotation, highlight, evidence-drill
 
 #### Rank
 
-total: 56.1
-scores: thesis 2, arc 1, focus 1, encoding 2, evidence 2, voice 2, memorability 2
-fingerprint: 89bf980d9cd9
+total: 95.5
+scores: thesis 3, arc 3, focus 2, encoding 3, evidence 3, voice 3, memorability 3
+fingerprint: d667721f74ae
 rubric: 1
 ranked: 2026-12-10
-why: The live end state confirms 31 of 85, but five equal cards compete with the result and the inline labels clip.
-fix: Measured chart: The fleet kept 31 of 85 outputs.
+why: Unit chart builds from 85 outputs to status split to 26 of 33 rejections being superseded digests, with measured footer and evidence; final callout repeats the headline.
+fix: Mark the 21 person-actioned kept squares and replace the duplicate callout.
 
 ### A finished run is not a finished hand-off {#finale}
 
