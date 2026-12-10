@@ -715,22 +715,24 @@ ranked: 2026-12-10
 why: Action title holds while the staircase climbs Check, Output, then an accented measured 2 of 14 human-action peak with evidence and a closure caveat; stairs show order only.
 fix: Give the Output stair its own marks and evidence.
 
-### Read-only agent, assert in plain code, write nothing {#run-flow}
+### Models vote; code judges the test {#run-flow}
 
 #### Summary
 
-A test workflow runs Rig's skill with a read-only agent, and plain Node code outside the agent decides whether the run passes.
+In Rig's integration test the models only press run and vote: Rig's code counts the three judges' votes, the driver saves the result and a plain Node post-step decides pass or fail, so no model grades the test.
 
 #### Keywords
 
-integration test, three judges, post-step, assert, noop, read-only, safe outputs, Copilot SDK
+integration test, three judges, run_rig, driver, result.json, post-step, assert, noop, read-only, Copilot SDK, budget.spent, majority verdict, boundary map
 
 #### Captions
 
-- What does one Rig test workflow look like?
-- A schedule starts it, the agent runs Rig's three-judge fixture with only printf and node, and a plain Node step checks the result.
-- So the agent never grades itself?
-- Never. It cannot write either; its only output is a noop. Every test in this band has that shape.
+- Host: Rig is a model harness. So who decides whether its test passed?
+- Builder: Not a model. The agent is one, but it only presses run, once, with the fixture unchanged.
+- Host: Then where do the models get a say?
+- Builder: Three small judges each cast one vote. Rig's code counts them, and the driver writes the file.
+- Host: And the agent's own answer?
+- Builder: Cut off. A plain Node step reads the file and decides. The one hollow ✕ is a day the agent crashed before Node could check.
 
 #### Reading
 
@@ -740,11 +742,11 @@ deck
 
 slide-type: diagram
 analytical-intent: flow
-narrative-pattern: journey
-techniques: flow-diagram
+narrative-pattern: reveal
+techniques: flow-diagram, swimlane, unit-chart
 composition: sequential
-animation: playhead
-devices: evidence-drill
+animation: progressive-reveal
+devices: highlight, annotation, direct-labels, evidence-drill
 
 #### Rank
 
