@@ -57,6 +57,46 @@
     .ct-title .kicker { position: relative; color: #8cf2a6; }
     .ct-title p { position: relative; margin: 0; max-width: 1320px; font-size: 36px; color: #c9d1d9; }
     .ct-title p em { font-style: normal; color: var(--ac); }
+
+    /* band header #what-is-rig only: the runtime builds it, deck.js tags it .ct-rigbh and adds the typed-call contrast */
+    .bh.ct-rigbh { --rb-ink: var(--bh); --rb-mute: #6e7681; --rb-line: #30363d; }
+    .bh.ct-rigbh .bh-head { top: 160px; width: 1260px; }
+    .bh.ct-rigbh .bh-head h2 { font-size: 84px; }
+    .bh.ct-rigbh .bh-sub { margin-top: 28px; font: 700 60px/1.1 var(--display); font-variation-settings: "wght" 700, "wdth" var(--wdth); color: #f0f6fc; }
+    .bh.ct-rigbh .bh-sub em { white-space: nowrap; font-style: normal; color: var(--rb-ink); }
+    .ct-rigbh-call { position: absolute; left: 140px; top: 530px; margin: 0; display: grid; gap: 22px; font: 500 28px/1 var(--mono); }
+    .ct-rigbh-call > div { display: flex; align-items: center; gap: 16px; white-space: nowrap; }
+    .ct-rigbh-call .tag { width: 200px; font: 600 18px/1 var(--mono); letter-spacing: .12em; text-transform: uppercase; color: var(--rb-mute); }
+    .ct-rigbh-call b { font-weight: 500; padding: 12px 18px; border-radius: 10px; border: 1px solid var(--rb-line); color: #9198a1; }
+    .ct-rigbh-call .arr { color: var(--rb-mute); }
+    .ct-rigbh-call .note { font: 500 22px/1 var(--sans); color: var(--rb-mute); }
+    .ct-rigbh-call .loose .out { border-style: dashed; color: var(--rb-mute); text-decoration: line-through; text-decoration-thickness: 2px; }
+    .ct-rigbh-call .typed .tag { color: var(--rb-ink); }
+    .ct-rigbh-call .typed b { color: #e6edf3; border-color: #3d444d; }
+    .ct-rigbh-call .typed .out { color: var(--rb-ink); border: 2px solid var(--rb-ink); box-shadow: 0 0 24px color-mix(in srgb, var(--rb-ink) 28%, transparent); }
+    .ct-rigbh-call .typed .note { color: #e6edf3; font-weight: 600; }
+    .ct-rigbh-call .typed .note i { font-style: normal; color: var(--rb-ink); margin-right: 8px; }
+    .bh.ct-rigbh .bh-row { bottom: 120px; gap: 18px; }
+    .bh.ct-rigbh .bh-row li { height: 118px; padding: 16px 22px; background: transparent; border: 1px solid var(--rb-line); }
+    .bh.ct-rigbh .bh-row li:hover { border-color: var(--rb-ink); }
+    .bh.ct-rigbh .bh-n { font-size: 17px; color: var(--rb-mute); }
+    .bh.ct-rigbh .bh-t { font-size: 23px; color: #9198a1; font-variation-settings: "wght" 500, "wdth" var(--wdth); }
+    .bh.ct-rigbh .bh-row li:hover .bh-t { color: #f0f6fc; }
+    .active.ct-rigbh .ct-rigbh-call .loose { animation: rise .8s cubic-bezier(.2,.9,.2,1) both 1s; }
+    .active.ct-rigbh .ct-rigbh-call .typed { animation: rise .8s cubic-bezier(.2,.9,.2,1) both 1.7s; }
+    .active.ct-rigbh .ct-rigbh-call .typed .out { animation: ct-rigbh-lock .9s ease-out both 2.3s; }
+    .active.ct-rigbh .bh-row li { animation: ct-rigbh-in .6s ease both calc(var(--i) * 80ms + 2.8s); }
+    @keyframes ct-rigbh-lock { from { box-shadow: 0 0 0 transparent; } 50% { box-shadow: 0 0 44px color-mix(in srgb, var(--rb-ink) 55%, transparent); } }
+    @keyframes ct-rigbh-in { from { opacity: 0; } to { opacity: 1; } }
+    @media (prefers-reduced-motion: reduce) { .active.ct-rigbh .ct-rigbh-call > div, .active.ct-rigbh .ct-rigbh-call .out, .active.ct-rigbh .bh-row li { animation: none; } }
+    body.light .bh.ct-rigbh { --rb-ink: #bc4c00; --rb-mute: #59636e; --rb-line: #d1d9e0; }
+    body.light .bh.ct-rigbh .bh-sub { color: #1f2328; }
+    body.light .ct-rigbh-call b { color: #59636e; background: #ffffffb3; }
+    body.light .ct-rigbh-call .typed b, body.light .ct-rigbh-call .typed .note { color: #1f2328; border-color: #afb8c1; }
+    body.light .ct-rigbh-call .typed .out { color: var(--rb-ink); border-color: var(--rb-ink); }
+    body.light .bh.ct-rigbh .bh-row li { background: transparent; border-color: var(--rb-line); }
+    body.light .bh.ct-rigbh .bh-t { color: #59636e; }
+    body.light .bh.ct-rigbh .bh-row li:hover .bh-t { color: #1f2328; }
   `;
 
   // ---------- measured data (gh aw logs) ----------
@@ -209,7 +249,7 @@
   // ---------- bands ----------
   // group -> [header title, subtitle, pinned header id]; solo groups (title, spark, finale) get no header slide.
   const BANDS = {
-    harness: ["What is Rig", "What does a small typed agent harness give you?", "what-is-rig"],
+    harness: ["What is Rig", "Rig turns an agent prompt into a typed call.", "what-is-rig"],
     samples: ["Build on one contract", "Declare the shape, add workspace context, then a specialist. The check stays put.", "rig-samples"],
     intro: ["The setting", "What does a TypeScript agent harness need automated?", "the-setting"],
     selftest: ["Rig tests itself", "Can four engines run the skill every day, and who reads the result?", "rig-tests-itself"],
@@ -276,4 +316,40 @@
     captions: window.CracktroCaptions,
     voice: window.CracktroVoice,
   });
+
+  // #what-is-rig header: accent the claim and show a prompt-only reply beside a typed call (illustrative shapes).
+  {
+    const head = [...document.querySelectorAll("section.slide.bh")].find(s => s.querySelector(".bh-mrow.on .bh-ml")?.textContent === BANDS.harness[0]);
+    if (head) {
+      const el = (tag, cls, ...kids) => {
+        const n = document.createElement(tag);
+        if (cls) n.className = cls;
+        n.append(...kids);
+        return n;
+      };
+      const arr = () => el("span", "arr", "→");
+      const sub = head.querySelector(".bh-sub"),
+        key = "typed call",
+        at = sub.textContent.indexOf(key);
+      if (at >= 0) sub.replaceChildren(sub.textContent.slice(0, at), el("em", "", key), sub.textContent.slice(at + key.length));
+      const call = el(
+        "div",
+        "ct-rigbh-call",
+        el("div", "loose", el("span", "tag", "Prompt only"), el("b", "", '"triage this"'), arr(), el("b", "", "model"), arr(), el("b", "out", '"Sure! Looks like a bug…"'), el("span", "note", "you parse it")),
+        el("div", "typed", el("span", "tag", "Rig agent"), el("b", "", "Issue"), arr(), el("b", "", "agent"), arr(), el("b", "out", "Triage { label, reason }"), el("span", "note", el("i", "", "✓"), "checked, or an error"))
+      );
+      call.setAttribute("role", "img");
+      call.setAttribute("aria-label", "Illustrative contrast: a prompt-only call returns free text you parse; a Rig agent takes a typed Issue and returns a schema-checked Triage value or an error.");
+      const slides = document.querySelector(".stage")?.children;
+      for (const li of head.querySelectorAll(".bh-row li")) {
+        const t = li.querySelector(".bh-t"),
+          h2 = slides?.[+li.dataset.go]?.querySelector("h2");
+        if (t?.textContent !== BANDS.harness[0] || !h2) continue;
+        t.textContent = h2.textContent.trim();
+        li.title = li.title.replace(BANDS.harness[0], t.textContent);
+      }
+      head.classList.add("ct-rigbh");
+      head.querySelector(".bh-head").after(call);
+    }
+  }
 })();

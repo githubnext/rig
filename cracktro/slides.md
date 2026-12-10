@@ -41,16 +41,18 @@ fix: Staged reveal: Rig's own agents test, improve, and repair it.
 
 #### Summary
 
-Band header (What is Rig): what a small typed agent harness gives you before any workflow runs it.
+Band header (What is Rig): Rig turns an agent prompt into a typed call, so code gets a schema-checked value or an error instead of free text to parse.
 
 #### Keywords
 
-introduction, basics, overview, harness, typed agent
+introduction, basics, overview, harness, typed agent, typed call, schema, structured output
 
 #### Captions
 
-- First, what Rig actually is, before we look at the agents that use it.
-- Three slides: one agent, the parts you build with, and how workflows run it.
+- Why would you want calling an agent to feel like calling a function?
+- Because then the reply has a shape. A bare prompt hands back prose you have to pick apart; a Rig agent hands back a value your code can trust, or a clear failure.
+- And how does this part get there?
+- Where Rig lives and who runs it first, then the typed agent itself, then how a program grows while that contract holds.
 
 #### Visualization
 
