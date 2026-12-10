@@ -91,13 +91,13 @@ devices: annotation, highlight, direct-labels
 
 #### Rank
 
-total: 84.2
-scores: thesis 3, arc 3, focus 2, encoding 2, evidence -, voice 3, memorability 2
-fingerprint: da7136271100
+total: 84.8
+scores: thesis 3, arc 2, focus 3, encoding 2, evidence 3, voice 3, memorability 2
+fingerprint: d8520502553a
 rubric: 1
 ranked: 2026-12-10
-why: Action title plus stepped prose-to-checked-value build with drawn error path and muted roadmap release; familiar comparison and plain roadmap boxes.
-fix: Turn the roadmap boxes into a linked path and keep dark-skin row labels high-contrast.
+why: Action title holds while the prose-versus-checked-value contrast peaks on Triage and releases to four correctly titled chapter cards.
+fix: Add a build step giving the repair-then-error branch equal weight before the release.
 
 ### Install the instructions. Get the harness. {#rig-skill}
 
@@ -511,13 +511,13 @@ devices: annotation, direct-labels, highlight, evidence-drill
 
 #### Rank
 
-total: 80.3
-scores: thesis 3, arc 2, focus 2, encoding 2, evidence 3, voice 3, memorability 2
-fingerprint: c1911dd7fb8f
+total: 95.5
+scores: thesis 3, arc 3, focus 2, encoding 3, evidence 3, voice 3, memorability 3
+fingerprint: c72ae081d369
 rubric: 1
 ranked: 2026-12-10
-why: Action title and measured source frame 506 downloaded runs as not a verdict; the three qualifications arrive before the peak and preview cards compete at the release.
-fix: Show only 506 is not a verdict as the peak, then reveal the lenses and chapter cards.
+why: Offset bars on one 506 scale decompose total into Repair, others and the accented 90 pre-agent failures, then release on the finding.
+fix: Move the Gemini coda into the inventory card to cut the last step below 140 words.
 
 ### One repair loop outran every other workflow {#context}
 
@@ -726,13 +726,13 @@ devices: direct-labels, highlight, evidence-drill
 
 #### Rank
 
-total: 86.4
-scores: thesis 3, arc 3, focus 3, encoding 2, evidence 2, voice 3, memorability 2
-fingerprint: 68369333be40
+total: 81.8
+scores: thesis 3, arc 3, focus 2, encoding 2, evidence 2, voice 3, memorability 2
+fingerprint: 6c1116c8ad00
 rubric: 1
 ranked: 2026-12-10
-why: Action title holds while the staircase climbs Check, Output, then an accented measured 2 of 14 human-action peak with evidence and a closure caveat; stairs show order only.
-fix: Give the Output stair its own marks and evidence.
+why: Evidence staircase builds from check to output to the human-action peak with current chapter headings.
+fix: Add a measured count to Check and label the stairs as ordinal evidence strength.
 
 ### Models vote; code judges the test {#run-flow}
 
