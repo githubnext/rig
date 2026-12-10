@@ -750,13 +750,13 @@ devices: highlight, annotation, direct-labels, evidence-drill
 
 #### Rank
 
-total: 78.8
-scores: thesis 3, arc 2, focus 2, encoding 3, evidence 2, voice 1, memorability 3
-fingerprint: dffba9705dce
+total: 92.4
+scores: thesis 3, arc 3, focus 2, encoding 3, evidence 3, voice 2, memorability 3
+fingerprint: f78ccd180d33
 rubric: 1
 ranked: 2026-12-10
-why: The run strip tells a second story that captions ignore; scope no-write to this fixture.
-fix: Boundary map: The agent runs the test; Node decides whether it passes.
+why: One idea per step builds to the cut reply wire in the code lane, then releases on 15 of 16 measured runs.
+fix: Mute finished lanes at the final step and give captions perspective beyond visible labels.
 
 ### One fixture, four engines: only Codex ran green from day one {#engine-race}
 
