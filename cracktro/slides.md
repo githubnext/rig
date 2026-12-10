@@ -566,13 +566,13 @@ devices: direct-labels, highlight, annotation
 
 #### Rank
 
-total: 45.5
-scores: thesis 2, arc 1, focus 1, encoding 1, evidence 1, voice 2, memorability 2
-fingerprint: ccd6b435eebc
+total: 84.2
+scores: thesis 3, arc 2, focus 2, encoding 3, evidence -, voice 2, memorability 3
+fingerprint: de1baaf3645c
 rubric: 1
 ranked: 2026-12-10
-why: Overlapping lines obscure the taut/slack distinction; narration overclaims merge outcomes.
-fix: Juxtaposed contrast: Give each agent one file and one job.
+why: Actionable thesis and memorable taut/slack juxtaposition communicate scope visually; explanatory text repeats the metaphor. Explicitly illustrative.
+fix: Shorten subtitle, reveal outcome labels as release, and bridge captions into selftest.
 
 ### Rig tests itself {#rig-tests-itself}
 
