@@ -253,6 +253,45 @@
     @media (prefers-reduced-motion: reduce) { .active.ct-testbh .ct-testbh-rung.on { animation: none; } }
     .ct-testbh-limit { position: absolute; left: 140px; bottom: 74px; margin: 0; border-left: 4px solid var(--tb-line); padding-left: 20px; font: 600 29px/1.2 var(--sans); color: var(--tb-hi); }
     .bh.ct-testbh .bh-row li[hidden] { display: none; }
+
+    /* #the-fleet compares kinds of evidence, not stages of one measured funnel. */
+    .bh.ct-fleetbh { --fb-ink: #56d4dd; --fb-hi: #f0f6fc; --fb-mid: #aab4bf; --fb-line: #626d7b; }
+    body.light .bh.ct-fleetbh { --fb-ink: #0e727b; --fb-hi: #1f2328; --fb-mid: #59636e; --fb-line: #818b98; }
+    .bh.ct-fleetbh .l-grad .ch, body.light .bh.ct-fleetbh .l-grad .ch { background-image: linear-gradient(var(--fb-mid), var(--fb-mid)); }
+    .bh.ct-fleetbh .bh-head { top: 150px; width: 1300px; }
+    .bh.ct-fleetbh .bh-head h2 { margin-top: 18px; font-size: 52px; }
+    .bh.ct-fleetbh .bh-sub { margin-top: 22px; font: 700 68px/1.06 var(--display); font-variation-settings: "wght" 700, "wdth" var(--wdth); color: var(--fb-hi); }
+    .bh.ct-fleetbh .bh-map { opacity: .5; }
+    .bh.ct-fleetbh .bh-mrow.on i { background: var(--fb-mid); box-shadow: none; }
+    .bh.ct-fleetbh .bh-mrow.on i.hd { background: transparent; box-shadow: inset 0 0 0 2px var(--fb-mid); }
+    .ct-fleetbh-receipts { position: absolute; left: 140px; right: 140px; top: 455px; display: grid; grid-template-columns: 490px 1fr; gap: 120px; color: var(--fb-mid); }
+    .ct-fleetbh-receipt { position: relative; margin: 0; border-top: 2px solid var(--fb-line); padding: 22px 0; }
+    .ct-fleetbh-receipt h3 { margin: 0 0 26px; font: 600 21px/1.2 var(--mono); letter-spacing: .1em; text-transform: uppercase; }
+    .ct-fleetbh-stamp { display: inline-block; margin: 24px 0 16px; padding: 16px 24px; border: 3px double var(--fb-line); font: 700 60px/1.1 var(--display); color: var(--fb-hi); }
+    .ct-fleetbh-receipt p { margin: 10px 0; font: 500 26px/1.3 var(--sans); }
+    .ct-fleetbh-question { display: grid; grid-template-columns: 390px 1fr; align-items: baseline; margin: 0 0 20px; }
+    .ct-fleetbh-question b { font: 600 33px/1.2 var(--display); color: var(--fb-hi); }
+    .ct-fleetbh-question span { font: 500 24px/1.3 var(--sans); }
+    .ct-fleetbh-yield { border-top: 1px solid var(--fb-line); margin-top: 26px; padding-top: 18px; }
+    .ct-fleetbh-yield strong { font: 750 72px/1.1 var(--display); font-variant-numeric: tabular-nums; color: var(--fb-ink); }
+    .ct-fleetbh-yield strong span { font-size: 32px; font-weight: 500; }
+    .ct-fleetbh-share { height: 12px; margin: 14px 0; background: var(--fb-line); }
+    .ct-fleetbh-share span { display: block; height: 100%; background: var(--fb-ink); }
+    .ct-fleetbh-yield p { font: 500 19px/1.4 var(--mono); }
+    .ct-fleetbh-yield .cr-evb { margin-left: 12px; color: var(--fb-mid); vertical-align: middle; }
+    .ct-fleetbh-limit { position: absolute; left: 140px; bottom: 76px; margin: 0; font: 500 20px/1.3 var(--mono); color: var(--fb-mid); }
+    .bh.ct-fleetbh .bh-row { top: 475px; bottom: auto; display: grid; grid-template-columns: 1fr; gap: 18px; }
+    .bh.ct-fleetbh .bh-row li { height: 104px; padding: 18px 26px; justify-content: center; border: 1px solid var(--fb-line); background: transparent; }
+    .bh.ct-fleetbh .bh-row li:hover { border-color: var(--fb-hi); }
+    .bh.ct-fleetbh .bh-n { display: none; }
+    .bh.ct-fleetbh .bh-t { font-size: 30px !important; color: var(--fb-mid); line-height: 1.2; font-variation-settings: "wght" 500, "wdth" var(--wdth); }
+    .bh.ct-fleetbh .bh-row li:hover .bh-t { color: var(--fb-hi); }
+    .active.ct-fleetbh .bh-row li { animation: none; }
+    .active.ct-fleetbh :is(.ct-fleetbh-question, .ct-fleetbh-yield):not([hidden]) { animation: ct-fleetbh-in .35s ease-out both; }
+    .ct-fleetbh[data-rs="2"] .ct-fleetbh-question { opacity: .6; }
+    .bh.ct-fleetbh [hidden] { display: none; }
+    @keyframes ct-fleetbh-in { from { opacity: 0; transform: translateY(10px); } }
+    @media (prefers-reduced-motion: reduce) { .active.ct-fleetbh :is(.ct-fleetbh-question, .ct-fleetbh-yield):not([hidden]) { animation: none; } }
   `;
 
   // ---------- measured data (gh aw logs) ----------
@@ -411,7 +450,7 @@
     selftest: ["Rig tests itself", "A green check isn't a read receipt.", "rig-tests-itself"],
     improve: ["Rig improves itself", "Rig's agents work on Rig itself. Each loop is limited somewhere different.", "rig-improves-itself"],
     ops: ["Rig keeps itself running", "Permissions, triggers, feedback and scope set each loop's outcome.", "rig-keeps-itself-running"],
-    fleet: ["The fleet", "Does it hold together?", "the-fleet"],
+    fleet: ["The fleet", "A finished run does not prove useful work.", "the-fleet"],
   };
   const SOLO = { title: "Title", spark: "Interlude", finale: "Coda" };
   // name -> { title, summary, bands?, slides? }; open with #<id>&tour=<name>
@@ -760,6 +799,85 @@
         });
       else i = N;
       paint();
+    }
+  }
+  // #the-fleet: a run receipt cannot stand in for the evidence of what happened to its output.
+  {
+    const { h, evidence } = window.CracktroDeck;
+    const deck = window.CracktroDeck.deck();
+    const slide = deck.slides.find(s => s.id === BANDS.fleet[2]);
+    if (slide) {
+      const head = slide.el;
+      const { accepted, items } = DATA.adoption;
+      const proof = evidence({
+        kind: "markdown",
+        title: "Fleet adoption baseline",
+        file: "cracktro/refresh/aw-fleet.md",
+        first: 67,
+        lines: ["Baseline (snapshot 2026-12-08):", "", "| Figure | Value |", "|---|---|", "| runs / successful | 506 / 209 |", "| tokens / Actions minutes / run time | 40,473,487 / 3,608 / 55.8 h |", "| outage runs (Install GitHub Copilot CLI) | 90 |", "| adoption items / accepted / human-verified / rejected / pending | 85 / 31 / 21 / 33 / 15 |", "| Task Generator tokens | 28,082,202 in 12 runs |"],
+        mark: [74],
+        href: "https://github.com/githubnext/rig/blob/6f33177b09f705a1a0dbe47bf098d2c4588f378d/cracktro/refresh/aw-fleet.md?plain=1#L67-L75",
+        note: `Measured: gh aw logs --adoption. ${items} tracked outputs, ${accepted} accepted; tracking began November 24 and ends December 7, 2026 UTC; snapshot ${DATA.snapshot}. Kept means accepted in adoption tracking, not proof of readership or usefulness. Other chapters use different populations: hand-offs follows four report-to-release chains; guardrails counts publish-time checks. The receipts compare questions, not sequential stages or a shared denominator.`,
+      });
+      proof.setAttribute("aria-label", "Show evidence: fleet adoption baseline");
+      const questions = [
+        h("div", { class: "ct-fleetbh-question" }, h("b", {}, "Someone to act?"), h("span", {}, "Ownership and timing")),
+        h("div", { class: "ct-fleetbh-question" }, h("b", {}, "Allowed to publish?"), h("span", {}, "Authority and freshness")),
+      ];
+      const yieldRow = h("div", { class: "ct-fleetbh-yield" },
+        h("strong", {}, `${accepted} of ${items}`, h("span", {}, " outputs kept")),
+        h("div", { class: "ct-fleetbh-share", role: "img", "aria-label": `Proportional bar: ${accepted} kept outputs out of ${items} tracked outputs; full width represents all ${items}.` },
+          h("span", { style: `width: ${100 * accepted / items}%` })),
+        h("p", {}, "Measured · gh aw logs --adoption · Nov 24 - Dec 7, 2026 UTC", proof)
+      );
+      const receipts = h("div", { class: "ct-fleetbh-receipts" },
+        h("article", { class: "ct-fleetbh-receipt" },
+          h("h3", {}, "Run receipt"), h("div", { class: "ct-fleetbh-stamp" }, "FINISHED"),
+          h("p", {}, "The execution ended.")
+        ),
+        h("article", { class: "ct-fleetbh-receipt" },
+          h("h3", {}, "After the run"), questions, yieldRow)
+      );
+      const limit = h("p", { class: "ct-fleetbh-limit" });
+      const row = head.querySelector(".bh-row");
+      const names = {
+        handoffs: "Agents worked minutes; hand-offs waited hours for a person",
+        guardrails: "Guardrails checked authority, not usefulness",
+        results: `${accepted} of ${items} outputs were kept; most rejections were yesterday's reports`,
+      };
+      for (const tile of row.children) {
+        const label = tile.querySelector(".bh-t");
+        const name = names[deck.slides[+tile.dataset.go]?.id];
+        if (!label || !name) continue;
+        tile.title = tile.title.replace(label.textContent, name);
+        label.textContent = name;
+      }
+      head.classList.add("ct-fleetbh");
+      head.querySelector(".bh-head").after(receipts);
+      head.append(limit);
+      const last = 3;
+      let step = 0;
+      const show = next => {
+        step = next;
+        head.dataset.rs = String(step);
+        questions.forEach(question => { question.hidden = step < 1; });
+        yieldRow.hidden = step !== 2;
+        receipts.hidden = step === last;
+        row.hidden = step !== last;
+        limit.textContent = step === last
+          ? "Actions, issues, gh aw logs: fleet Nov 8-Dec 7; adoption Nov 24-Dec 7, 2026 UTC. Kept is not proof of use."
+          : step === 2
+            ? "Different questions, not a funnel. Kept records acceptance, not proof of use."
+            : "Different questions, not a funnel. Each chapter follows its own population.";
+      };
+      Object.assign(slide, {
+        notes: `What: Compare a run receipt with evidence about its output. Ask about ownership and timing, then publishing authority and freshness, in chapter order. The peak is ${accepted} of ${items} tracked outputs kept, measured by gh aw logs --adoption, November 24 to December 7, 2026 UTC, snapshot ${DATA.snapshot}. The bar's full width is all ${items} tracked outputs; the accent length is the ${accepted} accepted outputs, not the share of successful runs.\nWhy: Hand-offs waited on a person; authority and freshness gates did not judge usefulness; acceptance is not proof of use. These are separate chapter populations, not a measured funnel.\nWhen: Release to the three chapter headings to inspect their evidence. The finale synthesizes the same distinction without claiming an untested fix.`,
+        enter(dir) { show(dir < 0 ? last : 0); },
+        steps: () => [step, last],
+        onNext() { if (step >= last) return false; show(step + 1); return true; },
+        onPrev() { if (step <= 0) return false; show(step - 1); return true; },
+      });
+      show(0);
     }
   }
 })();

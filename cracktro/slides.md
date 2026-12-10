@@ -1232,20 +1232,34 @@ fix: Hold the range until the zoom, add flow icons and a limits line.
 
 #### Summary
 
-Band header (The fleet): does the whole fleet of agents hold together?
+Band header (The fleet): a finished run does not prove useful work. Hand-offs, publish-time checks and adoption records answer different questions about what happens to an output.
 
 #### Keywords
 
-fleet, hand-offs, guardrails, results, summary
+fleet, hand-offs, guardrails, results, adoption, authority, timing, ownership
 
 #### Captions
 
-- Final band: the fleet as a whole.
-- How the agents hand work along, what the rules held back, and what was kept.
+- Host: What does a finished run actually tell us about the fleet?
+- Builder: That execution ended. The chapters ask harder questions: was someone there to take the output forward, and could it be published?
+- Host: Where does that leave the evidence of value?
+- Builder: Adoption tracking kept thirty-one of eighty-five outputs from November twenty-fourth to December seventh. That is the peak distinction: a record of acceptance, not proof that the work was read or useful.
+- Host: So these are not stages of one funnel.
+- Builder: Right. Open the chapters for their separate populations and limits: the wait for a person, the publishing checks, then what was kept.
+
+#### Reading
+
+deck
 
 #### Visualization
 
 slide-type: header
+analytical-intent: comparison
+narrative-pattern: contrast, reveal
+techniques: custom:evidence-receipts, stacked-bar, big-number
+composition: juxtaposed
+animation: progressive-reveal
+devices: direct-labels, annotation, highlight, evidence-drill
 
 #### Rank
 
