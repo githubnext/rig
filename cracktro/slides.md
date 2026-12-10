@@ -1256,22 +1256,22 @@ ranked: 2026-12-10
 why: Empty nodes and shortened traces obscure the hand-off even in the live view; four cards compete with it.
 fix: Swimlane hand-off loop: The maintainer turned four agent reports into releases.
 
-### The rules held against the fleet's own repairs {#guardrails}
+### Guardrails checked authority, not usefulness {#guardrails}
 
 #### Summary
 
-The fleet's safety lives in permissions, safe outputs and GitHub itself, and each rule shaped what reached the repository, including useful output it held back.
+Permissions and freshness checks can block a useful diagnosis without judging its value; blocked attempts are neither distinct fixes nor proof of useful work.
 
 #### Keywords
 
-guardrails, permissions, safe outputs, read-only, workflow protection, maintainer dispatch
+guardrails, permissions, safe outputs, read-only, workflow protection, stale reviews, repeated repairs, maintainer dispatch
 
 #### Captions
 
-- Where does the fleet's safety live?
-- Not in the prompts. In permissions, safe outputs and GitHub itself: read-only agents, one PR at a time, guarded workflow files.
-- Did the rules cost anything?
-- Yes. The refused repairs and dropped reviews were also some of the most useful output.
+- Host: The hand-offs went through a person. What stopped an agent write before it could even get that far?
+- Builder: Take the benchmark model pin. The repair configuration allowed workflow edits, but GitHub still required the token's workflows permission. Fifteen pushes were refused in total; nine repeated that one repair, not nine different fixes.
+- Host: The reviewer hit a different boundary. Its pull request had already merged. Safe outputs dropped thirty-six of thirty-nine output-producing runs as obsolete; three delivered. That is a freshness check, not a count of read-only runs or maintainer dispatches.
+- Builder: The model pin shows that a useful diagnosis can be stopped. It does not show that every blocked fix or late review was useful. These gates judge authority and timing; the next question is which outputs people actually kept.
 
 #### Reading
 
@@ -1279,12 +1279,13 @@ deck
 
 #### Visualization
 
-slide-type: guide
-analytical-intent: comparison
-techniques: table, big-number
-composition: single
+slide-type: data
+analytical-intent: flow
+narrative-pattern: contrast, contextualization
+techniques: data-comic, big-number
+composition: panels
 animation: progressive-reveal
-devices: evidence-drill
+devices: direct-labels, annotation, evidence-drill
 
 #### Rank
 
