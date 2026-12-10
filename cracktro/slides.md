@@ -1106,22 +1106,21 @@ ranked: 2026-12-10
 why: The return path and 9x result are dim next to the rejection log.
 fix: Swimlane hand-off loop: A missing permission blocked the same repair nine times.
 
-### A 12-minute review, a merge in seconds {#reviewer}
+### 36 of 39 outputs arrived after the PR closed {#reviewer}
 
 #### Summary
 
-An automated reviewer's comments were dropped when pull requests merged before its review arrived, so the trigger, not the boundary, was wrong.
+An automated reviewer that starts when a pull request is marked ready loses the race to the PR closing, so almost all of its reviews arrive after the PR has closed and are dropped; the trigger, not the reviewer, is wrong.
 
 #### Keywords
 
-PR reviewer, ready_for_review, safe outputs, stale review, merge race, boundary
+PR reviewer, ready_for_review, merge race, stale review, trigger timing, safe outputs, unit chart
 
 #### Captions
 
-- An agent reviews every pull request marked ready. Did the reviews land?
-- Most did not. The PR merged within seconds, and the review took minutes.
-- So the safety boundary dropped them?
-- It did its job. The trigger was wrong for how this repo merges.
+- Host: This agent starts reviewing the moment a pull request is marked ready. So who finishes first, the review or the pull request? Builder: The pull request, by a mile. Almost every time, the pull request had closed within ninety seconds.
+- Host: And the review? Builder: A typical run needs about twelve minutes, so the median run ends more than ten minutes after that ninety-second mark.
+- Host: So were those reviews wasted? Builder: Of the thirty-nine runs that wrote one, thirty-six were dropped as obsolete and three posted. The trigger is the problem. The workflow already has a slash command, so start it when someone asks, not when the pull request is marked ready.
 
 #### Reading
 
@@ -1129,13 +1128,13 @@ deck
 
 #### Visualization
 
-slide-type: diagram
-analytical-intent: flow, comparison
-narrative-pattern: contrast
-techniques: flow-diagram, unit-chart
+slide-type: data
+analytical-intent: comparison, part-to-whole
+narrative-pattern: contrast, reveal
+techniques: bar-chart, unit-chart
 composition: single
-animation: progressive-reveal
-devices: annotation, evidence-drill
+animation: playhead, progressive-reveal
+devices: annotation, direct-labels, highlight, evidence-drill
 
 #### Rank
 
