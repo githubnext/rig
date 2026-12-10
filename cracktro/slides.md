@@ -543,22 +543,24 @@ ranked: 2026-12-10
 why: Ranked unit chart builds from fleet to Repair share to its 21 successful runs with labelled evidence; title states volume while the point is busy-is-not-fixed.
 fix: Title the peak, reserve the accent for successful cells, and give captions perspective instead of numbers.
 
-### Two weeks of grey, then the fleet woke up {#outage}
+### 90 runs failed before any agent started {#outage}
 
 #### Summary
 
-For the first two weeks, nearly every Copilot-engine run failed while installing its CLI, so every success rate in the talk carries that outage.
+An install step, not the agents, failed most runs in the window's first two weeks, so every later success rate carries that outage and the recovery that followed is not a like-for-like gain.
 
 #### Keywords
 
-outage, CLI install failure, runs per day, success rate, timeline, infrastructure
+outage, CLI install failure, Install GitHub Copilot CLI, runs per day, success rate, recovery, stacked bar, timeline, gh aw logs, show evidence, Codex
 
 #### Captions
 
-- Why is the start of the window so grey?
-- Nearly every Copilot-engine run failed at one install step for two weeks, before the agent ever started.
-- And afterwards?
-- Most runs succeed. So when a later slide gives a success rate, it says how much of the miss is outage.
+- Host: Why is the start of the window almost all failures?
+- Builder: Ninety runs never reached the agent. The install step broke first.
+- Host: So nothing we built was even being tested?
+- Builder: Only Codex, because it ships its own CLI. That is the one success you see each day.
+- Host: Then when I quote a success rate later, what am I quoting?
+- Builder: A month with that hole in it. The rebound is real, but new workflows arrived at the same time, so don't read it as us getting better.
 
 #### Reading
 
@@ -569,10 +571,10 @@ deck
 slide-type: data
 analytical-intent: temporal, comparison
 narrative-pattern: anomaly
-techniques: stacked-bar, timeline
+techniques: stacked-bar, timeline, big-number
 composition: single
 animation: progressive-reveal
-devices: annotation, highlight
+devices: annotation, highlight, direct-labels, evidence-drill
 
 #### Rank
 
