@@ -886,22 +886,22 @@ ranked: 2026-12-10
 why: Action title holds while the stage grid builds to where each loop is limited, then releases to chapter cards; final step is wordy and one limit is encoded off-track.
 fix: Strip numbers from the release cards and give token cost its own column.
 
-### Eight small patches merged, then one open PR paused the loop {#claude-compat}
+### Seven patches merged in hours; one took 151.9h {#claude-compat}
 
 #### Summary
 
-A daily compatibility fixer merges quickly, but its one-open-PR gate means a single slow review pauses the whole loop.
+Small compatibility patches can merge quickly; a long review wait can coincide with a gap in recorded runs under an open-PR gate.
 
 #### Keywords
 
-Claude compatibility, skip-if-match, merge time, review throughput, small patches
+Claude compatibility, skip-if-match, merge time, review throughput, small patches, show evidence
 
 #### Captions
 
-- One agent fixes Claude compatibility, one small patch a day. How fast do they land?
-- Most merged within hours.
-- Then why did it stop?
-- Its gate lets only one PR wait at a time. One slow review paused the loop; throughput is set by review, not by the agent.
+- Host: Which agent patches get through review? Builder: This daily audit proposes one bounded Claude-compatibility fix at a time.
+- Host: Do the patches land? Builder: All eight detailed PRs merged. Seven took under four hours. That is a measured cohort, not a claim about every output.
+- Host: And the eighth? Builder: A patch of just twenty added lines and one deleted line took 151.9 hours to merge. It finally landed late on December seventh.
+- Host: What does the wait change? Builder: Six dates have no recorded run while that patch awaited merge, consistent with the open-PR gate. We did not audit each skip decision, or prove review was untouched. Should a maintenance run always propose a patch?
 
 #### Reading
 
@@ -911,11 +911,11 @@ deck
 
 slide-type: data
 analytical-intent: temporal, comparison
-narrative-pattern: reveal
-techniques: bar-chart, timeline
+narrative-pattern: anomaly, overview-to-detail
+techniques: timeline, table
 composition: single
 animation: staged-transition
-devices: annotation, evidence-drill
+devices: annotation, evidence-drill, direct-labels
 
 #### Rank
 
