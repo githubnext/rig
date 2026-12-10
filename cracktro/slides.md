@@ -339,13 +339,13 @@ devices: annotation, direct-labels, evidence-drill
 
 #### Rank
 
-total: 60.6
-scores: thesis 2, arc 2, focus 1, encoding 2, evidence 1, voice 3, memorability 2
-fingerprint: b06da54a0504
+total: 81.8
+scores: thesis 3, arc 3, focus 2, encoding 2, evidence 2, voice 3, memorability 2
+fingerprint: f3c73ae93009
 rubric: 1
 ranked: 2026-12-10
-why: Three code panels bury request versus execution; the typed call adds status without context from its own schema.
-fix: Transform pipeline: Request shell work without running it in the template.
+why: Steps build from code to rendered instruction to the engine boundary peak that the template requests but does not execute; subtitle pre-states the peak and only one request is shown rendered.
+fix: Show both requests rendered, draw the engine lane past a solid boundary, and drop the subtitle.
 
 ### Compose with a specialist {#sample-compose}
 
