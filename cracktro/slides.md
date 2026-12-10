@@ -415,11 +415,11 @@ ranked: 2026-12-10
 why: Bright navigation cards overpower the low-contrast framing question.
 fix: Direct labeling: Rig's workflows test it, improve it, and keep it running.
 
-### Repair drove nearly 30% of runs {#context}
+### One repair loop outran every other workflow {#context}
 
 #### Summary
 
-One repair loop accounts for nearly a third of the downloaded workflow runs, a measure of activity rather than successful fixes or impact.
+One repair loop ran about three times as often as the next workflow, 29.6% of the downloaded workflow runs, a measure of activity rather than successful fixes or impact.
 
 #### Keywords
 
@@ -429,10 +429,10 @@ runs, repair, denominator, unit chart, workflow volume, gh aw logs, show evidenc
 
 - How busy was the fleet?
 - We downloaded 506 runs with artifacts. Each square is one of those runs, including failures. That's the denominator for this view, not every Actions run.
-- And the green group?
-- Action Failure Repair: 150 of those 506 runs, or 29.6 percent. Nearly one run in three came from that single loop, the largest share in the fleet.
-- That's a lot of repair activity. Did it all work?
-- Activity isn't impact, and those aren't 150 successful fixes. First, let's see the outage that shaped this month.
+- Which workflow was busiest?
+- Action Failure Repair, in green: about three times the runs of the next workflow, the Skills Reviewer. Then come the benchmark and PR clusters.
+- So how much of the month was Repair?
+- 29.6 percent of downloaded runs. But activity isn't impact: those runs include failures, not successful fixes. First, let's see the outage that shaped this month.
 
 #### Reading
 
