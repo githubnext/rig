@@ -794,6 +794,16 @@ animation: progressive-reveal
 devices: direct-labels, annotation, evidence-drill
 continuity: the preceding sample-report unit chart asks who closed each report; this staircase measures how far the digests got through filed, tracked, completed and used, with the completion bar collapsing to zero and the use rung left unmeasured
 
+#### Rank
+
+total: 92.4
+scores: thesis 3, arc 3, focus 2, encoding 3, evidence 3, voice 3, memorability 2
+fingerprint: 30c18431b2bc
+rubric: 1
+ranked: 2026-12-10
+why: The staged reveal distinguishes zero completions from unmeasured readership with visible sources, denominators and limits; repeated caveats dilute focus.
+fix: Consolidate annotations: Filing proves production, not readership.
+
 ### Rig improves itself {#rig-improves-itself}
 
 #### Summary
