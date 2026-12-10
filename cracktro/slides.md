@@ -1120,7 +1120,7 @@ ranked: 2026-12-10
 why: Clock and axis disagree while the grid and log compete with the race.
 fix: Side-by-side race: PRs merged before 36 of 39 automated reviews arrived.
 
-### Seven strategies, 6-13 clusters, no signal on which helped {#pr-clusters}
+### Seven strategies, 6-13 clusters, no verdict {#pr-clusters}
 
 #### Summary
 
@@ -1135,7 +1135,7 @@ PR clusters, clustering strategy, dot plot, report, variety, feedback
 - Host: Does fixing the timing give us useful feedback? Builder: Not by itself. This workflow writes a new clustering strategy every day; take the seven December reports that each cover 49 merged PRs.
 - Host: What changes from day to day? Builder: Each dot is one report's cluster count on the same scale from zero, and the dots refuse to line up.
 - Host: Which day stands out? Builder: December 5: only six clusters, because just 26 of 49 PRs were classified. The coverage column keeps that visible, so a short answer cannot pass for a complete one.
-- Host: So which strategy helped? Builder: Nothing here says. All seven reports were still open at the snapshot, like all twelve in the window, so no recorded outcome picks a winner. Next, the release workflow keeps the agent's decision deliberately narrow.
+- Host: So which strategy helped? Builder: Nothing here says. All twelve reports, these seven included, were still open at the snapshot: twelve squares, and not one verdict. Next, the release workflow keeps the agent's decision deliberately narrow.
 
 #### Reading
 

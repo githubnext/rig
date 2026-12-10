@@ -1,8 +1,8 @@
 window.CracktroDeck.slide({
   id: "pr-clusters",
   css: `
-    .pc { min-height: 0; display: grid; grid-template-columns: 1200px 1fr; gap: 48px; align-content: start; }
-    .pc-chart { width: 1200px; height: 480px; overflow: visible; }
+    .pc { min-height: 0; display: grid; grid-template-columns: 1130px 1fr; gap: 48px; align-content: start; }
+    .pc-chart { width: 1130px; height: 480px; overflow: visible; }
     .pc-chart text { fill: #c9d1d9; font: 500 23px var(--mono); }
     .pc-chart .pc-axis { stroke: #6e7681; stroke-width: 2; }
     .pc-chart .pc-dot { fill: #9198a1; }
@@ -15,8 +15,8 @@ window.CracktroDeck.slide({
     .pc-side { padding-top: 20px; }
     .pc-number { font: 800 82px/1 var(--display); color: inherit; margin-bottom: 12px; }
     .pc-side p { font-size: 27px; color: #c9d1d9; margin: 0 0 18px; }
-    .pc-chart .pc-open circle { fill: var(--ac); }
-    .pc-chart .pc-open text { fill: var(--ac); font-weight: 800; }
+    .pc-units { display: grid; grid-template-columns: repeat(6, 44px); gap: 10px; margin: 6px 0 18px; }
+    .pc-units span { height: 44px; border-radius: 4px; background: var(--ac); }
     .pc[data-step="3"] .pc-past { opacity: .4; }
     .pc-past { transition: opacity .35s ease; }
     .pc-footer { position: absolute; left: 140px; bottom: 110px; display: flex; align-items: center; gap: 18px; font-size: 22px; color: #9198a1; }
@@ -29,14 +29,13 @@ window.CracktroDeck.slide({
     const counts = fixed.map(r => r[3]);
     const lo = Math.min(...counts), hi = Math.max(...counts);
     const classified = fixed.map(r => r[2]);
-    const stillOpen = w.open === w.issues ? fixed.length : 0;
     const x = n => 160 + n * 48;
     const y = i => 72 + i * 48;
     const labels = [
       `Seven daily reports each cover 49 merged PRs. Dot positions will show cluster counts on a common zero-to-fourteen scale.`,
       `Dot plot: cluster counts for December 1 to 7 are ${counts.join(", ")}. Each dot is one report covering 49 PRs.`,
       `The same reported input size of 49 PRs yields ${lo} to ${hi} clusters across seven reports. Classification coverage ranges from ${Math.min(...classified)} to ${Math.max(...classified)} of 49 PRs; counts do not measure cluster quality.`,
-      `Seven daily strategies, each reporting 49 PRs, yield ${lo} to ${hi} clusters, now greyed out. The status column marks all ${stillOpen} of ${fixed.length} reports still open at the snapshot (${w.open} of ${w.issues} in the historical window): no recorded outcome identifies which strategy helped.`,
+      `Seven daily strategies, each reporting 49 PRs, yield ${lo} to ${hi} clusters, now greyed out. Twelve accent squares show ${w.open} of ${w.issues} reports in the historical window, these ${fixed.length} included, still open at the snapshot: no recorded verdict identifies which strategy helped.`,
     ];
     const coverage = s("g", { class: "pc-layer pc-past", "data-pc-at": 2 },
       fixed.map((r, i) => [
@@ -51,17 +50,10 @@ window.CracktroDeck.slide({
         s("text", { class: "pc-value", x: x(r[3]) + 19, y: y(i) + 8 }, r[3]),
       ])
     );
-    const spread = s("g", { class: "pc-layer pc-only-2", "data-pc-at": 2 },
+    const spread = s("g", { class: "pc-layer pc-past", "data-pc-at": 2 },
       s("text", { x: 160, y: 458 }, `Dec 5: ${lo} clusters; only ${Math.min(...classified)}/49 PRs classified`)
     );
-    const open = s("g", { class: "pc-layer pc-open", "data-pc-at": 3 },
-      s("text", { x: 1092, y: 24 }, "STATUS"),
-      fixed.map((r, i) => w.open === w.issues ? [
-        s("circle", { cx: 1100, cy: y(i), r: 9 }),
-        s("text", { x: 1118, y: y(i) + 8 }, "open"),
-      ] : [])
-    );
-    const chart = aw.svg({ cls: "pc-chart", viewBox: "0 0 1200 480", label: labels[0] }, [
+    const chart = aw.svg({ cls: "pc-chart", viewBox: "0 0 1130 480", label: labels[0] }, [
       s("text", { x: 0, y: 24 }, "REPORT"),
       s("text", { x: 160, y: 24 }, "CLUSTERS"),
       s("text", { x: 860, y: 24, class: "pc-layer pc-past", "data-pc-at": 2 }, "CLASSIFIED PRs"),
@@ -71,17 +63,20 @@ window.CracktroDeck.slide({
         s("line", { class: "pc-axis", x1: x(i * 2), x2: x(i * 2), y1: 374, y2: 384 }),
         s("text", { x: x(i * 2), y: 410, "text-anchor": "middle" }, i * 2),
       ]),
-      dots, coverage, spread, open,
+      dots, coverage, spread,
     ]);
+    const units = h("div", { class: "pc-units", role: "img", "aria-label": `${w.open} of ${w.issues} reports still open` },
+      Array.from({ length: w.issues }, (_, k) => h("span", { class: k < w.open ? "pc-unit-open" : "" })));
     const side = h("div", { class: "pc-side" },
       h("div", { class: "pc-number pc-figure" }, "49 PRs"),
+      h("div", { class: "pc-layer", "data-pc-at": 3 }, units),
       h("p", { class: "pc-context" }, `${fixed.length} daily reports, Dec 1-7, 2026`)
     );
     const context = [
       `${fixed.length} daily reports, Dec 1-7, 2026`,
       `${fixed.length} daily reports, Dec 1-7, 2026`,
       `clusters; ${Math.min(...classified)}-${Math.max(...classified)} of 49 PRs classified`,
-      `clusters; ${stillOpen}/${fixed.length} still open (${w.open}/${w.issues} in window)`,
+      `reports still open at snapshot (Nov 25-Dec 7), these ${fixed.length} included`,
     ];
     const pin = "https://github.com/githubnext/rig/blob/564f52a1111710fa71a2976d47cbeb16abbd38dd/.github/workflows/monthly-pr-clusters.md?plain=1";
     const workflow = evidence({
@@ -100,7 +95,7 @@ window.CracktroDeck.slide({
       h("div", { class: "pc-footer" }, "New strategy daily", workflow, "Report counts and selection limits", reports)
     );
     const el = h("section", { class: "slide ct g-ops" },
-      head("Monthly PR Clusters", ["Seven strategies, 6-13 clusters, ", em("no signal on which helped")], "A new strategy each morning groups merged PRs and files the top themes."),
+      head("Monthly PR Clusters", ["Seven strategies, 6-13 clusters, ", em("no verdict")], "A new strategy each morning groups merged PRs and files the top themes."),
       body, measured("gh aw logs + report bodies")
     );
     let step = 0;
@@ -108,17 +103,16 @@ window.CracktroDeck.slide({
       body.dataset.step = String(step);
       el.querySelector("h2").replaceChildren(...(
         step === 0 ? ["Seven daily reports each covered ", em("49 PRs")] :
-        step === 1 ? ["The reported cluster counts ", em("differ each day")] :
+        step === 1 ? ["Equal 49-PR inputs, ", em("a new cluster count daily")] :
         step === 2 ? [em("Six to thirteen clusters"), ", but coverage varies"] :
-        ["Seven strategies, 6-13 clusters, ", em("no signal on which helped")]
+        ["Seven strategies, 6-13 clusters, ", em("no verdict")]
       ));
-      side.querySelector(".pc-figure").textContent = step >= 2 ? `${lo}-${hi}` : "49 PRs";
+      side.querySelector(".pc-figure").textContent = step === 3 ? `${w.open}/${w.issues}` : step === 2 ? `${lo}-${hi}` : "49 PRs";
       side.querySelector(".pc-context").textContent = context[step];
       body.querySelectorAll("[data-pc-at]").forEach(node => {
         node.hidden = Number(node.dataset.pcAt) > step;
         if (node instanceof SVGElement) node.style.display = node.hidden ? "none" : "";
       });
-      body.querySelector(".pc-only-2").style.display = step === 2 ? "" : "none";
       body.querySelectorAll(".pc-dot").forEach(dot => {
         const extreme = step === 2 && [lo, hi].includes(Number(dot.dataset.count));
         dot.classList.toggle("pc-extreme", extreme);
