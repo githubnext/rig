@@ -1,28 +1,37 @@
-// Sixteen workflows on a 24-hour clock: when each wakes, what engine it runs, and the one that never ran
+// Sixteen workflows in three jobs, staged: the jobs, then a month of runs, then the one workflow that never ran
 window.CracktroDeck.slide({
   id: "inventory",
   css: `
-    .iv { display: grid; grid-template-rows: auto 1fr; gap: 30px; min-height: 0; }
-    .iv-clock { position: relative; height: 110px; border-radius: 14px; background: #151b23c0; border: 1px solid #ffffff14; }
-    .iv-clock .hr { position: absolute; bottom: 8px; font: 500 16px var(--mono); color: #9198a1; translate: -50% 0; }
-    .iv-clock .tk { position: absolute; top: 0; bottom: 30px; width: 1px; background: #ffffff12; }
-    .iv-clock .dt { position: absolute; top: calc(10px + var(--r) * 13px); width: 16px; height: 12px; border-radius: 6px; translate: -50% 0; background: var(--c); opacity: 0; transition: opacity .4s calc(var(--i) * 30ms); }
-    .slide.active .iv-clock .dt { opacity: .9; }
-    .iv-grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 14px; align-content: start; }
-    .iv-t { display: grid; gap: 6px; padding: 14px 18px; border-radius: 14px; background: #151b23d0; border: 1px solid #ffffff14; border-top: 4px solid var(--c); opacity: 0; translate: 0 18px; transition: opacity .5s, translate .5s; transition-delay: calc(var(--i) * 45ms); }
-    .slide.active .iv-t { opacity: 1; translate: 0 0; }
-    .iv-t b { font: 700 22px/1.15 var(--sans); color: #f0f6fc; }
-    .iv-t span { font: 500 17px/1.25 var(--mono); color: #9198a1; }
-    .iv-t .n { font: 700 17px var(--mono); color: var(--c); }
-    .iv-t.never { border-style: dashed; border-top-style: dashed; background: transparent; }
-    .iv-t.never .n { color: #ff7b72; }
-    .iv-key { display: flex; gap: 26px; font: 500 19px/1 var(--mono); color: #9198a1; text-transform: uppercase; letter-spacing: .06em; }
-    .iv-key i { display: inline-block; width: 14px; height: 14px; border-radius: 3px; margin-right: 9px; vertical-align: -1px; }
-    @media (prefers-reduced-motion: reduce) { .iv-t, .iv-clock .dt { transition: none; } }
+    .iv { display: grid; grid-template-columns: 1fr 1fr 1fr; grid-template-rows: auto auto auto; gap: 22px 28px; align-items: start; min-height: 0; }
+    .iv-job:first-child { grid-row: 1 / 3; }
+    .iv-job { display: grid; gap: 8px; }
+    .iv-job > header { display: flex; align-items: baseline; gap: 14px; padding-bottom: 10px; border-bottom: 3px solid var(--c); }
+    .iv-job > header b { font: 800 56px/1 var(--sans); color: var(--c); }
+    .iv-job > header span { font: 600 26px/1.1 var(--sans); color: #f0f6fc; }
+    .iv-w { position: relative; display: flex; justify-content: space-between; align-items: baseline; gap: 12px; height: 50px; padding: 0 16px; border-radius: 10px; background: #151b23d0; border: 1px solid #ffffff14; overflow: hidden; transition: opacity .4s, border-color .4s; }
+    .iv-w::before { content: ""; position: absolute; inset: 0 auto 0 0; width: calc(var(--f) * 100%); background: var(--c); opacity: 0; transition: opacity .5s calc(var(--i) * 35ms); }
+    .iv-w b { position: relative; align-self: center; font: 600 21px/1.1 var(--sans); color: #e6edf3; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .iv-w .n { position: relative; align-self: center; font: 700 21px var(--mono); color: #f0f6fc; opacity: 0; transition: opacity .4s calc(var(--i) * 35ms); }
+    .iv[data-step="1"] .iv-w::before, .iv[data-step="2"] .iv-w::before { opacity: .32; }
+    .iv[data-step="1"] .iv-w .n, .iv[data-step="2"] .iv-w .n { opacity: 1; }
+    .iv:not([data-step="0"]) .iv-w.idle { background: transparent; border: 2px dashed #6e7681; }
+    .iv-w.idle .n { color: #9198a1; }
+    .iv[data-step="2"] .iv-w:not(.idle) { opacity: .35; }
+    .iv[data-step="2"] .iv-w.idle { border-color: #ff7b72; }
+    .iv[data-step="2"] .iv-w.idle b, .iv[data-step="2"] .iv-w.idle .n { color: #ff7b72; }
+    .iv-call { grid-column: 2 / 4; grid-row: 2; align-self: end; display: grid; gap: 8px; padding: 22px 26px; border-radius: 14px; border: 2px solid #ff7b72; background: #2d1214d0; opacity: 0; translate: 0 14px; transition: opacity .5s, translate .5s; }
+    .ct .iv .iv-call:not(.on), .ct .iv .iv-tot:not(.on) { opacity: 0; }
+    .iv-call.on { opacity: 1; translate: 0 0; }
+    .iv-call b { font: 700 30px/1.2 var(--sans); color: #ffa198; }
+    .iv-call span { font: 500 22px/1.35 var(--sans); color: #e6edf3; }
+    .iv-tot { grid-column: 1 / 4; grid-row: 3; padding-top: 12px; font: 500 21px/1.3 var(--mono); color: #9198a1; opacity: 0; transition: opacity .4s; }
+    .iv-tot.on { opacity: 1; }
+    @media (prefers-reduced-motion: reduce) { .iv-w, .iv-w::before, .iv-w .n, .iv-call, .iv-tot { transition: none; } }
   `,
-  build: ({ h, head, em, DATA, measured, table }) => {
+  build: ({ h, head, em, DATA, measured, table, steps }) => {
     const C = { test: "#79c0ff", improve: "#d2a8ff", ops: "#e3b341" };
-    // [key, short name, cluster, engine, trigger, usual start hour UTC (gh aw logs created_at), runs]
+    const JOB = { test: "test Rig", improve: "improve Rig", ops: "run the repo" };
+    // [key, short name, job, engine, trigger, usual start hour UTC (gh aw logs created_at)]
     const W = DATA.wf;
     const rows = [
       ["integration", "Skill Integration", "test", "copilot sdk", "daily", 2],
@@ -42,39 +51,57 @@ window.CracktroDeck.slide({
       ["reviewer", "Matt Pocock Reviewer", "ops", "copilot", "ready for review · /matt", null],
       ["release", "Create Release", "ops", "copilot", "manual · admins", null],
     ].map(([k, nm, cl, eng, trig, hr], i) => ({ k, nm, cl, eng, trig, hr, i, runs: W[k] ? W[k].runs : 0, c: C[cl] }));
-    const clock = h("div", { class: "iv-clock", "aria-hidden": "true" });
-    for (let hr = 0; hr <= 24; hr += 3) {
-      clock.append(h("div", { class: "tk", style: `left:${(100 * hr) / 24}%` }));
-      if (hr < 24) clock.append(h("div", { class: "hr", style: `left:${(100 * hr) / 24}%` }, `${String(hr).padStart(2, "0")}:00`));
-    }
-    const row = {};
-    rows.filter(r => r.hr != null).forEach(r => {
-      const lane = (row[r.hr] = (row[r.hr] || 0) + 1) - 1;
-      clock.append(h("div", { class: "dt", title: r.nm, style: `left:${(100 * (r.hr + 0.5)) / 24}%;--c:${r.c};--r:${lane};--i:${r.i}` }));
+    const T = DATA.totals;
+    const idle = rows.filter(r => !r.runs);
+    const ran = rows.length - idle.length;
+    const total = rows.reduce((a, r) => a + r.runs, 0);
+    const max = Math.max(...rows.map(r => r.runs));
+    const count = cl => rows.filter(r => r.cl === cl).length;
+    const hour = r => (r.hr == null ? "event-driven" : `${String(r.hr).padStart(2, "0")}:00`);
+    const [gem] = idle;
+    const cols = Object.keys(C).map(cl =>
+      h("div", { class: "iv-job", role: "list", "aria-label": `${count(cl)} workflows ${JOB[cl]}`, style: `--c:${C[cl]}` },
+        h("header", {}, h("b", {}, String(count(cl))), h("span", {}, JOB[cl])),
+        rows.filter(r => r.cl === cl).map(r =>
+          h("div", { class: "iv-w" + (r.runs ? "" : " idle"), role: "listitem", style: `--c:${r.c};--f:${r.runs / max};--i:${r.i}` },
+            h("b", {}, r.nm), h("span", { class: "n" }, r.runs ? String(r.runs) : "0 runs")))));
+    const call = h("div", { class: "iv-call", "data-at": "2" },
+      h("b", {}, `${gem.nm}: 0 runs`),
+      h("span", {}, `The only workflow that never ran. It is ${gem.trig}, so nothing in the window started it; the other ${ran} run on schedules or repository events.`));
+    const tot = h("div", { class: "iv-tot", "data-at": "1" }, `Bar length = runs in the window (longest: Action Failure Repair, ${max}). ${ran} of ${rows.length} ran, ${total} runs in all.`);
+    const grid = h("div", { class: "iv" }, ...cols, call, tot);
+    const lede = h("p", { class: "ct-lede" });
+    const ledes = [
+      `${T.defined} agentic workflows in .github/workflows, grouped by job: ${count("test")} test Rig, ${count("improve")} improve it, ${count("ops")} run the repository.`,
+      `${ran} of the ${T.defined} ran in the month, ${total} runs in all; bars show each workflow's run count.`,
+      `One sat idle: ${gem.nm}, ${gem.trig}, was never started.`,
+    ];
+    const header = head("Inventory · .github/workflows", [em(`${T.ran} of ${T.defined}`), " workflows ran; only one sat idle"], ledes[0]);
+    header.querySelector(".ct-lede").replaceWith(lede);
+    const describe = i => ledes.slice(0, i + 1).join(" ");
+    const st = steps(grid, 2, i => {
+      lede.textContent = ledes[i];
+      grid.setAttribute("aria-label", describe(i));
     });
-    for (let k = 0; k < 12; k++) clock.append(h("div", { class: "dt", style: `left:${(100 * (2 * k + 0.5)) / 24}%;--c:${C.ops};--r:4;--i:${k};width:10px` }));
-    const tiles = rows.map(r =>
-      h("div", { class: "iv-t" + (r.runs ? "" : " never"), style: `--c:${r.c};--i:${r.i}` }, h("b", {}, r.nm), h("span", {}, `${r.trig} · ${r.eng}`), h("span", { class: "n" }, r.runs ? `${r.runs} runs` : "0 runs · never triggered"))
-    );
-    const el = h(
-      "section",
-      { class: "slide ct g-intro" },
-      head("Inventory · .github/workflows", [em("Sixteen"), " workflows, fifteen ran"], "Eight test Rig, four improve it, four run the repo. Clock: usual start, UTC."),
-      h(
-        "div",
-        { class: "iv" },
-        h("div", { style: "display:grid;gap:12px" }, clock, h("div", { class: "iv-key", "aria-hidden": "true" }, h("span", {}, h("i", { style: `background:${C.test}` }), "tests Rig"), h("span", {}, h("i", { style: `background:${C.improve}` }), "improves Rig"), h("span", {}, h("i", { style: `background:${C.ops}` }), "runs the repo"))),
-        h("div", { class: "iv-grid", role: "list", "aria-label": "The sixteen agentic workflows" }, tiles.map(t => (t.setAttribute("role", "listitem"), t)))
-      ),
-      measured()
-    );
+    grid.setAttribute("role", "group");
+    const el = h("section", { class: "slide ct g-intro" }, header, grid, measured());
     return {
       id: "inventory",
       group: "intro",
       notes:
-        "What: All sixteen agentic workflows in .github/workflows, grouped by what they do, with their trigger, engine and run count, and a 24-hour clock of when the scheduled ones usually start.\nWhy: It maps the fleet before we zoom in, and shows that four engines test the same skill while four workflows write changes back.\nWhen: End of the setting band. Measured: fifteen workflows ran in the window; Skill Integration · Gemini is manual-only and has no runs. Start hours are the usual created_at hour in gh aw logs; Action Failure Repair runs every two hours.",
+        `What: All ${T.defined} agentic workflows in .github/workflows, grouped by what they do: ${count("test")} test Rig, ${count("improve")} improve it, ${count("ops")} run the repository. Bars are run counts in the window.\nWhy: It maps the fleet before we zoom in, and shows that four engines test the same skill while four workflows write changes back.\nWhen: End of the setting band. Press → twice: first the run counts, then the idle workflow. Measured: ${T.ran} of ${T.defined} workflows ran (${total} runs, ${DATA.window[0]} to ${DATA.window[1]}, snapshot ${DATA.snapshot}); ${gem.nm} is manual-only and has no runs. Triggers, engines and usual start hours (created_at hour in gh aw logs) are in the reading table; Action Failure Repair runs every two hours.`,
       el,
-      reading: { blocks: [table("The sixteen agentic workflows (trigger from frontmatter, runs from gh aw logs)", ["Workflow", "Role", "Trigger", "Engine", "Usual start (UTC)", "Runs"], rows.map(r => [r.nm, r.cl, r.trig, r.eng, r.hr == null ? "event-driven" : `${String(r.hr).padStart(2, "0")}:00`, r.runs]))] },
+      describe: i => describe(i),
+      enter: st.enter,
+      steps: st.steps,
+      onNext: st.onNext,
+      onPrev: st.onPrev,
+      reading: {
+        blocks: [
+          { type: "text", text: `${T.defined} agentic workflows are defined; ${T.ran} ran between ${DATA.window[0]} and ${DATA.window[1]} (snapshot ${DATA.snapshot}), ${total} runs in all. ${count("test")} test Rig, ${count("improve")} improve it and ${count("ops")} run the repository. The one idle workflow, ${gem.nm}, is ${gem.trig} and was never dispatched.` },
+          table("The sixteen agentic workflows (trigger and engine from frontmatter, runs from gh aw logs)", ["Workflow", "Job", "Trigger", "Engine", "Usual start (UTC)", "Runs"], rows.map(r => [r.nm, JOB[r.cl], r.trig, r.eng, hour(r), r.runs])),
+        ],
+      },
     };
   },
 });

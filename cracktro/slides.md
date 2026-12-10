@@ -492,22 +492,22 @@ ranked: 2026-12-10
 why: The title's gray conflicts with install failure red; workflow mix changed between periods.
 fix: Anomaly pattern: After the CLI outage, workflow success rose from 10% to 53%.
 
-### Sixteen workflows, fifteen ran {#inventory}
+### 15 of 16 workflows ran; only one sat idle {#inventory}
 
 #### Summary
 
-The repository's agentic workflows group into those that test Rig, those that improve it and those that run the repository, with triggers, engines and usual start times.
+Rig's sixteen agentic workflows do three jobs, testing Rig, improving it and running the repository, and fifteen of them ran in the month; the one idle workflow is manual-only.
 
 #### Keywords
 
-inventory, schedule, cron, triggers, engines, Codex, Copilot, DeepSeek, Pi, Claude, clock
+inventory, workflows, jobs, triggers, engines, Codex, Copilot, DeepSeek, Pi, Gemini, idle, manual dispatch
 
 #### Captions
 
-- Who is in the fleet?
-- Eight workflows test Rig, four improve it, four run the repository. Four different engines test the same skill.
-- And when do they run?
-- Mostly on daily schedules, spread around the clock; the repair loop runs every two hours.
+- Who is actually in this fleet?
+- Three jobs. Half the workflows test Rig, four more try to improve it, and four keep the repository running, with four different engines all testing the same skill.
+- And did all of them really work for their keep this month?
+- Almost. The repair loop alone ran more than a hundred times, but the Gemini test only runs when someone starts it by hand, and nobody did.
 
 #### Reading
 
@@ -516,11 +516,12 @@ deck
 #### Visualization
 
 slide-type: data
-analytical-intent: part-to-whole, temporal
-narrative-pattern: overview-to-detail
-techniques: table, timeline
+analytical-intent: part-to-whole, comparison
+narrative-pattern: overview-to-detail, anomaly
+techniques: bar-chart, small-multiples
 composition: juxtaposed
 animation: progressive-reveal
+devices: highlight, annotation, direct-labels
 
 #### Rank
 
