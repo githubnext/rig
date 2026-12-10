@@ -214,9 +214,9 @@
     body.light .bh.ct-opsbh .bh-row li:hover .bh-t { color: #1f2328; }
     body.light .bh.ct-opsbh .bh-row li:hover { border-color: #818b98; }
 
-    /* #rig-tests-itself: separate what a test, a report and a human action can tell us. */
-    .bh.ct-testbh { --tb-ink: var(--bh); --tb-hi: #f0f6fc; --tb-mid: #aab4bf; --tb-line: #3d444d; }
-    body.light .bh.ct-testbh { --tb-ink: #0969da; --tb-hi: #1f2328; --tb-mid: #59636e; --tb-line: #afb8c1; }
+    /* #rig-tests-itself: qualitative rungs, not a funnel or a scale. */
+    .bh.ct-testbh { --tb-ink: var(--bh); --tb-hi: #f0f6fc; --tb-mid: #aab4bf; --tb-line: #626d7b; --tb-rise: 110px; }
+    body.light .bh.ct-testbh { --tb-ink: #0969da; --tb-hi: #1f2328; --tb-mid: #59636e; --tb-line: #818b98; }
     .bh.ct-testbh .l-grad .ch { background-image: linear-gradient(var(--tb-mid), var(--tb-mid)); }
     .bh.ct-testbh .bh-head { top: 150px; width: 1280px; }
     .bh.ct-testbh .bh-head h2 { margin-top: 18px; font-size: 52px; }
@@ -224,24 +224,26 @@
     .bh.ct-testbh .bh-map { opacity: .6; }
     .bh.ct-testbh .bh-mrow.on i { background: var(--tb-mid); box-shadow: none; }
     .bh.ct-testbh .bh-mrow.on i.hd { background: transparent; box-shadow: inset 0 0 0 2px var(--tb-mid); }
-    .ct-testbh-checks { position: absolute; left: 140px; right: 140px; top: 495px; display: grid; grid-template-columns: repeat(3, 1fr); gap: 36px; }
-    .ct-testbh-card { border-top: 4px solid var(--tb-line); padding: 20px 20px 0 0; color: var(--tb-mid); }
-    .ct-testbh-card.on { border-color: var(--tb-ink); color: var(--tb-hi); }
-    .ct-testbh-card .tag { font: 600 19px/1.2 var(--mono); letter-spacing: .12em; text-transform: uppercase; }
-    .ct-testbh-card.on .tag { color: var(--tb-ink); }
-    .ct-testbh-card h3 { margin: 14px 0 12px; font: 700 44px/1.1 var(--display); }
-    .ct-testbh-card p { margin: 0; font: 500 29px/1.25 var(--sans); }
-    .active.ct-testbh .ct-testbh-card.on { animation: rise .35s ease-out both; }
-    .bh.ct-testbh .bh-row { bottom: 140px; gap: 18px; }
-    .bh.ct-testbh .bh-row li { height: 84px; padding: 14px 22px; justify-content: center; border: 1px solid var(--tb-line); background: transparent; }
-    .bh.ct-testbh .bh-row li:hover { border-color: var(--tb-mid); }
+    .ct-testbh-key { margin: 26px 0 0; font: 500 21px/1.3 var(--mono); color: var(--tb-mid); }
+    .ct-testbh-ladder { position: absolute; left: 140px; right: 140px; top: 445px; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); align-items: start; }
+    .ct-testbh-rung { --tb-stroke: var(--tb-line); position: relative; grid-row: 1; grid-column: calc(var(--tb-level) + 1); margin-top: calc((2 - var(--tb-level)) * var(--tb-rise)); padding: 15px 24px 0; color: var(--tb-mid); border-top: 4px solid var(--tb-stroke); }
+    .ct-testbh-rung:not(:first-child)::before { content: ""; position: absolute; left: -4px; top: -4px; width: 4px; height: calc(var(--tb-rise) + 4px); background: var(--tb-stroke); }
+    .ct-testbh-rung.on { --tb-stroke: var(--tb-ink); color: var(--tb-hi); }
+    .ct-testbh-rung h3 { margin: 0 0 8px; font: 700 43px/1.1 var(--display); }
+    .ct-testbh-rung p { margin: 0; font: 500 26px/1.3 var(--sans); }
+    .bh.ct-testbh .bh-row { top: 607px; bottom: auto; display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 0; align-items: start; }
+    .bh.ct-testbh .bh-row li { grid-row: 1; grid-column: var(--tb-chip); height: 60px; margin: calc((2 - var(--tb-level)) * var(--tb-rise)) 12px 0 24px; padding: 8px 14px; justify-content: center; border: 1px solid var(--tb-line); background: transparent; }
+    .bh.ct-testbh .bh-row li:hover { border-color: var(--tb-ink); }
     .bh.ct-testbh .bh-n { display: none; }
-    .bh.ct-testbh .bh-t { font-size: 23px; color: var(--tb-mid); font-variation-settings: "wght" 500, "wdth" var(--wdth); }
+    /* Labels fit two lines; the runtime's row fitter also measures hidden tiles. */
+    .bh.ct-testbh .bh-t { font-size: 23px !important; line-height: 1.1; color: var(--tb-mid); font-variation-settings: "wght" 500, "wdth" var(--wdth); }
     .bh.ct-testbh .bh-row li:hover .bh-t { color: var(--tb-hi); }
     .active.ct-testbh .bh-row li { animation: none; }
-    .ct-testbh-limit { position: absolute; left: 140px; bottom: 74px; margin: 0; font: 500 26px/1.2 var(--sans); color: var(--tb-mid); }
-    .bh.ct-testbh .bh-row[hidden] { display: none; }
-    @media (prefers-reduced-motion: reduce) { .active.ct-testbh .ct-testbh-card.on { animation: none; } }
+    .active.ct-testbh .ct-testbh-rung.on { animation: ct-testbh-reveal .3s ease-out both; }
+    @keyframes ct-testbh-reveal { from { opacity: 0; } }
+    @media (prefers-reduced-motion: reduce) { .active.ct-testbh .ct-testbh-rung.on { animation: none; } }
+    .ct-testbh-limit { position: absolute; left: 140px; bottom: 74px; margin: 0; border-left: 4px solid var(--tb-ink); padding-left: 20px; font: 600 29px/1.2 var(--sans); color: var(--tb-hi); }
+    .bh.ct-testbh .bh-row li[hidden] { display: none; }
   `;
 
   // ---------- measured data (gh aw logs) ----------
@@ -519,7 +521,7 @@
     }
   }
 
-  // #rig-tests-itself header: a run, an artifact and a human action are different signals, not a pipeline.
+  // #rig-tests-itself header: place each chapter at the highest signal its evidence substantiates.
   {
     const { h } = window.CracktroDeck;
     const deck = window.CracktroDeck.deck();
@@ -527,43 +529,52 @@
     if (slide) {
       const head = slide.el;
       const row = head.querySelector(".bh-row");
-      const chapters = {
-        "run-flow": "Integration test",
-        "engine-race": "Engine comparison",
-        "decomp-bench": "Decomposition benchmark",
-        "sample-report": "Sample reports",
-        summaries: "File digests",
-      };
+      const { bench, sampler } = DATA.wf;
+      const ladder = [
+        ["Check", "Plain Node checks the same fixture across engines.", [["run-flow", "Integration test"], ["engine-race", "Engine comparison"]]],
+        ["Output", `The benchmark filed ${bench.issues} issues, neither with a comparison.`, [["decomp-bench", "Decomposition benchmark"], ["summaries", "File digests"]]],
+        ["Human action", `A maintainer marked ${sampler.completed} of ${sampler.reports.length} tracked reports completed.`, [["sample-report", "Sample reports"]]],
+      ];
+      const chapters = new Map(ladder.flatMap(([, , tiles], level) =>
+        tiles.map(([id, name], i) => [id, { name, level, column: level * 2 + i + 1 }])
+      ));
+      const tiles = [];
       for (const tile of row.children) {
+        const chapter = chapters.get(deck.slides[+tile.dataset.go]?.id);
+        if (!chapter) continue;
+        const { name, level, column } = chapter;
         const label = tile.querySelector(".bh-t");
-        const name = chapters[deck.slides[+tile.dataset.go]?.id];
-        if (!name) continue;
         tile.title = tile.title.replace(label.textContent, name);
         label.textContent = name;
+        tile.style.setProperty("--tb-level", level);
+        tile.style.setProperty("--tb-chip", column);
+        tiles.push({ tile, level });
       }
-      const cards = [
-        ["Check", "Did it pass?", "Plain code checks the same fixture across engines."],
-        ["Output", "Did a report land?", "Some benchmark runs had a clean agent exit but no report."],
-        ["Human action", "Who acted?", "A maintainer marked sample reports completed."],
-      ].map(([tag, title, text]) =>
-        h("div", { class: "ct-testbh-card" }, h("span", { class: "tag" }, tag), h("h3", {}, title), h("p", {}, text))
+      const rungs = ladder.map(([title, text], level) =>
+        h("div", { class: "ct-testbh-rung", "--tb-level": level }, h("h3", {}, title), h("p", {}, text))
       );
-      const limit = h("p", { class: "ct-testbh-limit" }, "Automatic closure of reports and digests doesn't tell us who read them.");
+      const dates = DATA.window.map(date => new Date(date));
+      const period = new Intl.DateTimeFormat("en-US", { month: "short", day: "numeric", year: "numeric", timeZone: "UTC" }).formatRange(...dates);
+      const key = h("p", { class: "ct-testbh-key" }, `Strongest evidence shown by chapter · gh aw logs, Actions and issues · ${period} UTC`);
+      const limit = h("p", { class: "ct-testbh-limit" }, "Closing an issue, by bot or by hand, doesn't prove it was read.");
       head.classList.add("ct-testbh");
-      head.querySelector(".bh-head").after(h("div", { class: "ct-testbh-checks" }, cards));
+      const title = head.querySelector(".bh-head");
+      title.append(key);
+      title.after(h("div", { class: "ct-testbh-ladder" }, rungs));
       head.append(limit);
-      const last = cards.length;
+      const last = rungs.length;
       let step;
       const show = next => {
         step = next;
-        cards.forEach((card, i) => {
-          card.hidden = i > step;
-          card.classList.toggle("on", i === Math.min(step, last - 1));
+        rungs.forEach((rung, level) => {
+          rung.hidden = level > step;
+          rung.classList.toggle("on", level === step);
         });
-        row.hidden = limit.hidden = step !== last;
+        for (const { tile, level } of tiles) tile.hidden = level > step;
+        limit.hidden = step !== last;
       };
       Object.assign(slide, {
-        notes: "What: Compare the checks that grade a shared fixture, the reports missing after clean benchmark agent exits, and the sample reports a maintainer marked completed.\nWhy: A workflow status, a filed issue and a human action are distinct evidence. Automatic closure does not tell us who read a sample report or file digest.\nWhen: Start with the integration test to see who decides pass or fail. Choose a chapter to see the corresponding workflow and evidence.",
+        notes: "What: Each chapter sits at the strongest signal its slide documents. The integration chapters show the same checked fixture across engines. The benchmark and digests show delivery, not who acted. Sample report tracking starts November 24 and records a maintainer's action.\nWhy: A workflow check, a filed issue and a human action answer different questions. Neither automatic nor human closure establishes readership.\nWhen: Open a chapter to see the run data and its limits.",
         enter(dir) { show(dir < 0 ? last : 0); },
         steps: () => [step, last],
         onNext() { if (step >= last) return false; show(step + 1); return true; },

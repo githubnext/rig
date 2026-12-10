@@ -585,7 +585,7 @@ fix: Shorten subtitle, reveal outcome labels as release, and bridge captions int
 
 #### Summary
 
-Band header (Rig tests itself): passing a test, delivering a report and seeing someone act on it are different kinds of evidence. How far does each workflow's evidence go?
+Band header (Rig tests itself): the integration chapters show what was checked, benchmark reports and digests show what was filed, and sample reports show a maintainer's action. None of those signals proves readership.
 
 #### Keywords
 
@@ -594,17 +594,17 @@ tests, integration tests, engines, benchmarks, reports
 #### Captions
 
 - When the same test runs on different engines, who gets to call it a pass?
-- The agent runs the fixture, but a separate Node step grades it. For the benchmark, a successful agent exit didn't even mean the expected issue existed.
-- Suppose the issue does show up. What would convince you somebody used it?
-- A maintainer marking a sample report completed tells you someone acted. Automatic cleanup doesn't tell you that.
-- And neither tells you who read it. Let's start with how the test gets its verdict.
+- The agent runs the fixture, but a separate Node step grades it. That's where the integration chapters stop.
+- The benchmark goes as far as filing issues, even when there's no comparison to show. And the file digests were filed, whether or not anyone opened them.
+- What's different about the sample reports?
+- We can tell a maintainer marked reports completed. That's a human action, not a readership measure. Let's start with who calls the test a pass.
 
 #### Reading
 
 [
   {
     "type": "text",
-    "text": "The integration tests use the same fixture and plain-code checks across engines. The decomposition benchmark had clean agent exits with no report. A maintainer marked some sample reports completed, but automatic closure of sample reports or file digests does not establish readership."
+    "text": "The staircase places each chapter at the strongest evidence it shows. Check: Integration test and Engine comparison use the same fixture and plain Node checks. Output: Decomposition benchmark filed two issues without a comparison, and File digests filed summaries without recorded completion. Human action: a maintainer marked two of 14 tracked sample reports completed; tracking began November 24. Closure by a bot or by a person does not prove readership. Sources: gh aw logs, Actions, and issues, November 8 to December 7, 2026 (UTC)."
   }
 ]
 
@@ -612,8 +612,8 @@ tests, integration tests, engines, benchmarks, reports
 
 slide-type: header
 narrative-pattern: contrast
-techniques: custom:evidence-checkpoints
-composition: juxtaposed
+techniques: custom:evidence-staircase
+composition: single
 animation: progressive-reveal
 devices: direct-labels, highlight
 
