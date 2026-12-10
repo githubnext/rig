@@ -1240,22 +1240,24 @@ ranked: 2026-12-10
 why: Bright cards overpower the vague question.
 fix: Selective highlighting: Trace how agent work reaches a release.
 
-### Reports became releases through a person {#handoffs}
+### Agents worked minutes; hand-offs waited hours for a person {#handoffs}
 
 #### Summary
 
-No workflow triggers another: every hand-off from report to fix to release went through the maintainer.
+No workflow triggers another: every hand-off from an agent's report to a fix and a release went through the maintainer, and the agents' own work was a small fraction of the elapsed time.
 
 #### Keywords
 
-hand-off, relay, assign to Copilot, merge, release, human in the loop
+hand-off, relay, baton, swimlane, assign to Copilot, merge, Create Release, human in the loop, elapsed time
 
 #### Captions
 
-- Do the workflows trigger each other?
-- None does. Reports became fixes and releases only when the maintainer assigned, merged and released.
-- How long did that take?
-- Hours, not days. And the person in the middle was the link every time.
+- Host: Does the fleet hold together on its own? Does any workflow pass its work straight to another?
+- Builder: None does. Follow one report: the agent files it, the maintainer assigns Copilot, Copilot fixes it, the maintainer merges and starts the release. Three moves by a person, every time.
+- Host: Four reports made that whole trip. Where did the hours go?
+- Builder: Copilot needed two to seven minutes per fix, and each release run took four. Add it up and the agents held the baton for thirty-six minutes. The maintainer held it for almost fifty hours.
+- Host: So a faster agent would barely move the clock.
+- Builder: Thirty-six minutes, at most. The pace is set at the hand-off, which is also where someone decides what ships.
 
 #### Reading
 
@@ -1264,11 +1266,12 @@ deck
 #### Visualization
 
 slide-type: data
-analytical-intent: temporal, flow
-narrative-pattern: journey
-techniques: timeline, swimlane
-composition: superposed
-animation: progressive-reveal
+analytical-intent: flow, part-to-whole
+narrative-pattern: journey, contextualization
+techniques: swimlane, timeline, stacked-bar
+composition: juxtaposed
+animation: progressive-reveal, ambient
+devices: direct-labels, annotation, perspective, evidence-drill
 
 #### Rank
 
