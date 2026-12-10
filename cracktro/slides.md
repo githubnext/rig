@@ -1246,7 +1246,7 @@ scores: thesis 3, arc 1, focus 1, encoding 1, evidence 2, voice 3, memorability 
 fingerprint: 7ae5faef4a16
 rubric: 1
 ranked: 2026-12-10
-why: Empty nodes and shortened traces obscure the hand-off; four cards compete with it.
+why: Empty nodes and shortened traces obscure the hand-off even in the live view; four cards compete with it.
 fix: Swimlane hand-off loop: The maintainer turned four agent reports into releases.
 
 ### The rules held against the fleet's own repairs {#guardrails}
@@ -1281,12 +1281,12 @@ devices: evidence-drill
 
 #### Rank
 
-total: 40.9
-scores: thesis 2, arc 1, focus 1, encoding 1, evidence 0, voice 2, memorability 2
+total: 45.5
+scores: thesis 2, arc 1, focus 1, encoding 1, evidence 1, voice 2, memorability 2
 fingerprint: 29b8c2fedddf
 rubric: 1
 ranked: 2026-12-10
-why: The capture shows zero dropped reviews against the callout's 36; the rows conflate controls and outcomes.
+why: The live end state reaches 36 dropped reviews, but the closing caption conflates runs and maintainer dispatches with blocked writes.
 fix: Code-to-consequence split: Guardrails stopped agent writes, even useful ones.
 
 ### A month of agents: 31 outputs kept {#results}
@@ -1322,12 +1322,12 @@ devices: highlight
 
 #### Rank
 
-total: 51.5
-scores: thesis 2, arc 1, focus 1, encoding 2, evidence 1, voice 2, memorability 2
+total: 56.1
+scores: thesis 2, arc 1, focus 1, encoding 2, evidence 2, voice 2, memorability 2
 fingerprint: 89bf980d9cd9
 rubric: 1
 ranked: 2026-12-10
-why: Competing cards and unsettled counts obscure the 31 accepted outputs.
+why: The live end state confirms 31 of 85, but five equal cards compete with the result and the inline labels clip.
 fix: Measured chart: The fleet kept 31 of 85 outputs.
 
 ### 506 runs taught one thing: tighten the lines {#finale}
