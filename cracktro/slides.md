@@ -1275,13 +1275,13 @@ devices: direct-labels, annotation, perspective, evidence-drill
 
 #### Rank
 
-total: 62.1
-scores: thesis 3, arc 1, focus 1, encoding 1, evidence 2, voice 3, memorability 3
-fingerprint: 7ae5faef4a16
+total: 95.5
+scores: thesis 3, arc 3, focus 2, encoding 3, evidence 3, voice 3, memorability 3
+fingerprint: f75040079e61
 rubric: 1
 ranked: 2026-12-10
-why: Empty nodes and shortened traces obscure the hand-off even in the live view; four cards compete with it.
-fix: Swimlane hand-off loop: The maintainer turned four agent reports into releases.
+why: Relay swimlane builds per step to 36 agent minutes against 50 hours waiting on the maintainer, with measured n and an at-most limit; dense interval labels.
+fix: Mute swimlane interval labels after step 0.
 
 ### Guardrails checked authority, not usefulness {#guardrails}
 
