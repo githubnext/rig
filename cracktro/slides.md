@@ -263,22 +263,24 @@ ranked: 2026-12-10
 why: The examples change schemas, so they demonstrate a recurring validation boundary, not one unchanged contract.
 fix: Direct labels: Add context and specialists without dropping validation.
 
-### Declare a shape, call an agent {#sample-contract}
+### Declare the shape. Get checked data. {#sample-contract}
 
 #### Summary
 
-A runnable adaptation of catalog sample 02 uses s.object, s.array and s.optional to declare a review contract, then invokes the agent with await.
+A runnable adaptation of catalog sample 02 traces its output schema to a checked review result; a reply with a string where an optional number belongs throws instead of returning unchecked data. Shape validation does not establish review correctness.
 
 #### Keywords
 
-agent, s.object, s.array, s.optional, s.number, s.string, typed input, typed output, await, reviewDiff, sample 02
+agent, s.object, s.array, s.optional, s.number, s.string, typed input, typed output, await, reviewDiff, sample 02, AgentError, validation
 
 #### Captions
 
 - Where would you start if another part of your program needs to consume the answer?
-- With the contract. This reviewer accepts a diff and returns findings with an optional line number.
-- So the caller does not have to parse a paragraph?
-- Exactly. The awaited value follows the schema. Now let's replace that literal diff with a request for real workspace context.
+- With the output contract. When the reply matches, await gives the caller an object, and the summary is ready to use.
+- What if the model writes a word where a line number should be?
+- That reply never becomes the result. Without repair installed, the call throws a validation error. Optional means you can leave the line out, not change its type.
+- So the shape is checked, but the review could still be wrong?
+- Exactly. Now let's replace that literal diff with a request for real workspace context.
 
 #### Reading
 
@@ -288,8 +290,8 @@ deck
 
 slide-type: code
 analytical-intent: flow
-narrative-pattern: transformation
-techniques: code-listing
+narrative-pattern: contrast, reveal
+techniques: code-listing, custom:checked-return
 composition: juxtaposed
 animation: progressive-reveal
 devices: evidence-drill
