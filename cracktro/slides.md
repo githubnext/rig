@@ -51,8 +51,8 @@ introduction, basics, overview, harness, typed agent, typed call, schema, struct
 
 - Why would you want calling an agent to feel like calling a function?
 - Because then the reply has a shape. A bare prompt hands back prose you have to pick apart; a Rig agent hands back a value your code can trust, or a clear failure.
-- And how does this part get there?
-- Where Rig lives and who runs it first, then the typed agent itself, then how a program grows while that contract holds.
+- So that orange box is the whole point?
+- Yes: a value, not prose. Next, where Rig lives and who runs it, then the typed agent itself, then how a program grows while that contract holds.
 
 #### Visualization
 

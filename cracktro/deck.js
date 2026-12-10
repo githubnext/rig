@@ -60,17 +60,18 @@
 
     /* band header #what-is-rig only: the runtime builds it, deck.js tags it .ct-rigbh and adds the typed-call contrast */
     .bh.ct-rigbh { --rb-ink: var(--bh); --rb-mute: #6e7681; --rb-line: #30363d; }
-    .bh.ct-rigbh .bh-head { top: 160px; width: 1260px; }
-    .bh.ct-rigbh .bh-head h2 { font-size: 84px; }
-    .bh.ct-rigbh .bh-sub { margin-top: 28px; font: 700 60px/1.1 var(--display); font-variation-settings: "wght" 700, "wdth" var(--wdth); color: #f0f6fc; }
+    .bh.ct-rigbh .bh-head { top: 160px; width: 1100px; }
+    .bh.ct-rigbh .bh-head h2 { margin-top: 18px; font-size: 52px; }
+    .bh.ct-rigbh .bh-sub { margin-top: 22px; font: 700 84px/1.04 var(--display); font-variation-settings: "wght" 700, "wdth" var(--wdth); color: #f0f6fc; }
+    .bh.ct-rigbh .bh-map { opacity: .5; }
     .bh.ct-rigbh .bh-sub em { white-space: nowrap; font-style: normal; color: var(--rb-ink); }
-    .ct-rigbh-call { position: absolute; left: 140px; top: 530px; margin: 0; display: grid; gap: 22px; font: 500 28px/1 var(--mono); }
+    .ct-rigbh-call { position: absolute; left: 140px; top: 560px; margin: 0; display: grid; gap: 22px; font: 500 28px/1 var(--mono); }
     .ct-rigbh-call > div { display: flex; align-items: center; gap: 16px; white-space: nowrap; }
     .ct-rigbh-call .tag { width: 200px; font: 600 18px/1 var(--mono); letter-spacing: .12em; text-transform: uppercase; color: var(--rb-mute); }
     .ct-rigbh-call b { font-weight: 500; padding: 12px 18px; border-radius: 10px; border: 1px solid var(--rb-line); color: #9198a1; }
     .ct-rigbh-call .arr { color: var(--rb-mute); }
     .ct-rigbh-call .note { font: 500 22px/1 var(--sans); color: var(--rb-mute); }
-    .ct-rigbh-call .loose .out { border-style: dashed; color: var(--rb-mute); text-decoration: line-through; text-decoration-thickness: 2px; }
+    .ct-rigbh-call .loose .out { border-style: dashed; color: var(--rb-mute); }
     .ct-rigbh-call .typed .tag { color: var(--rb-ink); }
     .ct-rigbh-call .typed b { color: #e6edf3; border-color: #3d444d; }
     .ct-rigbh-call .typed .out { color: var(--rb-ink); border: 2px solid var(--rb-ink); box-shadow: 0 0 24px color-mix(in srgb, var(--rb-ink) 28%, transparent); }
@@ -335,7 +336,7 @@
       const call = el(
         "div",
         "ct-rigbh-call",
-        el("div", "loose", el("span", "tag", "Prompt only"), el("b", "", '"triage this"'), arr(), el("b", "", "model"), arr(), el("b", "out", '"Sure! Looks like a bug…"'), el("span", "note", "you parse it")),
+        el("div", "loose", el("span", "tag", "Prompt only"), el("b", "", '"triage this"'), arr(), el("b", "", "model"), arr(), el("b", "out", '"Sure! Looks like a bug…"'), el("span", "note", "free text, you parse it")),
         el("div", "typed", el("span", "tag", "Rig agent"), el("b", "", "Issue"), arr(), el("b", "", "agent"), arr(), el("b", "out", "Triage { label, reason }"), el("span", "note", el("i", "", "✓"), "checked, or an error"))
       );
       call.setAttribute("role", "img");
