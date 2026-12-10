@@ -146,13 +146,13 @@ devices: predict-reveal, direct-labels, highlight, perspective, evidence-drill
 
 #### Rank
 
-total: 66.7
-scores: thesis 2, arc 2, focus 1, encoding 2, evidence 3, voice 2, memorability 2
-fingerprint: a867e4a81967
+total: 80.3
+scores: thesis 2, arc 2, focus 2, encoding 3, evidence 3, voice 3, memorability 2
+fingerprint: a2bd657b2925
 rubric: 1
 ranked: 2026-12-10
-why: Adoption and checked JSON compete as takeaways.
-fix: Rescaled big number: 13 of this repo's 16 workflows use or change Rig.
+why: Accurate sourced predict-reveal unit chart sorts 16 workflows to 13 that install or may edit Rig; title merges two relations and the peak and engine callout land together.
+fix: Split the five-engine callout into its own release step and drop the duplicate big number.
 
 ### An agent is a typed function {#rig-agent}
 
