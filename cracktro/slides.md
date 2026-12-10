@@ -170,22 +170,22 @@ ranked: 2026-12-10
 why: Accurate sourced predict-reveal unit chart sorts 16 workflows to 13 that install or may edit Rig; title merges two relations and the peak and engine callout land together.
 fix: Split the five-engine callout into its own release step and drop the duplicate big number.
 
-### An agent is a typed function {#rig-agent}
+### Only a reply that matches reaches your code {#rig-agent}
 
 #### Summary
 
-A Rig agent declares its input, output and instructions; Rig renders one prompt, asks an engine, checks the reply against the schema, and returns a typed value or an error.
+A Rig agent declares an output schema, and Rig checks every model reply against it: a reply that is not JSON or breaks the schema throws an AgentError, and only a matching reply comes back as a typed value; repair() can re-ask up to maxTurns before throwing.
 
 #### Keywords
 
-agent(), s.object, output schema, structured output, repair, maxTurns, validation, prompt rendering, README example
+agent(), s.object, s.enum, output schema, analyzeResponse, AgentError, invalid JSON, validation failed, repair, maxTurns, typed value
 
 #### Captions
 
 - So what does a Rig program look like?
-- Like this: an agent with a string input, an object output and one line of instructions. Calling it renders a prompt, asks the model, and checks the reply.
-- And if the reply does not match the schema?
-- With repair, Rig sends the error back and asks again, up to a turn limit. Either way, the caller gets a typed value or an error, never loose text.
+- One file. The part that matters is the output block: that is the promise the model has to keep before anything comes back.
+- Watch three replies hit it. Chatty prose bounces. Valid JSON with a made-up risk level bounces too. Only the third one gets through, and that's the one your code ever sees.
+- Note what it checks: shape, not truth. Rig can't tell you the risk is right, only that it's one you planned for. Repair just buys a few more tries.
 
 #### Reading
 
@@ -195,7 +195,7 @@ deck
 
 slide-type: code
 analytical-intent: flow
-narrative-pattern: transformation
+narrative-pattern: contrast
 techniques: code-listing, flow-diagram
 composition: juxtaposed
 animation: progressive-reveal
