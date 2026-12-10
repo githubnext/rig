@@ -1151,22 +1151,22 @@ ranked: 2026-12-10
 why: Finding title builds from agents to sourced outcomes to the accented setup causes, releasing to chapter cards; still a text table without baselines.
 fix: Give each outcome a small mark so position carries the contrast.
 
-### One fix, refused nine times {#repair-loop}
+### Every refused repair lacked one permission {#repair-loop}
 
 #### Summary
 
-A repair loop keeps diagnosing failures correctly, but fixes to workflow files cannot land without the workflows permission.
+A repair agent's fixes to workflow files were refused at push because its token lacked the workflows permission, so it proposed the same model-pin fix over and over while only its code and test fixes merged.
 
 #### Keywords
 
-action failure repair, permissions, workflows permission, model pin, push refused, loop
+action failure repair, workflows permission, push refused, safe outputs, model pin, unit chart, repair loop
 
 #### Captions
 
-- Every two hours an agent picks a failed run and pushes a fix. How did it do?
-- A few repairs merged. But it kept proposing the same fix to a workflow file, and every push was refused.
-- Why refused?
-- The token lacked the workflows permission. A loop is only as strong as its narrowest permission.
+- Host: Every two hours an agent picks a failed run and pushes a fix. How many of its fixes actually landed? Builder: Over a month it pushed eighteen repairs, and three were merged by a person.
+- Host: And the other fifteen? Did reviewers say no? Builder: Nobody reviewed them. Each one was refused at the push, before a pull request existed, so the next run simply tried again.
+- Host: Tried again with what? Builder: Mostly the same thing. Nine of those fifteen were one fix, pinning the model in the decomposition benchmark, refused nine times.
+- Host: So why could that one never land? Builder: Every refusal says the same thing: no workflows permission. All fifteen edited a workflow file, and the three merges edited code and tests. A loop is only as strong as its narrowest permission.
 
 #### Reading
 
@@ -1174,13 +1174,13 @@ deck
 
 #### Visualization
 
-slide-type: diagram
-analytical-intent: flow
-narrative-pattern: journey
-techniques: flow-diagram, swimlane
+slide-type: data
+analytical-intent: part-to-whole
+narrative-pattern: reveal
+techniques: unit-chart, flow-diagram
 composition: single
-animation: outcome-loop
-devices: annotation, evidence-drill
+animation: progressive-reveal, morph
+devices: annotation, direct-labels, highlight, evidence-drill
 
 #### Rank
 
