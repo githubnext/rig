@@ -585,7 +585,7 @@ fix: Shorten subtitle, reveal outcome labels as release, and bridge captions int
 
 #### Summary
 
-Band header (Rig tests itself): can several engines run the Rig skill every day, and does anyone read the result?
+Band header (Rig tests itself): passing a test, delivering a report and seeing someone act on it are different kinds of evidence. How far does each workflow's evidence go?
 
 #### Keywords
 
@@ -593,12 +593,29 @@ tests, integration tests, engines, benchmarks, reports
 
 #### Captions
 
-- First band: Rig tests itself.
-- Several engines run the same skill every day. The question is whether they pass, and whether anyone reads what they file.
+- When the same test runs on different engines, who gets to call it a pass?
+- The agent runs the fixture, but a separate Node step grades it. For the benchmark, a successful agent exit didn't even mean the expected issue existed.
+- Suppose the issue does show up. What would convince you somebody used it?
+- A maintainer marking a sample report completed tells you someone acted. Automatic cleanup doesn't tell you that.
+- And neither tells you who read it. Let's start with how the test gets its verdict.
+
+#### Reading
+
+[
+  {
+    "type": "text",
+    "text": "The integration tests use the same fixture and plain-code checks across engines. The decomposition benchmark had clean agent exits with no report. A maintainer marked some sample reports completed, but automatic closure of sample reports or file digests does not establish readership."
+  }
+]
 
 #### Visualization
 
 slide-type: header
+narrative-pattern: contrast
+techniques: custom:evidence-checkpoints
+composition: juxtaposed
+animation: progressive-reveal
+devices: direct-labels, highlight
 
 #### Rank
 

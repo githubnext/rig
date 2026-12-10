@@ -213,6 +213,35 @@
     body.light .bh.ct-opsbh .bh-row li { background: transparent; border-color: var(--ob-line); }
     body.light .bh.ct-opsbh .bh-row li:hover .bh-t { color: #1f2328; }
     body.light .bh.ct-opsbh .bh-row li:hover { border-color: #818b98; }
+
+    /* #rig-tests-itself: separate what a test, a report and a human action can tell us. */
+    .bh.ct-testbh { --tb-ink: var(--bh); --tb-hi: #f0f6fc; --tb-mid: #aab4bf; --tb-line: #3d444d; }
+    body.light .bh.ct-testbh { --tb-ink: #0969da; --tb-hi: #1f2328; --tb-mid: #59636e; --tb-line: #afb8c1; }
+    .bh.ct-testbh .l-grad .ch { background-image: linear-gradient(var(--tb-mid), var(--tb-mid)); }
+    .bh.ct-testbh .bh-head { top: 150px; width: 1280px; }
+    .bh.ct-testbh .bh-head h2 { margin-top: 18px; font-size: 52px; }
+    .bh.ct-testbh .bh-sub { margin-top: 22px; font: 700 68px/1.06 var(--display); font-variation-settings: "wght" 700, "wdth" var(--wdth); color: var(--tb-hi); }
+    .bh.ct-testbh .bh-map { opacity: .6; }
+    .bh.ct-testbh .bh-mrow.on i { background: var(--tb-mid); box-shadow: none; }
+    .bh.ct-testbh .bh-mrow.on i.hd { background: transparent; box-shadow: inset 0 0 0 2px var(--tb-mid); }
+    .ct-testbh-checks { position: absolute; left: 140px; right: 140px; top: 495px; display: grid; grid-template-columns: repeat(3, 1fr); gap: 36px; }
+    .ct-testbh-card { border-top: 4px solid var(--tb-line); padding: 20px 20px 0 0; color: var(--tb-mid); }
+    .ct-testbh-card.on { border-color: var(--tb-ink); color: var(--tb-hi); }
+    .ct-testbh-card .tag { font: 600 19px/1.2 var(--mono); letter-spacing: .12em; text-transform: uppercase; }
+    .ct-testbh-card.on .tag { color: var(--tb-ink); }
+    .ct-testbh-card h3 { margin: 14px 0 12px; font: 700 44px/1.1 var(--display); }
+    .ct-testbh-card p { margin: 0; font: 500 29px/1.25 var(--sans); }
+    .active.ct-testbh .ct-testbh-card.on { animation: rise .35s ease-out both; }
+    .bh.ct-testbh .bh-row { bottom: 140px; gap: 18px; }
+    .bh.ct-testbh .bh-row li { height: 84px; padding: 14px 22px; justify-content: center; border: 1px solid var(--tb-line); background: transparent; }
+    .bh.ct-testbh .bh-row li:hover { border-color: var(--tb-mid); }
+    .bh.ct-testbh .bh-n { display: none; }
+    .bh.ct-testbh .bh-t { font-size: 23px; color: var(--tb-mid); font-variation-settings: "wght" 500, "wdth" var(--wdth); }
+    .bh.ct-testbh .bh-row li:hover .bh-t { color: var(--tb-hi); }
+    .active.ct-testbh .bh-row li { animation: none; }
+    .ct-testbh-limit { position: absolute; left: 140px; bottom: 74px; margin: 0; font: 500 26px/1.2 var(--sans); color: var(--tb-mid); }
+    .bh.ct-testbh .bh-row[hidden] { display: none; }
+    @media (prefers-reduced-motion: reduce) { .active.ct-testbh .ct-testbh-card.on { animation: none; } }
   `;
 
   // ---------- measured data (gh aw logs) ----------
@@ -368,7 +397,7 @@
     harness: ["What is Rig", "Stop parsing prose: Rig hands your code a checked value.", "what-is-rig"],
     samples: ["Build on one contract", "Declare the shape, add workspace context, then a specialist. The check stays put.", "rig-samples"],
     intro: ["The setting", "What does a TypeScript agent harness need automated?", "the-setting"],
-    selftest: ["Rig tests itself", "Can four engines run the skill every day, and who reads the result?", "rig-tests-itself"],
+    selftest: ["Rig tests itself", "A green check isn't a read receipt.", "rig-tests-itself"],
     improve: ["Rig improves itself", "Rig's agents work on Rig itself. Each loop is limited somewhere different.", "rig-improves-itself"],
     ops: ["Rig keeps itself running", "Permissions, triggers, feedback and scope set each loop's outcome.", "rig-keeps-itself-running"],
     fleet: ["The fleet", "Does it hold together?", "the-fleet"],
@@ -487,6 +516,60 @@
         });
       else i = N;
       paint();
+    }
+  }
+
+  // #rig-tests-itself header: a run, an artifact and a human action are different signals, not a pipeline.
+  {
+    const { h } = window.CracktroDeck;
+    const deck = window.CracktroDeck.deck();
+    const slide = deck.slides.find(s => s.id === BANDS.selftest[2]);
+    if (slide) {
+      const head = slide.el;
+      const row = head.querySelector(".bh-row");
+      const chapters = {
+        "run-flow": "Integration test",
+        "engine-race": "Engine comparison",
+        "decomp-bench": "Decomposition benchmark",
+        "sample-report": "Sample reports",
+        summaries: "File digests",
+      };
+      for (const tile of row.children) {
+        const label = tile.querySelector(".bh-t");
+        const name = chapters[deck.slides[+tile.dataset.go]?.id];
+        if (!name) continue;
+        tile.title = tile.title.replace(label.textContent, name);
+        label.textContent = name;
+      }
+      const cards = [
+        ["Check", "Did it pass?", "Plain code checks the same fixture across engines."],
+        ["Output", "Did a report land?", "Some benchmark runs had a clean agent exit but no report."],
+        ["Human action", "Who acted?", "A maintainer marked sample reports completed."],
+      ].map(([tag, title, text]) =>
+        h("div", { class: "ct-testbh-card" }, h("span", { class: "tag" }, tag), h("h3", {}, title), h("p", {}, text))
+      );
+      const limit = h("p", { class: "ct-testbh-limit" }, "Automatic closure of reports and digests doesn't tell us who read them.");
+      head.classList.add("ct-testbh");
+      head.querySelector(".bh-head").after(h("div", { class: "ct-testbh-checks" }, cards));
+      head.append(limit);
+      const last = cards.length;
+      let step;
+      const show = next => {
+        step = next;
+        cards.forEach((card, i) => {
+          card.hidden = i > step;
+          card.classList.toggle("on", i === Math.min(step, last - 1));
+        });
+        row.hidden = limit.hidden = step !== last;
+      };
+      Object.assign(slide, {
+        notes: "What: Compare the checks that grade a shared fixture, the reports missing after clean benchmark agent exits, and the sample reports a maintainer marked completed.\nWhy: A workflow status, a filed issue and a human action are distinct evidence. Automatic closure does not tell us who read a sample report or file digest.\nWhen: Start with the integration test to see who decides pass or fail. Choose a chapter to see the corresponding workflow and evidence.",
+        enter(dir) { show(dir < 0 ? last : 0); },
+        steps: () => [step, last],
+        onNext() { if (step >= last) return false; show(step + 1); return true; },
+        onPrev() { if (step <= 0) return false; show(step - 1); return true; },
+      });
+      show(0);
     }
   }
 
