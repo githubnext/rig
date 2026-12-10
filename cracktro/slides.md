@@ -842,13 +842,13 @@ slide-type: header
 
 #### Rank
 
-total: 57.9
-scores: thesis 2, arc 2, focus 1, encoding 2, evidence -, voice 2, memorability 1
-fingerprint: d68899b78fd2
+total: 81.8
+scores: thesis 3, arc 3, focus 2, encoding 2, evidence 2, voice 3, memorability 2
+fingerprint: 69a056301e62
 rubric: 1
 ranked: 2026-12-10
-why: Bright agenda cards overpower the question, and hands-free framing overclaims.
-fix: Selective highlight: Rig proposes its own fixes. What makes it through?
+why: Action title holds while the stage grid builds to where each loop is limited, then releases to chapter cards; final step is wordy and one limit is encoded off-track.
+fix: Strip numbers from the release cards and give token cost its own column.
 
 ### Eight small patches merged, then one open PR paused the loop {#claude-compat}
 
