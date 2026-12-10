@@ -751,22 +751,23 @@ ranked: 2026-12-10
 why: The timeline distinguishes clean exit, report delivery and actual comparison with measured scope and limitations; issue details slightly dilute focus.
 fix: Direct-label hierarchy: Validate the report, not the exit code.
 
-### Sixteen reports; a person closed two, the next report closed the rest {#sample-report}
+### A person got to 2 of 14 tracked reports first {#sample-report}
 
 #### Summary
 
-Daily sample reports close their predecessors automatically, so the human signal is the few a maintainer acted on.
+Each daily sample report auto-closes the one before it, so most closures are the workflow tidying up; the human signal is the rare report a maintainer completed before the next one arrived.
 
 #### Keywords
 
-sample runner, close-older-issues, adoption, not planned, completed, issue triage
+sample runner, close-older-issues, adoption, denominator, not planned, completed, untracked, issue triage, unit chart
 
 #### Captions
 
-- Each day an agent runs a few Rig samples and files what it saw. Who reads those?
-- Mostly, the next report closes the last one automatically. A maintainer closed two as completed.
-- So rejected does not mean wrong?
-- Here it mostly means replaced. The signal is the two a person acted on.
+- The benchmark showed that filing isn't a result. This reporter files after every successful run, so does anyone act on what it files?
+- Sixteen landed. Adoption tracking only starts on November 24, so fourteen is the honest denominator; the first two have no recorded outcome.
+- Watch the arcs: each new report shuts yesterday's as not planned. Eleven of the fourteen went that way, and the newest was still open at the snapshot.
+- But the chain skips twice. A maintainer completed those two before the next report could close them. Two of fourteen.
+- And both turned into a merged Copilot pull request and a release. Rare, but a real human signal. Keep that bar in mind for the digests.
 
 #### Reading
 
@@ -775,12 +776,12 @@ deck
 #### Visualization
 
 slide-type: data
-analytical-intent: part-to-whole
-narrative-pattern: reveal
-techniques: unit-chart
+analytical-intent: part-to-whole, temporal
+narrative-pattern: anomaly
+techniques: unit-chart, custom:supersede-arcs
 composition: single
-animation: staged-transition
-devices: highlight
+animation: staged-transition, morph
+devices: highlight, direct-labels, annotation, evidence-drill
 
 #### Rank
 
