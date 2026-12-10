@@ -494,11 +494,11 @@ ranked: 2026-12-10
 why: The title's gray conflicts with install failure red; workflow mix changed between periods.
 fix: Anomaly pattern: After the CLI outage, workflow success rose from 10% to 53%.
 
-### 15 of 16 workflows ran; only one sat idle {#inventory}
+### 15 of 16 workflows ran; nobody started the 16th {#inventory}
 
 #### Summary
 
-Rig's sixteen agentic workflows do three jobs, testing Rig, improving it and running the repository, and fifteen of them ran in the month; the one idle workflow is manual-only.
+Rig's sixteen agentic workflows do three jobs, improving Rig, running the repository and testing Rig; every scheduled and event-driven one started in the month, and the one idle workflow is a manual-only test nobody dispatched.
 
 #### Keywords
 
@@ -507,9 +507,9 @@ inventory, workflows, jobs, triggers, engines, Codex, Copilot, DeepSeek, Pi, Gem
 #### Captions
 
 - Who is actually in this fleet?
-- Three jobs. Half the workflows test Rig, four more try to improve it, and four keep the repository running, with four different engines all testing the same skill.
-- And did all of them really work for their keep this month?
-- Almost. The repair loop alone ran more than a hundred times, but the Gemini test only runs when someone starts it by hand, and nobody did.
+- Half of it tests Rig, five of those running the same skill test on different engines. The rest try to improve Rig or keep the repository running.
+- So does anything start them, or do they wait for us?
+- Fourteen start themselves, on a clock or a pull request, and every one of them fired. The Gemini test needs someone to start it and nobody did, so if its result matters, it needs a schedule or an owner.
 
 #### Reading
 
@@ -518,12 +518,12 @@ deck
 #### Visualization
 
 slide-type: data
-analytical-intent: part-to-whole, comparison
+analytical-intent: temporal, comparison
 narrative-pattern: overview-to-detail, anomaly
-techniques: bar-chart, small-multiples
+techniques: calendar-heatmap, small-multiples
 composition: juxtaposed
 animation: progressive-reveal
-devices: highlight, annotation, direct-labels
+devices: highlight, annotation, direct-labels, predict-reveal, evidence-drill
 
 #### Rank
 
