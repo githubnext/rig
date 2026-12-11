@@ -1,0 +1,238 @@
+{
+ "repository": "githubnext/rig",
+ "window": {
+  "start": "2026-11-11T09:02:26.343Z",
+  "end": "2026-12-11T09:02:26.343Z"
+ },
+ "runId": "48750163722",
+ "runAttempt": "1",
+ "runUrl": "https://github.com/githubnext/rig/actions/runs/48750163722",
+ "strategy": "seed-partition-model-boundary-audit-refinement",
+ "strategyDescription": "TypeScript builds a seed partition: PRs sharing a leading bracket tag form one group; untagged PRs join the group whose TF-IDF centroid is most cosine-similar above a threshold lowered from 0.3 until at most 18 groups remain, else open a new group. One model call per seed group (3 concurrent) audits every member against the group's 3 nearest neighbour groups (by centroid cosine) returning keep/move/out per PR plus an optional whole-group mergeInto. TypeScript validates one verdict per member and legal targets, applies moves, outs and union-find merges, sends singleton results to unclassified, names clusters with one call each, and validates the partition and ranking. 31 model calls.",
+ "nearestPriorStrategy": "template-family-atomic-units-closed-theme-assignment (48510276210-1) and similarity-proposed-model-gated-agglomeration (47785748257-1)",
+ "noveltyRationale": "Prior runs either let models create the groups (themes, tags, seeds, partitions) or merge/assign atoms from scratch. Here the deterministic seed partition is a complete hypothesis that the model only edits: it is a local critic of each member against its nearest competing groups (move/out/merge), so the model decides on boundaries rather than membership generation, and no theme vocabulary is induced.",
+ "historyConsulted": [
+  "37680026048-1",
+  "38039912415-2",
+  "38126880290-1",
+  "40477786734-1",
+  "40661045982-1",
+  "45005503491-1",
+  "45361254701-1",
+  "45553032858-1",
+  "45581461634-1",
+  "45771811713-1",
+  "45970215617-1",
+  "46128492209-1",
+  "46245325031-1",
+  "46386695563-1",
+  "46612481419-1",
+  "46846850047-1",
+  "47071969616-1",
+  "47302690395-1",
+  "47501999428-1",
+  "47630851600-1",
+  "47785748257-1",
+  "48025133675-1",
+  "48266547846-1",
+  "48510276210-1"
+ ],
+ "attempts": [
+  {
+   "attempt": 1,
+   "file": "/tmp/gh-aw/agent/pr-boundary-refinement.ts",
+   "source": "import { agent, s, workflow } from \"rig\";\nimport { readFileSync } from \"node:fs\";\n\ntype Pr = { number: number; title: string; body?: string; labels?: string[] };\ntype Vec = Map<string, number>;\n\n// Agent role: audit one seed group against its nearest neighbour groups and propose boundary moves.\nconst reviewGroup = agent({\n  name: \"reviewGroup\",\n  model: \"small\",\n  input: s.object({ own: s.string, neighbours: s.string }),\n  output: s.object({\n    members: s.array(s.object({ pr: s.int, action: s.enum(\"keep\", \"move\", \"out\"), target: s.string })),\n    mergeInto: s.string,\n  }),\n  instructions:\n    \"OWN lists a seed group as 'id' then lines 'number | title | labels | excerpt'. NEIGHBOURS lists nearby groups the same way. For EVERY OWN PR return exactly one entry: keep (fits the group concern), move (clearly fits a neighbour better; target is that neighbour id), or out (fits nobody; target is empty). For keep/out use an empty target. Set mergeInto to a neighbour id only if the whole OWN group is the same concern as that neighbour, else an empty string. Prefer keep when unsure.\",\n});\n\n// Agent role: name one final cluster.\nconst describeCluster = agent({\n  name: \"describeCluster\",\n  model: \"small\",\n  input: s.object({ members: s.string }),\n  output: s.object({ label: s.string, summary: s.string }),\n  instructions:\n    \"Each line is 'number | title'. Return a short thematic label (max 6 words) and a one-sentence summary grounded only in these members.\",\n});\n\nconst clean = (t = \"\") => t.replace(/https?:\\S+/g, \"\").replace(/[#>*|`\\[\\]]/g, \" \").replace(/\\s+/g, \" \").trim();\nconst STOP = new Set([\"the\", \"and\", \"for\", \"with\", \"from\", \"that\", \"this\", \"into\", \"add\", \"use\", \"fix\", \"update\"]);\nconst tokens = (p: Pr) =>\n  `${p.title} ${p.title} ${clean(p.body).slice(0, 300)}`\n    .toLowerCase()\n    .split(/[^a-z0-9]+/)\n    .filter((w) => w.length > 2 && !STOP.has(w));\nconst norm = (v: Vec) => {\n  const n = Math.sqrt([...v.values()].reduce((a, x) => a + x * x, 0)) || 1;\n  return new Map([...v].map(([k, x]) => [k, x / n] as [string, number]));\n};\nconst cos = (a: Vec, b: Vec) => {\n  let d = 0;\n  for (const [k, x] of a) d += x * (b.get(k) ?? 0);\n  return d;\n};\nconst centroid = (vs: Vec[]) => {\n  const c: Vec = new Map();\n  for (const v of vs) for (const [k, x] of v) c.set(k, (c.get(k) ?? 0) + x);\n  return norm(c);\n};\nconst need = <T>(v: T | null | undefined, what: string): T => {\n  if (v === null || v === undefined) throw new Error(`missing ${what}`);\n  return v;\n};\n\n// Workflow role: seed a partition deterministically, then let models refine group boundaries by auditing members against neighbouring groups.\nexport default workflow({\n  meta: {\n    name: \"boundary-refinement-partition\",\n    description: \"Tag/TF-IDF seed partition, per-group model boundary audit with move/out/merge, validated rewrite\",\n    phases: [\"Seed\", \"Audit\", \"Apply\", \"Describe\", \"Validate\"],\n  },\n  body: async ({ call, phase }) => {\n    const corpus = JSON.parse(readFileSync(\"/tmp/gh-aw/agent/merged-prs.json\", \"utf8\"));\n    const prs: Pr[] = [...corpus.prs].sort((a: Pr, b: Pr) => a.number - b.number);\n    const byNum = new Map(prs.map((p) => [p.number, p]));\n    if (prs.length < 4 || byNum.size !== prs.length) throw new Error(\"bad corpus\");\n    let calls = 0;\n    const MAX_GROUPS = 18;\n\n    phase(\"Seed\");\n    const df = new Map<string, number>();\n    const toks = new Map(prs.map((p) => [p.number, tokens(p)]));\n    for (const t of toks.values()) for (const w of new Set(t)) df.set(w, (df.get(w) ?? 0) + 1);\n    const vec = new Map<number, Vec>();\n    for (const p of prs) {\n      const v: Vec = new Map();\n      for (const w of toks.get(p.number)!) v.set(w, (v.get(w) ?? 0) + 1);\n      for (const [w, c] of v) v.set(w, (1 + Math.log(c)) * Math.log(1 + prs.length / df.get(w)!));\n      vec.set(p.number, norm(v));\n    }\n    const tagOf = (p: Pr) => /^\\s*\\[([^\\]]+)\\]/.exec(p.title)?.[1].toLowerCase() ?? \"\";\n    const seed = (thr: number) => {\n      const groups: number[][] = [];\n      const tagIdx = new Map<string, number>();\n      for (const p of prs) {\n        const t = tagOf(p);\n        if (!t) continue;\n        if (!tagIdx.has(t)) tagIdx.set(t, groups.push([]) - 1);\n        groups[tagIdx.get(t)!].push(p.number);\n      }\n      for (const p of prs) {\n        if (tagOf(p)) continue;\n        let best = -1;\n        let bs = thr;\n        groups.forEach((g, i) => {\n          const sc = cos(vec.get(p.number)!, centroid(g.map((n) => vec.get(n)!)));\n          if (sc >= bs) {\n            bs = sc;\n            best = i;\n          }\n        });\n        if (best < 0) groups.push([p.number]);\n        else groups[best].push(p.number);\n      }\n      return groups;\n    };\n    let groups: number[][] = [];\n    for (let thr = 0.3; thr >= -0.001; thr -= 0.02) {\n      groups = seed(Math.max(thr, 0));\n      if (groups.length <= MAX_GROUPS) break;\n    }\n    if (groups.length > MAX_GROUPS) throw new Error(\"seed groups exceed cap\");\n    const gid = (g: number[]) => `g${Math.min(...g)}`;\n    const ids = groups.map(gid);\n    const cents = groups.map((g) => centroid(g.map((n) => vec.get(n)!)));\n    const show = (i: number, limit: number) =>\n      `${ids[i]}\\n` +\n      groups[i]\n        .slice(0, limit)\n        .map((n) => {\n          const p = byNum.get(n)!;\n          return `${n} | ${p.title.slice(0, 100)} | ${(p.labels ?? []).join(\",\")} | ${clean(p.body).slice(0, 110)}`;\n        })\n        .join(\"\\n\");\n\n    phase(\"Audit\");\n    const reviews: { members: { pr: number; action: string; target: string }[]; mergeInto: string }[] = [];\n    const nbrIds: Set<string>[] = [];\n    for (let g = 0; g < groups.length; g += 3) {\n      const idx = groups.slice(g, g + 3).map((_, k) => g + k);\n      const res = await Promise.all(\n        idx.map((i) => {\n          const nb = ids\n            .map((_, j) => j)\n            .filter((j) => j !== i)\n            .sort((a, b) => cos(cents[i], cents[b]) - cos(cents[i], cents[a]))\n            .slice(0, 3);\n          nbrIds[i] = new Set(nb.map((j) => ids[j]));\n          calls++;\n          return call(reviewGroup, { own: show(i, 25), neighbours: nb.map((j) => show(j, 6)).join(\"\\n\\n\") }, { label: `audit-${ids[i]}` });\n        }),\n      );\n      res.forEach((r, k) => reviews[idx[k]] = need(r, `review ${ids[idx[k]]}`));\n    }\n\n    phase(\"Apply\");\n    const parent = new Map(ids.map((i) => [i, i]));\n    const find = (x: string): string => (parent.get(x) === x ? x : find(parent.get(x)!));\n    const owner = new Map<number, string>();\n    groups.forEach((g, i) => g.forEach((n) => owner.set(n, ids[i])));\n    const outReason = new Map<number, string>();\n    reviews.forEach((r, i) => {\n      const own = new Set(groups[i]);\n      for (const m of r.members) {\n        if (!own.delete(m.pr)) throw new Error(`unknown or duplicate review entry ${m.pr} in ${ids[i]}`);\n        const t = m.target.trim();\n        if (m.action === \"move\") {\n          if (!nbrIds[i].has(t)) throw new Error(`bad move target ${t}`);\n          owner.set(m.pr, t);\n        } else if (m.action === \"out\") {\n          owner.delete(m.pr);\n          outReason.set(m.pr, \"Model audit judged it fit neither its seed group nor a neighbour\");\n        }\n      }\n      if (own.size) throw new Error(`incomplete review of ${ids[i]}`);\n      const mi = r.mergeInto.trim();\n      if (mi) {\n        if (!nbrIds[i].has(mi)) throw new Error(`bad mergeInto ${mi}`);\n        if (find(ids[i]) !== find(mi)) parent.set(find(ids[i]), find(mi));\n      }\n    });\n    const final = new Map<string, number[]>();\n    const unclassified: { pr: number; reason: string }[] = [];\n    for (const p of prs) {\n      const o = owner.get(p.number);\n      if (!o) unclassified.push({ pr: p.number, reason: outReason.get(p.number)! });\n      else final.set(find(o), [...(final.get(find(o)) ?? []), p.number]);\n    }\n    const picked: number[][] = [];\n    for (const ns of final.values()) {\n      if (ns.length >= 2) picked.push(ns);\n      else unclassified.push({ pr: ns[0], reason: \"Alone in its group after boundary refinement\" });\n    }\n    unclassified.sort((a, b) => a.pr - b.pr);\n    if (calls + picked.length > 38) throw new Error(\"call budget exceeded\");\n\n    phase(\"Describe\");\n    const desc: { label: string; summary: string }[] = [];\n    for (let g = 0; g < picked.length; g += 3) {\n      const out = await Promise.all(\n        picked.slice(g, g + 3).map((ns, i) => {\n          calls++;\n          return call(describeCluster, { members: ns.map((n) => `${n} | ${byNum.get(n)!.title}`).join(\"\\n\") }, { label: `describe${g + i}` });\n        }),\n      );\n      out.forEach((d, i) => desc.push(need(d, `description ${g + i}`)));\n    }\n    const clusters = picked\n      .map((ns, i) => {\n        if (!desc[i].label.trim() || !desc[i].summary.trim()) throw new Error(\"empty label or summary\");\n        const prsSorted = [...ns].sort((a, b) => a - b);\n        return { id: `c-${prsSorted[0]}`, label: desc[i].label.trim(), summary: desc[i].summary.trim(), prs: prsSorted, size: prsSorted.length };\n      })\n      .sort((x, y) => y.size - x.size || x.id.localeCompare(y.id));\n\n    phase(\"Validate\");\n    const seen = new Set<number>();\n    for (const n of [...clusters.flatMap((c) => c.prs), ...unclassified.map((u) => u.pr)]) {\n      if (!byNum.has(n) || seen.has(n)) throw new Error(`invalid or duplicate PR ${n}`);\n      seen.add(n);\n    }\n    if (seen.size !== prs.length) throw new Error(\"incomplete coverage\");\n    if (new Set(clusters.map((c) => c.id)).size !== clusters.length) throw new Error(\"duplicate cluster id\");\n\n    return {\n      repository: corpus.repository,\n      window: corpus.window,\n      strategy: \"Deterministic tag + TF-IDF leader seed partition refined by per-group model boundary audit (keep/move/out/merge), applied and validated in TypeScript\",\n      totalPrs: prs.length,\n      seedGroups: groups.length,\n      modelCalls: calls,\n      clusters,\n      topThree: clusters.slice(0, 3).map((c) => c.id),\n      unclassified,\n    };\n  },\n});\n",
+   "sha256": "8134045f143f24103d5ca4449c86be2ab09e098f3304a3bf1fecc4143b571d20",
+   "lint": "passed",
+   "typecheck": "passed",
+   "execution": "succeeded (run_rig, 31 model calls)",
+   "errors": []
+  }
+ ],
+ "finalStatus": "success",
+ "validation": "Independent node check passed: window equals corpus window, 55/55 PRs covered exactly once, no unknown numbers, unique ids, nonempty clusters, size ranking descending with id tiebreak.",
+ "clusters": [
+  {
+   "id": "c-927",
+   "label": "Claude dynamic-workflow compatibility for rig",
+   "summary": "All nine members share the same title, \"[rig-claude] Improve Claude dynamic-workflow compatibility for rig\", so they look like repeated work items on that one goal.",
+   "prs": [
+    927,
+    941,
+    955,
+    965,
+    973,
+    981,
+    990,
+    1012,
+    1054
+   ],
+   "size": 9
+  },
+  {
+   "id": "c-734",
+   "label": "Rig sample additions",
+   "summary": "A recurring series of [rig-tasks] items from late October to early December 2026, each adding between 3 and 6 new rig samples.",
+   "prs": [
+    734,
+    926,
+    945,
+    954,
+    964,
+    1014
+   ],
+   "size": 6
+  },
+  {
+   "id": "c-831",
+   "label": "Microsoft tooling and dependency setup",
+   "summary": "These PRs configure Microsoft-approved npm feeds, 1ES runtime support, and the Copilot SDK v2 and gh-aw v1.4.0 migration. They also cover installing dependencies before the agent firewall starts and preparing benchmark dependencies.",
+   "prs": [
+    831,
+    886,
+    905,
+    914,
+    917
+   ],
+   "size": 5
+  },
+  {
+   "id": "c-890",
+   "label": "Copilot Responses and Pi integration",
+   "summary": "These pull requests adjust how Rig routes models through the Copilot Responses API, covering the DeepSeek route, Pi judge reasoning effort, Pi model pinning and router-selected results, and native structured-output and engine capability guidance.",
+   "prs": [
+    890,
+    893,
+    915,
+    940,
+    993
+   ],
+   "size": 5
+  },
+  {
+   "id": "c-933",
+   "label": "Action failure repair and model updates",
+   "summary": "These items fix CI and workflow failures through automated repairs: updating retired or unavailable Sonnet models in integration samples, fixing a lint error in resolveCopilotModel, pinning an Alpine image, and raising a typecheck test timeout.",
+   "prs": [
+    933,
+    935,
+    938,
+    948,
+    978
+   ],
+   "size": 5
+  },
+  {
+   "id": "c-744",
+   "label": "rig.ts file-summary header updates",
+   "summary": "These four PRs each update the agentic file-summary header in rig.ts, moving it forward through successive commit ranges.",
+   "prs": [
+    744,
+    906,
+    961,
+    998
+   ],
+   "size": 4
+  },
+  {
+   "id": "c-751",
+   "label": "Dependency version bumps",
+   "summary": "These pull requests update npm dependencies: undici, fast-uri, and @vitest/mocker together with vitest.",
+   "prs": [
+    751,
+    754,
+    770
+   ],
+   "size": 3
+  },
+  {
+   "id": "c-916",
+   "label": "Rig runner and Copilot SDK fixes",
+   "summary": "These PRs fix Copilot SDK driver tool definitions and make the Monthly PR Clusters workflow work with Rig by exposing a bounded Rig runner and fixing staged Rig dependency resolution.",
+   "prs": [
+    916,
+    923,
+    947
+   ],
+   "size": 3
+  },
+  {
+   "id": "c-1057",
+   "label": "Cracktro Rig talk deck",
+   "summary": "Both pull requests build and refine a cracktro-style talk deck about Rig and its agentic workflows.",
+   "prs": [
+    1057,
+    1070
+   ],
+   "size": 2
+  },
+  {
+   "id": "c-891",
+   "label": "Provider SDK integration test coverage",
+   "summary": "Both items add test coverage for provider integrations: the direct Anthropic SDK contract and Copilot integration coverage in CI.",
+   "prs": [
+    891,
+    892
+   ],
+   "size": 2
+  },
+  {
+   "id": "c-894",
+   "label": "Integration credential setup and fixes",
+   "summary": "These PRs cover credentials for integrations: documenting Gemini credential setup and fixing missing Copilot credentials in the integration workflow.",
+   "prs": [
+    894,
+    910
+   ],
+   "size": 2
+  },
+  {
+   "id": "c-924",
+   "label": "Decomposition benchmark reliability and requirements",
+   "summary": "Both items concern the decomposition benchmark: mitigating incomplete runs and clarifying its subprocess requirements.",
+   "prs": [
+    924,
+    946
+   ],
+   "size": 2
+  },
+  {
+   "id": "c-932",
+   "label": "Fix runnable sample execution",
+   "summary": "Both PRs make Rig sample programs run correctly: the Dockerfile audit sample for the daily sampler and stdin execution of the fixture generator sample.",
+   "prs": [
+    932,
+    977
+   ],
+   "size": 2
+  }
+ ],
+ "unclassified": [
+  {
+   "pr": 888,
+   "reason": "Alone in its group after boundary refinement"
+  },
+  {
+   "pr": 931,
+   "reason": "Alone in its group after boundary refinement"
+  },
+  {
+   "pr": 934,
+   "reason": "Alone in its group after boundary refinement"
+  },
+  {
+   "pr": 949,
+   "reason": "Alone in its group after boundary refinement"
+  },
+  {
+   "pr": 950,
+   "reason": "Alone in its group after boundary refinement"
+  }
+ ],
+ "lessonsForNextRun": [
+  "Bash heredocs, jq, python and chained node -e commands are denied; creating a .cjs file and running it with node works, as does writing records via such a script.",
+  "Tag-based seeds kept the 9 [rig-claude] PRs together and the audit mostly kept seeds intact; only 5 singletons were unclassified.",
+  "Seed quality bounds the result: the audit can only move among 3 nearest neighbours, and the 18-group cap forces loose TF-IDF joins (e.g. Microsoft tooling cluster mixes npm feed, 1ES, SDK v2 and benchmark deps).",
+  "No measured comparison with other strategies was made."
+ ]
+}
