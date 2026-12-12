@@ -1,0 +1,201 @@
+{
+ "repository": "githubnext/rig",
+ "window": {
+  "start": "2026-11-12T09:02:17.918Z",
+  "end": "2026-12-12T09:02:17.918Z"
+ },
+ "runId": "48955411544",
+ "runAttempt": "1",
+ "runUrl": "https://github.com/githubnext/rig/actions/runs/48955411544",
+ "strategy": "structural-footprint-graph-modularity-communities",
+ "strategyDescription": "TypeScript extracts a structural footprint per PR (file paths, backticked identifiers, bracket tags, #refs, labels, base branch, title words), weights shared tokens by IDF (tokens on <2 or >25% of PRs ignored), builds a weighted PR graph (edges >= 1.2), runs local-moving modularity optimisation to find communities. One model call per community (3 concurrent) names it and may flag outliers (capped to a third of members) that go to unclassified; singletons are unclassified. TypeScript validates the partition and ranking. 8 model calls.",
+ "nearestPriorStrategy": "peer-nomination-graph-louvain-communities (47071969616-1) and open-vocabulary-component-graph-label-propagation (46245325031-1); also seed-partition-model-boundary-audit-refinement (48750163722-1)",
+ "noveltyRationale": "Prior graph strategies derived edges from model output (nominations, model-extracted components) or from text-token TF-IDF cosine. Here edges come only from literal structural footprints (paths, identifiers, tags, refs) that need no model call, community detection is modularity maximisation with a degree null model, and the model only names and audits finished communities.",
+ "historyConsulted": [
+  "37680026048-1",
+  "38039912415-2",
+  "38126880290-1",
+  "40477786734-1",
+  "40661045982-1",
+  "45005503491-1",
+  "45361254701-1",
+  "45553032858-1",
+  "45581461634-1",
+  "45771811713-1",
+  "45970215617-1",
+  "46128492209-1",
+  "46245325031-1",
+  "46386695563-1",
+  "46612481419-1",
+  "46846850047-1",
+  "47071969616-1",
+  "47302690395-1",
+  "47501999428-1",
+  "47630851600-1",
+  "47785748257-1",
+  "48025133675-1",
+  "48266547846-1",
+  "48510276210-1",
+  "48750163722-1"
+ ],
+ "attempts": [
+  {
+   "attempt": 1,
+   "file": "/tmp/gh-aw/agent/pr-footprint-modularity.ts",
+   "source": "import { agent, s, workflow } from \"rig\";\nimport { readFileSync } from \"node:fs\";\n\ntype Pr = { number: number; title: string; body?: string; labels?: string[]; baseBranch?: string };\n\n// Agent role: name one structurally derived community and flag members that do not belong.\nconst reviewCommunity = agent({\n  name: \"reviewCommunity\",\n  model: \"small\",\n  input: s.object({ members: s.string, shared: s.string }),\n  output: s.object({\n    label: s.string,\n    summary: s.string,\n    outliers: s.array(s.object({ pr: s.int, reason: s.string })),\n  }),\n  instructions:\n    \"Each member line is 'number | title'. SHARED lists the structural footprint tokens (file paths, identifiers, tags) that tied them together. Return a short thematic label (max 6 words), a one-sentence summary grounded only in the members, and outliers: members whose concern clearly differs from the rest (usually none), each with a one-sentence reason. Only list numbers that appear in the members.\",\n});\n\nconst need = <T>(v: T | null | undefined, what: string): T => {\n  if (v === null || v === undefined) throw new Error(`missing ${what}`);\n  return v;\n};\nconst GENERIC = new Set([\"the\", \"and\", \"for\", \"with\", \"from\", \"that\", \"this\", \"into\", \"add\", \"use\", \"fix\", \"update\", \"rig\", \"new\", \"pull\", \"request\", \"summary\", \"generated\"]);\n\nconst footprint = (p: Pr) => {\n  const text = `${p.title}\\n${(p.body ?? \"\").replace(/https?:\\/\\/\\S+/g, \" \")}`;\n  const w = new Map<string, number>();\n  const put = (t: string, x: number) => {\n    const k = t.toLowerCase();\n    w.set(k, Math.max(w.get(k) ?? 0, x));\n  };\n  for (const m of text.matchAll(/\\b[\\w.-]+(?:\\/[\\w.-]+)+\\.?\\w*/g)) put(`path:${m[0].replace(/[.,;:)]+$/, \"\")}`, 1.5);\n  for (const m of text.matchAll(/`([^`\\n]{3,60})`/g)) put(`id:${m[1].trim()}`, 1);\n  for (const m of p.title.matchAll(/\\[([^\\]]+)\\]/g)) put(`tag:${m[1]}`, 3);\n  for (const m of text.matchAll(/(?<![\\w/])#(\\d{2,5})\\b/g)) put(`ref:${m[1]}`, 1);\n  for (const l of p.labels ?? []) put(`label:${l}`, 0.7);\n  if (p.baseBranch) put(`base:${p.baseBranch}`, 0.3);\n  for (const t of p.title.toLowerCase().split(/[^a-z0-9]+/)) if (t.length > 3 && !GENERIC.has(t)) put(`word:${t}`, 0.6);\n  return w;\n};\n\n// Workflow role: derive a structural footprint graph deterministically, find communities by modularity, and let a model only name and sanity-check them.\nexport default workflow({\n  meta: {\n    name: \"footprint-modularity\",\n    description: \"Weighted shared-footprint graph, local-moving modularity communities, per-community review\",\n    phases: [\"Footprint\", \"Communities\", \"Review\", \"Validate\"],\n  },\n  body: async ({ call, phase }) => {\n    const corpus = JSON.parse(readFileSync(\"/tmp/gh-aw/agent/merged-prs.json\", \"utf8\"));\n    const prs: Pr[] = [...corpus.prs].sort((a: Pr, b: Pr) => a.number - b.number);\n    const byNum = new Map(prs.map((p) => [p.number, p]));\n    const N = prs.length;\n    if (N < 4 || byNum.size !== N) throw new Error(\"bad corpus\");\n    let calls = 0;\n\n    phase(\"Footprint\");\n    const fps = prs.map(footprint);\n    const df = new Map<string, number>();\n    fps.forEach((f) => f.forEach((_, t) => df.set(t, (df.get(t) ?? 0) + 1)));\n    const cap = Math.max(3, Math.floor(N * 0.25));\n    const W: number[][] = prs.map(() => prs.map(() => 0));\n    const sharedTok: Map<string, number>[] = [];\n    const edgeTok = (i: number, j: number) => {\n      const out: [string, number][] = [];\n      fps[i].forEach((wi, t) => {\n        const wj = fps[j].get(t);\n        const d = df.get(t)!;\n        if (wj !== undefined && d >= 2 && d <= cap) out.push([t, Math.min(wi, wj) * Math.log(N / d)]);\n      });\n      return out;\n    };\n    for (let i = 0; i < N; i++) for (let j = i + 1; j < N; j++) W[i][j] = W[j][i] = edgeTok(i, j).reduce((a, [, x]) => a + x, 0);\n    void sharedTok;\n    const minEdge = 1.2;\n    const A = W.map((r) => r.map((x) => (x >= minEdge ? x : 0)));\n\n    phase(\"Communities\");\n    const deg = A.map((r) => r.reduce((a, x) => a + x, 0));\n    const m2 = deg.reduce((a, x) => a + x, 0);\n    if (m2 === 0) throw new Error(\"empty footprint graph\");\n    const comm = prs.map((_, i) => i);\n    for (let pass = 0; pass < 30; pass++) {\n      let moved = false;\n      for (let i = 0; i < N; i++) {\n        const tot = new Map<number, number>();\n        const kin = new Map<number, number>();\n        for (let j = 0; j < N; j++) {\n          if (j !== i) tot.set(comm[j], (tot.get(comm[j]) ?? 0) + deg[j]);\n          if (A[i][j] > 0) kin.set(comm[j], (kin.get(comm[j]) ?? 0) + A[i][j]);\n        }\n        const gain = (c: number) => (kin.get(c) ?? 0) - ((tot.get(c) ?? 0) * deg[i]) / m2;\n        let best = comm[i];\n        let bg = gain(comm[i]);\n        for (const c of [...new Set([...kin.keys()])].sort((a, b) => a - b)) {\n          if (c !== comm[i] && gain(c) > bg + 1e-9) {\n            bg = gain(c);\n            best = c;\n          }\n        }\n        if (best !== comm[i]) {\n          comm[i] = best;\n          moved = true;\n        }\n      }\n      if (!moved) break;\n    }\n    const groups = new Map<number, number[]>();\n    comm.forEach((c, i) => groups.set(c, [...(groups.get(c) ?? []), i]));\n    const multi = [...groups.values()].filter((g) => g.length >= 2);\n    const unclassified: { pr: number; reason: string }[] = [...groups.values()]\n      .filter((g) => g.length === 1)\n      .map((g) => ({ pr: prs[g[0]].number, reason: \"No other PR shared enough footprint (paths, identifiers, tags, refs) to join its community\" }));\n    if (multi.length + 0 > 38) throw new Error(\"call budget exceeded\");\n\n    phase(\"Review\");\n    const reviews: { label: string; summary: string; outliers: { pr: number; reason: string }[] }[] = [];\n    for (let g = 0; g < multi.length; g += 3) {\n      const out = await Promise.all(\n        multi.slice(g, g + 3).map((idx, k) => {\n          calls++;\n          const shared = new Map<string, number>();\n          for (const a of idx) for (const b of idx) if (a < b) edgeTok(a, b).forEach(([t, x]) => shared.set(t, (shared.get(t) ?? 0) + x));\n          const top = [...shared.entries()].sort((x, y) => y[1] - x[1] || x[0].localeCompare(y[0])).slice(0, 8).map(([t]) => t).join(\"; \");\n          return call(reviewCommunity, { members: idx.map((i) => `${prs[i].number} | ${prs[i].title.slice(0, 120)}`).join(\"\\n\"), shared: top || \"none\" }, { label: `review${g + k}` });\n        }),\n      );\n      out.forEach((r, k) => reviews.push(need(r, `review ${g + k}`)));\n    }\n\n    const clusters: { id: string; label: string; summary: string; prs: number[]; size: number }[] = [];\n    multi.forEach((idx, k) => {\n      const r = reviews[k];\n      if (!r.label.trim() || !r.summary.trim()) throw new Error(\"empty label or summary\");\n      const members = new Set(idx.map((i) => prs[i].number));\n      const cut = new Set<number>();\n      for (const o of r.outliers) {\n        if (!members.has(o.pr) || !o.reason.trim()) throw new Error(`bad outlier ${o.pr}`);\n        if (cut.size < Math.floor(members.size / 3) && members.size - cut.size > 2 && !cut.has(o.pr)) {\n          cut.add(o.pr);\n          unclassified.push({ pr: o.pr, reason: `Review flagged outlier: ${o.reason.trim()}` });\n        }\n      }\n      const kept = [...members].filter((n) => !cut.has(n)).sort((a, b) => a - b);\n      clusters.push({ id: `c-${kept[0]}`, label: r.label.trim(), summary: r.summary.trim(), prs: kept, size: kept.length });\n    });\n    clusters.sort((x, y) => y.size - x.size || x.id.localeCompare(y.id));\n    unclassified.sort((a, b) => a.pr - b.pr);\n\n    phase(\"Validate\");\n    const seen = new Set<number>();\n    for (const n of [...clusters.flatMap((c) => c.prs), ...unclassified.map((u) => u.pr)]) {\n      if (!byNum.has(n) || seen.has(n)) throw new Error(`invalid or duplicate PR ${n}`);\n      seen.add(n);\n    }\n    if (seen.size !== N) throw new Error(\"incomplete coverage\");\n    if (new Set(clusters.map((c) => c.id)).size !== clusters.length) throw new Error(\"duplicate cluster id\");\n    if (calls > 40) throw new Error(\"call budget exceeded\");\n\n    return {\n      repository: corpus.repository,\n      window: corpus.window,\n      strategy: \"Deterministic IDF-weighted shared structural-footprint graph (paths, identifiers, tags, refs, labels), local-moving modularity communities, one model review per community for naming and outliers\",\n      totalPrs: N,\n      modelCalls: calls,\n      clusters,\n      topThree: clusters.slice(0, 3).map((c) => c.id),\n      unclassified,\n    };\n  },\n});\n",
+   "sha256": "553db2e8f174503ab91a296f3b96dbf5021de7d8929ae60e783de10781113055",
+   "lint": "passed",
+   "typecheck": "passed",
+   "execution": "succeeded (run_rig, 8 model calls)",
+   "errors": []
+  }
+ ],
+ "finalStatus": "success",
+ "validation": "Independent node check passed: window equals corpus window, 54/54 PRs covered exactly once, known numbers, unique ids, nonempty clusters, size ranking and top three.",
+ "clusters": [
+  {
+   "id": "c-890",
+   "label": "Integration and CI failure repairs",
+   "summary": "These PRs fix and stabilize live provider integration tests, model selection, credentials, and CI workflows (many tagged action-failure-repair) for Copilot, Pi, Anthropic, and Gemini routes.",
+   "prs": [
+    890,
+    891,
+    892,
+    893,
+    910,
+    914,
+    915,
+    931,
+    933,
+    935,
+    938,
+    940,
+    948,
+    978
+   ],
+   "size": 14
+  },
+  {
+   "id": "c-927",
+   "label": "Claude dynamic-workflow compatibility improvements",
+   "summary": "All nine PRs share the same title and are recurring daily rig-claude compatibility updates, centered on skills/rig/claude-workflow-conversion.md and workflow concepts like effort, budget, parallel, and pipeline.",
+   "prs": [
+    927,
+    941,
+    955,
+    965,
+    973,
+    981,
+    990,
+    1012,
+    1054
+   ],
+   "size": 9
+  },
+  {
+   "id": "c-744",
+   "label": "Rig agentic header and workflow maintenance",
+   "summary": "Most members are automated updates to the rig.ts agentic file-summary header (c00c90c → d5f51c9), alongside fixes and additions for Rig's agentic workflows and Copilot tooling.",
+   "prs": [
+    744,
+    888,
+    906,
+    916,
+    934,
+    961,
+    998
+   ],
+   "size": 7
+  },
+  {
+   "id": "c-734",
+   "label": "Daily rig sample additions",
+   "summary": "Most members are automated daily rig-tasks PRs from the daily-rig-task-generator that add new markdown samples under skills/rig/samples.",
+   "prs": [
+    734,
+    926,
+    945,
+    954,
+    964,
+    1014
+   ],
+   "size": 6
+  },
+  {
+   "id": "c-751",
+   "label": "Dependabot JavaScript dependency bumps",
+   "summary": "Dependabot pull requests that update JavaScript package versions (undici, fast-uri, and vitest with @vitest/mocker).",
+   "prs": [
+    751,
+    754,
+    770
+   ],
+   "size": 3
+  },
+  {
+   "id": "c-905",
+   "label": "Rig integration in Monthly PR Clusters",
+   "summary": "These PRs update how Rig is built and run in the Monthly PR Clusters workflow: an SDK and gh-aw migration, a bounded runner, and a staged dependency fix.",
+   "prs": [
+    905,
+    923,
+    947
+   ],
+   "size": 3
+  },
+  {
+   "id": "c-917",
+   "label": "Decomposition benchmark reliability and setup",
+   "summary": "All three PRs concern the decomposition benchmark, covering dependency preparation with null task selection handling, mitigation of incomplete runs, and clarified subprocess requirements.",
+   "prs": [
+    917,
+    924,
+    946
+   ],
+   "size": 3
+  },
+  {
+   "id": "c-932",
+   "label": "Fix sample and fixture runnability",
+   "summary": "These PRs fix problems that kept samples and fixtures from running: the Dockerfile audit sample under the daily sampler, Codex fixture temp-directory permissions, and stdin execution of the fixture generator sample.",
+   "prs": [
+    932,
+    950,
+    977
+   ],
+   "size": 3
+  }
+ ],
+ "unclassified": [
+  {
+   "pr": 886,
+   "reason": "Review flagged outlier: It refreshes agent runtimes for Microsoft 1ES support, which is infrastructure maintenance rather than an integration or CI failure fix."
+  },
+  {
+   "pr": 894,
+   "reason": "Review flagged outlier: It only documents Gemini credential setup and does not fix a failure."
+  },
+  {
+   "pr": 949,
+   "reason": "Review flagged outlier: It improves schema and workflow guidance rather than adding a batch of generated rig samples."
+  },
+  {
+   "pr": 993,
+   "reason": "Review flagged outlier: It updates native structured-output support and engine capability guidance, which is documentation and capability work rather than failure repair."
+  },
+  {
+   "pr": 1057,
+   "reason": "Review flagged outlier: Adds a cracktro talk deck about Rig, which is presentation content rather than header or workflow maintenance."
+  },
+  {
+   "pr": 1070,
+   "reason": "Review flagged outlier: Upgrades Cracktro and the deck's storytelling, which is presentation content rather than header or workflow maintenance."
+  }
+ ],
+ "lessonsForNextRun": [
+  "Bash heredocs, python and node -e are denied; creating a .cjs with the create tool and running node on it works; lint, typecheck and run_rig each worked first try.",
+  "Footprint modularity kept bot families together (9 rig-claude, 6 samples, 3 dependabot) but merged CI/integration repairs into one 14-PR cluster and joined header updates with unrelated workflow PRs (c-744); review outlier cap removed only 6 PRs.",
+  "Edge threshold 1.2 and 25% token cap were untuned; shared generic bot tokens may over-connect. Consider recursive splitting of communities over 10 PRs.",
+  "No measured comparison with other strategies was made."
+ ]
+}
