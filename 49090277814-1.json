@@ -1,0 +1,206 @@
+{
+ "repository": "githubnext/rig",
+ "window": {
+  "start": "2026-11-13T09:02:25.739Z",
+  "end": "2026-12-13T09:02:25.739Z"
+ },
+ "runId": "49090277814",
+ "runAttempt": "1",
+ "runUrl": "https://github.com/githubnext/rig/actions/runs/49090277814",
+ "strategy": "normalized-compression-distance-dendrogram-gap-cut",
+ "strategyDescription": "TypeScript normalizes each PR text (title doubled, URL/hash/date-stripped 700-char body), computes pairwise normalized compression distance with deflate level 9 (symmetrized by min over both concatenation orders), builds an average-linkage dendrogram, and cuts it at the largest merge-height gap among 5..16 clusters. Groups of 2+ are named and audited by one model call each (3 concurrent); outliers capped to a third go to unclassified; singletons are unclassified. 8 model calls.",
+ "nearestPriorStrategy": "tfidf-average-linkage-clustering (40477786734-1)",
+ "noveltyRationale": "Same agglomeration family as the TF-IDF run, but the similarity is an information-theoretic compression distance on raw character sequences with no tokenization, vocabulary or term weighting, k is chosen by a dendrogram gap rather than a fixed similarity threshold, and a model reviews the clusters afterwards. Differs from embedding/graph strategies by needing no vocabulary at all.",
+ "historyConsulted": [
+  ".git",
+  "37680026048-1",
+  "38039912415-2",
+  "38126880290-1",
+  "40477786734-1",
+  "40661045982-1",
+  "45005503491-1",
+  "45361254701-1",
+  "45553032858-1",
+  "45581461634-1",
+  "45771811713-1",
+  "45970215617-1",
+  "46128492209-1",
+  "46245325031-1",
+  "46386695563-1",
+  "46612481419-1",
+  "46846850047-1",
+  "47071969616-1",
+  "47302690395-1",
+  "47501999428-1",
+  "47630851600-1",
+  "47785748257-1",
+  "48025133675-1",
+  "48266547846-1",
+  "48510276210-1",
+  "48750163722-1",
+  "48955411544-1"
+ ],
+ "attempts": [
+  {
+   "attempt": 1,
+   "file": "/tmp/gh-aw/agent/pr-ncd-clusters.ts",
+   "source": "import { agent, s, workflow } from \"rig\";\nimport { readFileSync } from \"node:fs\";\nimport { deflateRawSync } from \"node:zlib\";\n\ntype Pr = { number: number; title: string; body?: string };\n\n// Agent role: name one compression-derived cluster of merged PRs and flag members that do not belong.\nconst nameCluster = agent({\n  name: \"nameCluster\",\n  model: \"small\",\n  input: s.object({ members: s.string }),\n  output: s.object({\n    label: s.string,\n    summary: s.string,\n    outliers: s.array(s.object({ pr: s.int, reason: s.string })),\n  }),\n  instructions:\n    \"Each member line is 'number | title'. Return a short thematic label (max 6 words), a one-sentence summary grounded only in the members, and outliers: members whose concern clearly differs from the rest (usually none), each with a one-sentence reason. Only list numbers that appear in the members.\",\n});\n\nconst need = <T>(v: T | null | undefined, what: string): T => {\n  if (v === null || v === undefined) throw new Error(`missing ${what}`);\n  return v;\n};\n\nconst clean = (p: Pr) =>\n  `${p.title}\\n${p.title}\\n${(p.body ?? \"\").replace(/https?:\\/\\/\\S+/g, \" \").replace(/<!--[\\s\\S]*?-->/g, \" \").replace(/[0-9a-f]{7,40}/g, \" \").slice(0, 700)}`\n    .toLowerCase()\n    .replace(/\\d{4}-\\d{2}-\\d{2}/g, \" \");\n\nconst clen = (t: string) => deflateRawSync(Buffer.from(t), { level: 9 }).length;\n\n// Workflow role: cluster PRs by normalized compression distance, cut the dendrogram at its largest height gap, then have a model name and audit each cluster.\nexport default workflow({\n  meta: {\n    name: \"ncd-clusters\",\n    description: \"Normalized compression distance, average linkage, largest-gap cut, per-cluster review\",\n    phases: [\"Distance\", \"Dendrogram\", \"Review\", \"Validate\"],\n  },\n  body: async ({ call, phase }) => {\n    const corpus = JSON.parse(readFileSync(\"/tmp/gh-aw/agent/merged-prs.json\", \"utf8\"));\n    const prs: Pr[] = [...corpus.prs].sort((a: Pr, b: Pr) => a.number - b.number);\n    const byNum = new Map(prs.map((p) => [p.number, p]));\n    const N = prs.length;\n    if (N < 4 || byNum.size !== N) throw new Error(\"bad corpus\");\n    let calls = 0;\n\n    phase(\"Distance\");\n    const txt = prs.map(clean);\n    const single = txt.map(clen);\n    const D: number[][] = prs.map(() => prs.map(() => 0));\n    for (let i = 0; i < N; i++) {\n      for (let j = i + 1; j < N; j++) {\n        const cij = Math.min(clen(txt[i] + \"\\n\" + txt[j]), clen(txt[j] + \"\\n\" + txt[i]));\n        D[i][j] = D[j][i] = (cij - Math.min(single[i], single[j])) / Math.max(single[i], single[j]);\n      }\n    }\n\n    phase(\"Dendrogram\");\n    let groups: number[][] = prs.map((_, i) => [i]);\n    const states: number[][][] = [groups.map((g) => [...g])];\n    const heights: number[] = [];\n    const link = (a: number[], b: number[]) => {\n      let t = 0;\n      for (const x of a) for (const y of b) t += D[x][y];\n      return t / (a.length * b.length);\n    };\n    while (groups.length > 1) {\n      let bi = 0;\n      let bj = 1;\n      let bd = Infinity;\n      for (let i = 0; i < groups.length; i++) {\n        for (let j = i + 1; j < groups.length; j++) {\n          const d = link(groups[i], groups[j]);\n          if (d < bd - 1e-12) {\n            bd = d;\n            bi = i;\n            bj = j;\n          }\n        }\n      }\n      const merged = [...groups[bi], ...groups[bj]];\n      groups = groups.filter((_, k) => k !== bi && k !== bj).concat([merged]);\n      heights.push(bd);\n      states.push(groups.map((g) => [...g]));\n    }\n    let bestK = 6;\n    let bestGap = -1;\n    for (let k = 5; k <= 16; k++) {\n      const gap = heights[N - k] - heights[N - k - 1];\n      if (gap > bestGap) {\n        bestGap = gap;\n        bestK = k;\n      }\n    }\n    const cut = states[N - bestK];\n    const multi = cut.filter((g) => g.length >= 2);\n    const unclassified: { pr: number; reason: string }[] = cut\n      .filter((g) => g.length === 1)\n      .map((g) => ({ pr: prs[g[0]].number, reason: \"Isolated in the compression dendrogram at the chosen cut\" }));\n\n    phase(\"Review\");\n    const reviews: { label: string; summary: string; outliers: { pr: number; reason: string }[] }[] = [];\n    for (let g = 0; g < multi.length; g += 3) {\n      const out = await Promise.all(\n        multi.slice(g, g + 3).map((idx, k) => {\n          calls++;\n          const members = [...idx].sort((a, b) => a - b).map((i) => `${prs[i].number} | ${prs[i].title.slice(0, 120)}`).join(\"\\n\");\n          return call(nameCluster, { members }, { label: `name${g + k}` });\n        }),\n      );\n      out.forEach((r, k) => reviews.push(need(r, `review ${g + k}`)));\n    }\n\n    const clusters: { id: string; label: string; summary: string; prs: number[]; size: number }[] = [];\n    multi.forEach((idx, k) => {\n      const r = reviews[k];\n      if (!r.label.trim() || !r.summary.trim()) throw new Error(\"empty label or summary\");\n      const members = new Set(idx.map((i) => prs[i].number));\n      const dropped = new Set<number>();\n      for (const o of r.outliers) {\n        if (!members.has(o.pr) || !o.reason.trim()) throw new Error(`bad outlier ${o.pr}`);\n        if (dropped.size < Math.floor(members.size / 3) && members.size - dropped.size > 2 && !dropped.has(o.pr)) {\n          dropped.add(o.pr);\n          unclassified.push({ pr: o.pr, reason: `Review flagged outlier: ${o.reason.trim()}` });\n        }\n      }\n      const kept = [...members].filter((n) => !dropped.has(n)).sort((a, b) => a - b);\n      clusters.push({ id: `c-${kept[0]}`, label: r.label.trim(), summary: r.summary.trim(), prs: kept, size: kept.length });\n    });\n    clusters.sort((x, y) => y.size - x.size || x.id.localeCompare(y.id));\n    unclassified.sort((a, b) => a.pr - b.pr);\n\n    phase(\"Validate\");\n    const seen = new Set<number>();\n    for (const n of [...clusters.flatMap((c) => c.prs), ...unclassified.map((u) => u.pr)]) {\n      if (!byNum.has(n) || seen.has(n)) throw new Error(`invalid or duplicate PR ${n}`);\n      seen.add(n);\n    }\n    if (seen.size !== N) throw new Error(\"incomplete coverage\");\n    if (new Set(clusters.map((c) => c.id)).size !== clusters.length) throw new Error(\"duplicate cluster id\");\n    if (calls > 40) throw new Error(\"call budget exceeded\");\n\n    return {\n      repository: corpus.repository,\n      window: corpus.window,\n      strategy: \"Normalized compression distance (deflate) over normalized PR text, average-linkage dendrogram cut at the largest merge-height gap, one model review per cluster\",\n      totalPrs: N,\n      chosenK: bestK,\n      modelCalls: calls,\n      clusters,\n      topThree: clusters.slice(0, 3).map((c) => c.id),\n      unclassified,\n    };\n  },\n});\n",
+   "sha256": "60e0ded47d2f502105e94da3105f23ea17d845dfbe7b6245e462b394112f838c",
+   "lint": "passed",
+   "typecheck": "passed",
+   "execution": "succeeded (run_rig, 8 model calls)",
+   "errors": []
+  }
+ ],
+ "finalStatus": "success",
+ "validation": "Independent node check passed: window equals corpus, 54/54 PRs covered once, known numbers, unique ids, nonempty clusters, size ranking.",
+ "clusters": [
+  {
+   "id": "c-910",
+   "label": "CI and workflow failure fixes",
+   "summary": "These PRs repair failing or flaky CI workflows, integration samples, and benchmark runs by fixing credentials, dependencies, model pins, permissions, and sample execution issues.",
+   "prs": [
+    910,
+    914,
+    915,
+    916,
+    917,
+    924,
+    931,
+    932,
+    933,
+    940,
+    947,
+    948,
+    950,
+    977
+   ],
+   "size": 14
+  },
+  {
+   "id": "c-927",
+   "label": "Claude dynamic-workflow compatibility improvements",
+   "summary": "All nine members share the identical title \"[rig-claude] Improve Claude dynamic-workflow compatibility for rig\", indicating repeated PRs targeting the same Claude dynamic-workflow compatibility concern.",
+   "prs": [
+    927,
+    941,
+    955,
+    965,
+    973,
+    981,
+    990,
+    1012,
+    1054
+   ],
+   "size": 9
+  },
+  {
+   "id": "c-734",
+   "label": "Rig sample additions by rig-tasks",
+   "summary": "All members are automated [rig-tasks] pull requests that add batches of 3 to 6 rig samples on different dates between 2026-10-27 and 2026-12-01.",
+   "prs": [
+    734,
+    926,
+    945,
+    954,
+    964,
+    1014
+   ],
+   "size": 6
+  },
+  {
+   "id": "c-888",
+   "label": "Provider integrations and Copilot CI coverage",
+   "summary": "These PRs fix and test LLM provider integrations (Copilot CLI/Responses, DeepSeek, Anthropic, Pi judge, Gemini) and tighten CI coverage and setup documentation for them.",
+   "prs": [
+    888,
+    890,
+    891,
+    892,
+    893,
+    894
+   ],
+   "size": 6
+  },
+  {
+   "id": "c-744",
+   "label": "rig.ts file-summary header updates",
+   "summary": "All four PRs update the agentic file-summary header in rig.ts, each moving it from one commit hash to the next in a sequential chain.",
+   "prs": [
+    744,
+    906,
+    961,
+    998
+   ],
+   "size": 4
+  },
+  {
+   "id": "c-751",
+   "label": "Dependency version bumps",
+   "summary": "All three PRs bump npm dependencies: undici, fast-uri, and @vitest/mocker together with vitest.",
+   "prs": [
+    751,
+    754,
+    770
+   ],
+   "size": 3
+  },
+  {
+   "id": "c-935",
+   "label": "Action failure repair fixes",
+   "summary": "Three automated repair PRs that each fix a failing CI action: a lint error from unparenthesized arrow params, a live integration sample using an unavailable model, and a typecheck test timeout.",
+   "prs": [
+    935,
+    938,
+    978
+   ],
+   "size": 3
+  },
+  {
+   "id": "c-886",
+   "label": "Agent runtime and SDK updates",
+   "summary": "Both PRs update Rig's agent runtime infrastructure: one refreshes agent runtimes with Microsoft 1ES support, and the other migrates to Microsoft Copilot SDK v2 and gh-aw v1.4.0.",
+   "prs": [
+    886,
+    905
+   ],
+   "size": 2
+  }
+ ],
+ "unclassified": [
+  {
+   "pr": 923,
+   "reason": "Isolated in the compression dendrogram at the chosen cut"
+  },
+  {
+   "pr": 934,
+   "reason": "Isolated in the compression dendrogram at the chosen cut"
+  },
+  {
+   "pr": 946,
+   "reason": "Review flagged outlier: It only clarifies subprocess requirements for the decomposition benchmark, which is a documentation change rather than a failure fix."
+  },
+  {
+   "pr": 949,
+   "reason": "Isolated in the compression dendrogram at the chosen cut"
+  },
+  {
+   "pr": 993,
+   "reason": "Isolated in the compression dendrogram at the chosen cut"
+  },
+  {
+   "pr": 1057,
+   "reason": "Isolated in the compression dendrogram at the chosen cut"
+  },
+  {
+   "pr": 1070,
+   "reason": "Isolated in the compression dendrogram at the chosen cut"
+  }
+ ],
+ "lessonsForNextRun": [
+  "Compression distance kept identical-title bot families together (9 rig-claude, 6 rig-tasks, 3 dependabot) but merged CI/integration repair PRs into one 14-PR cluster, like the footprint-modularity run; generic repair boilerplate dominates.",
+  "Gap cut chose k=14 (upper-mid of range); 6 PRs became isolated singletons. Only one outlier removed by review.",
+  "Creating a .cjs with the create tool and running node on it works; inline node -e and python are denied.",
+  "No measured comparison with other strategies was made."
+ ]
+}
