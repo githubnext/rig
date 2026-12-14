@@ -1,0 +1,243 @@
+{
+ "repository": "githubnext/rig",
+ "window": {
+  "start": "2026-11-14T09:02:44.590Z",
+  "end": "2026-12-14T09:02:44.590Z"
+ },
+ "runId": "49249859855",
+ "runAttempt": "1",
+ "runUrl": "https://github.com/githubnext/rig/actions/runs/49249859855",
+ "strategy": "model-synthesized-regex-predicate-greedy-cover",
+ "strategyDescription": "Model-synthesized executable regex predicates evaluated deterministically on all PR text, greedy max-coverage selection, residual synthesis rounds on uncovered PRs, one naming call per cluster. 15 model calls: 3 parallel synthesis calls (titles; title+250-char body excerpt; same in reverse order) each propose 6-10 regex rules; TypeScript compiles and runs every rule against all PRs, greedily selects the rule covering most uncovered PRs (2..40% of corpus), up to 2 residual synthesis rounds over uncovered PRs; one naming call per cluster.",
+ "nearestPriorStrategy": "template-family-atomic-units-closed-theme-assignment (48510276210-1) and question-signature-hamming-agglomeration (46128492209-1)",
+ "noveltyRationale": "Prior strategies used models to label/assign/score PRs or compute similarity; here the model emits executable regex predicates and TypeScript, not the model, decides membership by running them on the full corpus, so assignments are rule-explained and reproducible. Greedy set cover over model-written predicates differs from tag-canonicalization cover (48266547846-1), which covered over model-assigned tags per PR.",
+ "historyConsulted": [
+  "37680026048-1",
+  "38039912415-2",
+  "38126880290-1",
+  "40477786734-1",
+  "40661045982-1",
+  "45005503491-1",
+  "45361254701-1",
+  "45553032858-1",
+  "45581461634-1",
+  "45771811713-1",
+  "45970215617-1",
+  "46128492209-1",
+  "46245325031-1",
+  "46386695563-1",
+  "46612481419-1",
+  "46846850047-1",
+  "47071969616-1",
+  "47302690395-1",
+  "47501999428-1",
+  "47630851600-1",
+  "47785748257-1",
+  "48025133675-1",
+  "48266547846-1",
+  "48510276210-1",
+  "48750163722-1",
+  "48955411544-1",
+  "49090277814-1"
+ ],
+ "attempts": [
+  {
+   "attempt": 1,
+   "file": "/tmp/gh-aw/agent/pr-regex-rules.ts",
+   "source": "import { agent, s, workflow } from \"rig\";\nimport { readFileSync } from \"node:fs\";\n\ntype Pr = { number: number; title: string; body?: string };\ntype Rule = { id: string; pattern: string; field: \"title\" | \"any\" };\n\n// Agent role: synthesize executable regex rules that each capture one concern shared by several merged PRs.\nconst proposeRules = agent({\n  name: \"proposeRules\",\n  model: \"small\",\n  input: s.object({ view: s.string, lines: s.string }),\n  output: s.object({\n    rules: s.array(\n      s.object({\n        id: s.string,\n        pattern: s.string(\"JavaScript regex source, case-insensitive, max 80 chars, no nested quantifiers\"),\n        field: s.enum(\"title\", \"any\"),\n      }),\n    ),\n  }),\n  instructions:\n    \"Each line is 'number | text'. Propose 6-10 regex rules; each rule should match PRs sharing ONE specific concern (subsystem, bot family, kind of change) and should match at least 2 lines but under 40% of them. Prefer distinctive words or phrases over generic ones like fix/update/add. field=title tests only the title, field=any tests title plus body. Use short kebab-case ids. The view tells you what evidence the lines contain.\",\n});\n\n// Agent role: name one rule-derived cluster of merged PRs.\nconst nameCluster = agent({\n  name: \"nameCluster\",\n  model: \"small\",\n  input: s.object({ rules: s.string, members: s.string }),\n  output: s.object({ label: s.string, summary: s.string }),\n  instructions:\n    \"Each member line is 'number | title'. RULES are the regexes that grouped them. Return a thematic label (max 6 words) and a one-sentence summary grounded only in the members.\",\n});\n\nconst need = <T extends object>(v: T | null | undefined, what: string): T => {\n  if (v === null || v === undefined) throw new Error(`missing ${what}`);\n  return v;\n};\nconst clean = (t: string) => t.replace(/https?:\\/\\/\\S+/g, \" \").replace(/\\s+/g, \" \").trim();\n\n// Workflow role: let models write regex rules, evaluate them deterministically on the corpus, greedily cover PRs, then name clusters.\nexport default workflow({\n  meta: {\n    name: \"regex-rule-cover\",\n    description: \"Model-synthesized regex predicates, deterministic greedy coverage with residual synthesis rounds\",\n    phases: [\"Synthesize\", \"Cover\", \"Residual\", \"Name\", \"Validate\"],\n  },\n  body: async ({ call, phase }) => {\n    const started = Date.now();\n    const corpus = JSON.parse(readFileSync(\"/tmp/gh-aw/agent/merged-prs.json\", \"utf8\"));\n    const prs: Pr[] = [...corpus.prs].sort((a: Pr, b: Pr) => a.number - b.number);\n    const byNum = new Map(prs.map((p) => [p.number, p]));\n    const N = prs.length;\n    if (N < 4 || byNum.size !== N) throw new Error(\"bad corpus\");\n    let calls = 0;\n    const text = (p: Pr, field: \"title\" | \"any\") => (field === \"title\" ? p.title : `${p.title}\\n${clean(p.body ?? \"\")}`);\n    const lines = (list: Pr[], f: (p: Pr) => string) => list.map((p) => `${p.number} | ${f(p)}`).join(\"\\n\");\n\n    const compile = (r: Rule): RegExp | null => {\n      if (!r.id.trim() || r.pattern.length === 0 || r.pattern.length > 80 || /\\([^)]*[+*][^)]*\\)[+*{]/.test(r.pattern)) return null;\n      try {\n        return new RegExp(r.pattern, \"i\");\n      } catch {\n        return null;\n      }\n    };\n    const pool: Rule[] = [];\n    const addRules = (rules: Rule[] | undefined, tag: string) =>\n      (rules ?? []).forEach((r, i) => pool.push({ ...r, id: `${tag}-${i}-${r.id.trim().slice(0, 30)}` }));\n\n    phase(\"Synthesize\");\n    calls += 3;\n    const views = [\n      { view: \"titles only\", f: (p: Pr) => p.title.slice(0, 140) },\n      { view: \"title plus 250-char body excerpt\", f: (p: Pr) => `${p.title.slice(0, 120)} :: ${clean(p.body ?? \"\").slice(0, 250)}` },\n      { view: \"title plus 250-char body excerpt, reverse order\", f: (p: Pr) => `${p.title.slice(0, 120)} :: ${clean(p.body ?? \"\").slice(0, 250)}` },\n    ];\n    const first = await Promise.all(\n      views.map((v, k) => call(proposeRules, { view: v.view, lines: lines(k === 2 ? [...prs].reverse() : prs, v.f) }, { label: `propose${k}` })),\n    );\n    first.forEach((r, k) => addRules(need(r, `proposal ${k}`).rules as Rule[], `r${k}`));\n\n    const uncovered = new Set(prs.map((p) => p.number));\n    const clusters: { id: string; rules: string[]; prs: number[] }[] = [];\n    const cover = () => {\n      const compiled = pool.map((r) => ({ r, re: compile(r) })).filter((x): x is { r: Rule; re: RegExp } => x.re !== null);\n      const used = new Set(clusters.flatMap((c) => c.rules));\n      for (;;) {\n        let best: { r: Rule; hits: number[] } | null = null;\n        for (const { r, re } of compiled) {\n          if (used.has(r.id)) continue;\n          const hits = prs.filter((p) => uncovered.has(p.number) && re.test(text(p, r.field))).map((p) => p.number);\n          if (hits.length < 2 || hits.length > N * 0.4) continue;\n          if (!best || hits.length > best.hits.length || (hits.length === best.hits.length && r.id < best.r.id)) best = { r, hits };\n        }\n        if (!best || clusters.length >= 14) return;\n        used.add(best.r.id);\n        best.hits.forEach((n) => uncovered.delete(n));\n        clusters.push({ id: `c-${best.hits[0]}`, rules: [`${best.r.field}:/${best.r.pattern}/i`], prs: best.hits });\n      }\n    };\n    phase(\"Cover\");\n    cover();\n\n    phase(\"Residual\");\n    for (let round = 0; round < 2 && uncovered.size >= 4 && clusters.length < 14 && Date.now() - started < 15 * 60_000; round++) {\n      calls++;\n      const left = prs.filter((p) => uncovered.has(p.number));\n      const r = need(\n        await call(proposeRules, { view: \"uncovered leftovers: title plus 250-char body excerpt\", lines: lines(left, views[1].f) }, { label: `residual${round}` }),\n        `residual ${round}`,\n      );\n      addRules(r.rules as Rule[], `x${round}`);\n      cover();\n    }\n\n    phase(\"Name\");\n    const named: { label: string; summary: string }[] = [];\n    for (let g = 0; g < clusters.length; g += 3) {\n      const out = await Promise.all(\n        clusters.slice(g, g + 3).map((c, k) => {\n          calls++;\n          return call(nameCluster, { rules: c.rules.join(\"; \"), members: lines(c.prs.map((n) => byNum.get(n)!), (p) => p.title.slice(0, 120)) }, { label: `name${g + k}` });\n        }),\n      );\n      out.forEach((r, k) => named.push(need(r, `name ${g + k}`)));\n    }\n    const final = clusters.map((c, i) => {\n      if (!named[i].label.trim() || !named[i].summary.trim()) throw new Error(\"empty label or summary\");\n      return { id: c.id, label: named[i].label.trim(), summary: named[i].summary.trim(), rules: c.rules, prs: [...c.prs].sort((a, b) => a - b), size: c.prs.length };\n    });\n    final.sort((x, y) => y.size - x.size || x.id.localeCompare(y.id));\n    const unclassified = [...uncovered].sort((a, b) => a - b).map((pr) => ({ pr, reason: \"No synthesized regex rule matched it together with another uncovered PR (size 2..40% of corpus)\" }));\n\n    phase(\"Validate\");\n    const seen = new Set<number>();\n    for (const n of [...final.flatMap((c) => c.prs), ...unclassified.map((u) => u.pr)]) {\n      if (!byNum.has(n) || seen.has(n)) throw new Error(`invalid or duplicate PR ${n}`);\n      seen.add(n);\n    }\n    if (seen.size !== N) throw new Error(\"incomplete coverage\");\n    if (new Set(final.map((c) => c.id)).size !== final.length || final.some((c) => c.size < 1)) throw new Error(\"bad cluster ids\");\n    if (calls > 40 || Date.now() - started > 20 * 60_000) throw new Error(\"budget exceeded\");\n\n    return {\n      repository: corpus.repository,\n      window: corpus.window,\n      strategy: \"Model-synthesized executable regex predicates evaluated deterministically on all PR text, greedy max-coverage selection, residual synthesis rounds on uncovered PRs, one naming call per cluster\",\n      totalPrs: N,\n      modelCalls: calls,\n      clusters: final,\n      topThree: final.slice(0, 3).map((c) => c.id),\n      unclassified,\n    };\n  },\n});\n",
+   "sha256": "29d1881abfbc0543b28aa4803b2105b49accb780f325ec980371110ff12ba147",
+   "lint": "passed",
+   "typecheck": "failed first (TS7060 generic arrow <T> in .ts); fixed to <T extends object> before execution, then passed",
+   "execution": "succeeded (run_rig, 15 model calls)",
+   "errors": [
+    "TS7060: generic arrow syntax reserved; repaired in-place before execution"
+   ]
+  }
+ ],
+ "finalStatus": "success",
+ "validation": "Independent node check passed: window equals corpus, 54/54 PRs covered exactly once, known numbers, unique ids, nonempty clusters, size ranking.",
+ "clusters": [
+  {
+   "id": "c-892",
+   "label": "Integration and fixture CI repairs",
+   "summary": "These items cover requiring, documenting and fixing provider integration coverage in CI (Copilot, Gemini, Pi, Codex), including credentials, model updates and fixture permission or execution issues.",
+   "rules": [
+    "title:/integration|fixture/i"
+   ],
+   "prs": [
+    892,
+    894,
+    910,
+    915,
+    933,
+    938,
+    940,
+    950,
+    977
+   ],
+   "size": 9
+  },
+  {
+   "id": "c-927",
+   "label": "Claude dynamic-workflow compatibility for rig",
+   "summary": "All nine members (#927, #941, #955, #965, #973, #981, #990, #1012, #1054) share the same title, \"[rig-claude] Improve Claude dynamic-workflow compatibility for rig\".",
+   "rules": [
+    "title:/^\\[rig-claude\\]/i"
+   ],
+   "prs": [
+    927,
+    941,
+    955,
+    965,
+    973,
+    981,
+    990,
+    1012,
+    1054
+   ],
+   "size": 9
+  },
+  {
+   "id": "c-734",
+   "label": "Rig sample additions",
+   "summary": "Recurring automated [rig-tasks] items from late October to early December 2026, each adding between 3 and 6 new rig samples.",
+   "rules": [
+    "title:/^\\[rig-tasks\\]/i"
+   ],
+   "prs": [
+    734,
+    926,
+    945,
+    954,
+    964,
+    1014
+   ],
+   "size": 6
+  },
+  {
+   "id": "c-886",
+   "label": "Agent runtime and workflow maintenance",
+   "summary": "These PRs cover refreshing agent runtimes with 1ES support, fixing release preflight and sample runner issues, adding an Actions repair workflow, and updating schema, workflow and structured-output engine guidance.",
+   "rules": [
+    "any:/Copilot|Codex|Gemini|Anthropic|\\bPi\\b|DeepSeek/i"
+   ],
+   "prs": [
+    886,
+    931,
+    932,
+    934,
+    949,
+    993
+   ],
+   "size": 6
+  },
+  {
+   "id": "c-914",
+   "label": "Benchmark and PR Clusters Workflow Fixes",
+   "summary": "These items cover dependency setup, runner exposure, and reliability fixes for the decomposition benchmark, task-generator, and Monthly PR Clusters workflows.",
+   "rules": [
+    "title:/decomposition benchmark|Monthly PR Clusters|task-generator/i"
+   ],
+   "prs": [
+    914,
+    917,
+    923,
+    924,
+    946,
+    947
+   ],
+   "size": 6
+  },
+  {
+   "id": "c-744",
+   "label": "rig.ts file-summary header updates",
+   "summary": "Four sequential [rig-header] PRs (#744, #906, #961, #998) each update the agentic file-summary header in rig.ts as it moves from one commit hash to the next.",
+   "rules": [
+    "title:/^\\[rig-header\\]/i"
+   ],
+   "prs": [
+    744,
+    906,
+    961,
+    998
+   ],
+   "size": 4
+  },
+  {
+   "id": "c-888",
+   "label": "Copilot SDK and CLI integration fixes",
+   "summary": "These items cover Copilot-related integration work: fixing CLI installation in agentic workflows, routing DeepSeek through native Responses, migrating to Copilot SDK v2 with gh-aw v1.4.0, and correcting SDK driver tool definitions.",
+   "rules": [
+    "title:/Copilot (SDK|CLI|route|credentials)/i"
+   ],
+   "prs": [
+    888,
+    890,
+    905,
+    916
+   ],
+   "size": 4
+  },
+  {
+   "id": "c-751",
+   "label": "Dependency version bumps",
+   "summary": "Automated dependency update PRs that bump package versions, including undici, fast-uri, and @vitest/mocker with vitest.",
+   "rules": [
+    "title:/^Bump /i"
+   ],
+   "prs": [
+    751,
+    754,
+    770
+   ],
+   "size": 3
+  },
+  {
+   "id": "c-935",
+   "label": "Action Failure Repair workflow fixes",
+   "summary": "These items are automated or related repairs from the Action Failure Repair workflow, covering a lint fix in resolveCopilotModel, pinning the Alpine image used by the workflow, and raising a typecheck test timeout for the extracted markdown sample.",
+   "rules": [
+    "title:/action[- ]failure[- ]repair/i"
+   ],
+   "prs": [
+    935,
+    948,
+    978
+   ],
+   "size": 3
+  },
+  {
+   "id": "c-1057",
+   "label": "Cracktro Rig talk deck",
+   "summary": "Both items cover creating the cracktro-style talk deck about Rig and its agentic workflows, then upgrading Cracktro and improving the deck's storytelling.",
+   "rules": [
+    "title:/cracktro|deck/i"
+   ],
+   "prs": [
+    1057,
+    1070
+   ],
+   "size": 2
+  },
+  {
+   "id": "c-891",
+   "label": "Model provider integration fixes",
+   "summary": "Both members concern provider-specific model integrations: covering the direct Anthropic SDK contract and fixing Pi judge reasoning effort for Copilot Responses.",
+   "rules": [
+    "title:/Sonnet|Codex|Gemini|DeepSeek|Anthropic|Pi\\b/i"
+   ],
+   "prs": [
+    891,
+    893
+   ],
+   "size": 2
+  }
+ ],
+ "unclassified": [],
+ "lessonsForNextRun": [
+  "Regex predicates mirror bot-title families well (rig-claude 9, rig-tasks 6, rig-header 4, Bump 3) and gave 0 unclassified PRs, but broad keyword rules (integration|fixture, any:Copilot|Codex...) merge heterogeneous repair PRs and cluster c-886 is loosely coherent.",
+  "Greedy cover picks by size so generic rules win early; consider penalizing body-wide rules or requiring precision review.",
+  "Only the heredoc-free path works: create tool for files, node on a .cjs for record building; the typecheck rejects <T> generic arrows in .ts.",
+  "No measured comparison with other strategies was made."
+ ]
+}
