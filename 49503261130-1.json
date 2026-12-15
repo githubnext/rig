@@ -1,0 +1,206 @@
+{
+ "repository": "githubnext/rig",
+ "window": {
+  "start": "2026-11-15T09:02:23.142Z",
+  "end": "2026-12-15T09:02:23.142Z"
+ },
+ "runId": "49503261130",
+ "runAttempt": "1",
+ "runUrl": "https://github.com/githubnext/rig/actions/runs/49503261130",
+ "strategy": "spectral-embedding-eigengap-kmeans",
+ "strategyDescription": "TypeScript builds char-4gram TF-IDF vectors (grams on >50% of PRs dropped), a symmetric 5-nearest-neighbour cosine affinity graph, the normalized adjacency D^-1/2 W D^-1/2, a full Jacobi eigendecomposition, picks k in 4..14 at the largest eigengap, row-normalizes the top-k eigenvector embedding and runs farthest-first-seeded k-means. Groups of 2+ get one naming/outlier-audit model call each (3 concurrent); singletons and flagged outliers (capped to a third) are unclassified. 7 model calls.",
+ "nearestPriorStrategy": "tfidf-average-linkage-clustering (40477786734-1) and normalized-compression-distance-dendrogram-gap-cut (49090277814-1)",
+ "noveltyRationale": "No prior run used spectral methods: no graph Laplacian eigendecomposition, no eigengap model selection and no k-means in an embedding space. Prior agglomerative runs merge pairwise by linkage on raw similarities; modularity runs optimise a graph null model. Here a kNN-sparsified affinity graph is embedded into its leading eigenvectors so global cluster structure, not local pairwise linkage, defines groups, with k chosen from the eigenvalue spectrum.",
+ "historyConsulted": [
+  "37680026048-1",
+  "38039912415-2",
+  "38126880290-1",
+  "40477786734-1",
+  "40661045982-1",
+  "45005503491-1",
+  "45361254701-1",
+  "45553032858-1",
+  "45581461634-1",
+  "45771811713-1",
+  "45970215617-1",
+  "46128492209-1",
+  "46245325031-1",
+  "46386695563-1",
+  "46612481419-1",
+  "46846850047-1",
+  "47071969616-1",
+  "47302690395-1",
+  "47501999428-1",
+  "47630851600-1",
+  "47785748257-1",
+  "48025133675-1",
+  "48266547846-1",
+  "48510276210-1",
+  "48750163722-1",
+  "48955411544-1",
+  "49090277814-1",
+  "49249859855-1"
+ ],
+ "attempts": [
+  {
+   "attempt": 1,
+   "file": "/tmp/gh-aw/agent/pr-spectral-clusters.ts",
+   "source": "import { agent, s, workflow } from \"rig\";\nimport { readFileSync } from \"node:fs\";\n\ntype Pr = { number: number; title: string; body?: string };\n\n// Agent role: name one spectrally derived cluster of merged PRs and flag members that do not belong.\nconst nameCluster = agent({\n  name: \"nameCluster\",\n  model: \"small\",\n  input: s.object({ members: s.string }),\n  output: s.object({\n    label: s.string,\n    summary: s.string,\n    outliers: s.array(s.object({ pr: s.int, reason: s.string })),\n  }),\n  instructions:\n    \"Each member line is 'number | title'. Return a short thematic label (max 6 words), a one-sentence summary grounded only in the members, and outliers: members whose concern clearly differs from the rest (usually none), each with a one-sentence reason. Only list numbers that appear in the members.\",\n});\n\nconst need = <T extends object>(v: T | null | undefined, what: string): T => {\n  if (v === null || v === undefined) throw new Error(`missing ${what}`);\n  return v;\n};\n\nconst text = (p: Pr): string =>\n  `${p.title} ${p.title} ${(p.body ?? \"\").replace(/https?:\\/\\/\\S+/g, \" \").replace(/<!--[\\s\\S]*?-->/g, \" \").replace(/[0-9a-f]{7,40}/g, \" \").slice(0, 600)}`\n    .toLowerCase()\n    .replace(/[^a-z0-9]+/g, \" \");\n\nconst grams = (t: string): Map<string, number> => {\n  const m = new Map<string, number>();\n  for (let i = 0; i + 4 <= t.length; i++) {\n    const g = t.slice(i, i + 4);\n    m.set(g, (m.get(g) ?? 0) + 1);\n  }\n  return m;\n};\n\n// Cyclic Jacobi eigen-decomposition of a symmetric matrix; returns eigenvalues descending with matching eigenvector rows.\nconst eigen = (M: number[][]): { vals: number[]; vecs: number[][] } => {\n  const n = M.length;\n  const A = M.map((r) => [...r]);\n  const V: number[][] = M.map((_, i) => M.map((__, j) => (i === j ? 1 : 0)));\n  for (let sweep = 0; sweep < 80; sweep++) {\n    let off = 0;\n    for (let i = 0; i < n; i++) for (let j = i + 1; j < n; j++) off += A[i][j] * A[i][j];\n    if (off < 1e-18) break;\n    for (let p = 0; p < n; p++) {\n      for (let q = p + 1; q < n; q++) {\n        if (Math.abs(A[p][q]) < 1e-14) continue;\n        const th = (A[q][q] - A[p][p]) / (2 * A[p][q]);\n        const t = Math.sign(th || 1) / (Math.abs(th) + Math.sqrt(th * th + 1));\n        const c = 1 / Math.sqrt(t * t + 1);\n        const sn = t * c;\n        for (let k = 0; k < n; k++) {\n          const akp = A[k][p];\n          const akq = A[k][q];\n          A[k][p] = c * akp - sn * akq;\n          A[k][q] = sn * akp + c * akq;\n        }\n        for (let k = 0; k < n; k++) {\n          const apk = A[p][k];\n          const aqk = A[q][k];\n          A[p][k] = c * apk - sn * aqk;\n          A[q][k] = sn * apk + c * aqk;\n        }\n        for (let k = 0; k < n; k++) {\n          const vkp = V[k][p];\n          const vkq = V[k][q];\n          V[k][p] = c * vkp - sn * vkq;\n          V[k][q] = sn * vkp + c * vkq;\n        }\n      }\n    }\n  }\n  const order = A.map((_, i) => i).sort((a, b) => A[b][b] - A[a][a] || a - b);\n  return { vals: order.map((i) => A[i][i]), vecs: order.map((i) => V.map((row) => row[i])) };\n};\n\n// Workflow role: cluster PRs by spectral embedding of a sparsified char-gram similarity graph, then have a model name and audit each cluster.\nexport default workflow({\n  meta: {\n    name: \"spectral-clusters\",\n    description: \"kNN char-gram affinity, normalized-Laplacian spectral embedding, eigengap k, k-means, per-cluster review\",\n    phases: [\"Affinity\", \"Spectral\", \"Review\", \"Validate\"],\n  },\n  body: async ({ call, phase }) => {\n    const started = Date.now();\n    const corpus = JSON.parse(readFileSync(\"/tmp/gh-aw/agent/merged-prs.json\", \"utf8\"));\n    const prs: Pr[] = [...corpus.prs].sort((a: Pr, b: Pr) => a.number - b.number);\n    const byNum = new Map(prs.map((p) => [p.number, p]));\n    const N = prs.length;\n    if (N < 6 || byNum.size !== N) throw new Error(\"bad corpus\");\n    let calls = 0;\n\n    phase(\"Affinity\");\n    const G = prs.map((p) => grams(text(p)));\n    const df = new Map<string, number>();\n    G.forEach((g) => g.forEach((_, k) => df.set(k, (df.get(k) ?? 0) + 1)));\n    const vecs = G.map((g) => {\n      const v = new Map<string, number>();\n      g.forEach((c, k) => {\n        const d = df.get(k) ?? 1;\n        if (d <= N * 0.5) v.set(k, (1 + Math.log(c)) * Math.log(1 + N / d));\n      });\n      const nrm = Math.sqrt([...v.values()].reduce((a, x) => a + x * x, 0)) || 1;\n      v.forEach((x, k) => v.set(k, x / nrm));\n      return v;\n    });\n    const sim = (a: Map<string, number>, b: Map<string, number>): number => {\n      let d = 0;\n      a.forEach((x, k) => (d += x * (b.get(k) ?? 0)));\n      return d;\n    };\n    const S = prs.map((_, i) => prs.map((__, j) => (i === j ? 0 : sim(vecs[i], vecs[j]))));\n    const KNN = 5;\n    const W = prs.map(() => prs.map(() => 0));\n    for (let i = 0; i < N; i++) {\n      const nb = S[i].map((x, j) => ({ x, j })).filter((o) => o.j !== i).sort((a, b) => b.x - a.x || a.j - b.j).slice(0, KNN);\n      for (const o of nb) {\n        W[i][o.j] = Math.max(W[i][o.j], o.x);\n        W[o.j][i] = Math.max(W[o.j][i], o.x);\n      }\n    }\n\n    phase(\"Spectral\");\n    const deg = W.map((r) => r.reduce((a, x) => a + x, 0) + 1e-9);\n    const L = W.map((r, i) => r.map((x, j) => x / Math.sqrt(deg[i] * deg[j])));\n    const { vals, vecs: ev } = eigen(L);\n    const KMIN = 4;\n    const KMAX = Math.min(14, N - 2);\n    let bestK = KMIN;\n    let bestGap = -1;\n    for (let k = KMIN; k <= KMAX; k++) {\n      const gap = vals[k - 1] - vals[k];\n      if (gap > bestGap + 1e-12) {\n        bestGap = gap;\n        bestK = k;\n      }\n    }\n    const X = prs.map((_, i) => {\n      const row = ev.slice(0, bestK).map((e) => e[i]);\n      const nrm = Math.sqrt(row.reduce((a, x) => a + x * x, 0)) || 1;\n      return row.map((x) => x / nrm);\n    });\n    const dist = (a: number[], b: number[]): number => a.reduce((t, x, i) => t + (x - b[i]) * (x - b[i]), 0);\n    const centers: number[][] = [X[0]];\n    while (centers.length < bestK) {\n      let far = 0;\n      let fd = -1;\n      X.forEach((x, i) => {\n        const d = Math.min(...centers.map((c) => dist(x, c)));\n        if (d > fd + 1e-12) {\n          fd = d;\n          far = i;\n        }\n      });\n      centers.push(X[far]);\n    }\n    let assign: number[] = X.map(() => 0);\n    for (let it = 0; it < 100; it++) {\n      const next = X.map((x) => {\n        let b = 0;\n        centers.forEach((c, ci) => {\n          if (dist(x, c) < dist(x, centers[b]) - 1e-12) b = ci;\n        });\n        return b;\n      });\n      const same = next.every((v, i) => v === assign[i]);\n      assign = next;\n      centers.forEach((_, ci) => {\n        const mem = X.filter((__, i) => assign[i] === ci);\n        if (mem.length) centers[ci] = X[0].map((___, d) => mem.reduce((a, r) => a + r[d], 0) / mem.length);\n      });\n      if (same && it > 0) break;\n    }\n    const groups = new Map<number, number[]>();\n    assign.forEach((c, i) => groups.set(c, [...(groups.get(c) ?? []), i]));\n    const multi = [...groups.values()].filter((g) => g.length >= 2);\n    const unclassified: { pr: number; reason: string }[] = [...groups.values()]\n      .filter((g) => g.length === 1)\n      .map((g) => ({ pr: prs[g[0]].number, reason: \"Alone in its k-means cell of the spectral embedding\" }));\n    if (multi.length > 38) throw new Error(\"call budget exceeded\");\n\n    phase(\"Review\");\n    const reviews: { label: string; summary: string; outliers: { pr: number; reason: string }[] }[] = [];\n    for (let g = 0; g < multi.length; g += 3) {\n      if (Date.now() - started > 18 * 60_000) throw new Error(\"time budget exceeded\");\n      const out = await Promise.all(\n        multi.slice(g, g + 3).map((idx, k) => {\n          calls++;\n          const members = [...idx].sort((a, b) => a - b).map((i) => `${prs[i].number} | ${prs[i].title.slice(0, 120)}`).join(\"\\n\");\n          return call(nameCluster, { members }, { label: `name${g + k}` });\n        }),\n      );\n      out.forEach((r, k) => reviews.push(need(r, `review ${g + k}`)));\n    }\n\n    const clusters: { id: string; label: string; summary: string; prs: number[]; size: number }[] = [];\n    multi.forEach((idx, k) => {\n      const r = reviews[k];\n      if (!r.label.trim() || !r.summary.trim()) throw new Error(\"empty label or summary\");\n      const members = new Set(idx.map((i) => prs[i].number));\n      const dropped = new Set<number>();\n      for (const o of r.outliers) {\n        if (!members.has(o.pr) || !o.reason.trim()) throw new Error(`bad outlier ${o.pr}`);\n        if (dropped.size < Math.floor(members.size / 3) && members.size - dropped.size > 2 && !dropped.has(o.pr)) {\n          dropped.add(o.pr);\n          unclassified.push({ pr: o.pr, reason: `Review flagged outlier: ${o.reason.trim()}` });\n        }\n      }\n      const kept = [...members].filter((n) => !dropped.has(n)).sort((a, b) => a - b);\n      clusters.push({ id: `c-${kept[0]}`, label: r.label.trim(), summary: r.summary.trim(), prs: kept, size: kept.length });\n    });\n    clusters.sort((x, y) => y.size - x.size || x.id.localeCompare(y.id));\n    unclassified.sort((a, b) => a.pr - b.pr);\n\n    phase(\"Validate\");\n    const seen = new Set<number>();\n    for (const n of [...clusters.flatMap((c) => c.prs), ...unclassified.map((u) => u.pr)]) {\n      if (!byNum.has(n) || seen.has(n)) throw new Error(`invalid or duplicate PR ${n}`);\n      seen.add(n);\n    }\n    if (seen.size !== N) throw new Error(\"incomplete coverage\");\n    if (new Set(clusters.map((c) => c.id)).size !== clusters.length) throw new Error(\"duplicate cluster id\");\n    if (calls > 40) throw new Error(\"call budget exceeded\");\n\n    return {\n      repository: corpus.repository,\n      window: corpus.window,\n      strategy: \"Spectral clustering: kNN-sparsified char-4gram TF-IDF affinity, normalized-Laplacian eigendecomposition (Jacobi), eigengap-chosen k, row-normalized embedding k-means, one model review per cluster\",\n      totalPrs: N,\n      chosenK: bestK,\n      eigengap: bestGap,\n      modelCalls: calls,\n      clusters,\n      topThree: clusters.slice(0, 3).map((c) => c.id),\n      unclassified,\n    };\n  },\n});\n",
+   "sha256": "fdc7893319acc8f313473f53093234ba6b8a24d04959a1e759de84cdc7a9774e",
+   "lint": "passed",
+   "typecheck": "failed first (TS2322: identity matrix inferred as 1|0 literal type); fixed in place with a number[][] annotation before execution, then passed. This is source version 2; the pre-fix version was never executed",
+   "execution": "succeeded (run_rig, 7 model calls)",
+   "errors": [
+    "TS2322 on matrix V in eigen(); repaired before execution by annotating V as number[][]"
+   ]
+  }
+ ],
+ "finalStatus": "success",
+ "validation": "Independent node check passed: window equals corpus, 54/54 PRs covered exactly once (46 classified, 8 unclassified), known numbers, unique ids, nonempty clusters, size ranking with id tiebreak, topThree matches ranking.",
+ "totalPrs": 54,
+ "chosenK": 7,
+ "clusters": [
+  {
+   "id": "c-886",
+   "label": "Copilot runtime and integration fixes",
+   "summary": "These PRs update and fix Copilot-related runtimes, SDK migration, credentials, model routing, and integration workflows for Pi, DeepSeek, and Gemini.",
+   "prs": [
+    886,
+    888,
+    890,
+    893,
+    905,
+    910,
+    915,
+    916,
+    940
+   ],
+   "size": 9
+  },
+  {
+   "id": "c-927",
+   "label": "Claude dynamic-workflow compatibility for rig",
+   "summary": "Nine of the ten PRs share the title \"[rig-claude] Improve Claude dynamic-workflow compatibility for rig\", and the remaining one covers the direct Anthropic SDK contract.",
+   "prs": [
+    927,
+    941,
+    955,
+    965,
+    973,
+    981,
+    990,
+    1012,
+    1054
+   ],
+   "size": 9
+  },
+  {
+   "id": "c-914",
+   "label": "Fixing Rig workflow and sample runtime failures",
+   "summary": "These PRs fix dependency setup, runner exposure, subprocess handling and execution problems in Rig's benchmark, sampler, fixture and Monthly PR Clusters workflows.",
+   "prs": [
+    914,
+    917,
+    923,
+    924,
+    932,
+    946,
+    947,
+    977
+   ],
+   "size": 8
+  },
+  {
+   "id": "c-892",
+   "label": "CI and action-failure repair workflows",
+   "summary": "Most members concern CI coverage, integration sample model updates, and the automated action-failure repair workflow and its fixes, while two add or improve a Rig talk deck.",
+   "prs": [
+    892,
+    933,
+    934,
+    935,
+    938,
+    948,
+    978
+   ],
+   "size": 7
+  },
+  {
+   "id": "c-734",
+   "label": "Rig task sample additions",
+   "summary": "All members are automated [rig-tasks] PRs that add batches of rig samples on different dates between 2026-10-27 and 2026-12-01.",
+   "prs": [
+    734,
+    926,
+    945,
+    954,
+    964,
+    1014
+   ],
+   "size": 6
+  },
+  {
+   "id": "c-744",
+   "label": "rig.ts agentic header updates",
+   "summary": "Most members are automated updates of the rig.ts agentic file-summary header across successive commit ranges, with one PR about schema and workflow guidance.",
+   "prs": [
+    744,
+    906,
+    961,
+    998
+   ],
+   "size": 4
+  },
+  {
+   "id": "c-751",
+   "label": "Dependency version bumps",
+   "summary": "All three PRs are routine dependency updates: undici, fast-uri, and @vitest/mocker with vitest.",
+   "prs": [
+    751,
+    754,
+    770
+   ],
+   "size": 3
+  }
+ ],
+ "unclassified": [
+  {
+   "pr": 891,
+   "reason": "Review flagged outlier: It covers the direct Anthropic SDK contract rather than the repeated rig-claude dynamic-workflow compatibility work."
+  },
+  {
+   "pr": 894,
+   "reason": "Review flagged outlier: It only documents Gemini integration credential setup, rather than changing Copilot runtime or workflow behavior."
+  },
+  {
+   "pr": 931,
+   "reason": "Review flagged outlier: It concerns a release preflight failure caused by an unread launcher pipe, which is not a sample, benchmark or workflow dependency issue."
+  },
+  {
+   "pr": 949,
+   "reason": "Review flagged outlier: It improves schema and workflow guidance rather than updating the rig.ts file-summary header."
+  },
+  {
+   "pr": 950,
+   "reason": "Review flagged outlier: It fixes temporary-directory permissions in a Codex fixture, which is unrelated to dependency preparation or runner execution."
+  },
+  {
+   "pr": 993,
+   "reason": "Review flagged outlier: It updates native structured-output support and engine capability guidance, which differs from the workflow and integration fixes."
+  },
+  {
+   "pr": 1057,
+   "reason": "Review flagged outlier: Adds a cracktro talk deck about Rig, unrelated to CI or repair work."
+  },
+  {
+   "pr": 1070,
+   "reason": "Review flagged outlier: Upgrades Cracktro and the deck's storytelling, which is presentation content rather than CI or repair work."
+  }
+ ],
+ "lessonsForNextRun": [
+  "Spectral embedding with eigengap k=7 kept bot families intact (9 rig-claude, 6 rig-tasks, 4 rig-header, 3 Bump) but, like other lexical methods, split CI/integration repair PRs across several mixed clusters (c-886, c-914, c-892).",
+  "Review outlier audit moved 8 PRs to unclassified, including all cracktro deck PRs and several runtime/docs PRs; the one-third cap may be too strict for generic mixed clusters.",
+  "Lint and run.ts --typecheck work via bash with node directly; typecheck rejects inferred literal 0/1 matrices, annotate number[][].",
+  "No measured comparison with other strategies was made."
+ ]
+}
