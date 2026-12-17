@@ -1,0 +1,204 @@
+{
+ "repository": "githubnext/rig",
+ "window": {
+  "start": "2026-11-17T09:02:01.762Z",
+  "end": "2026-12-17T09:02:01.762Z"
+ },
+ "runId": "50015897394",
+ "runAttempt": "1",
+ "runUrl": "https://github.com/githubnext/rig/actions/runs/50015897394",
+ "strategy": "affinity-propagation-exemplar-message-passing",
+ "strategyDescription": "TypeScript builds sublinear TF-IDF cosine similarity (title x2 plus 500-char cleaned body), then runs affinity propagation (damped responsibility/availability message passing, 200 iterations) at six preference quantiles of the similarity distribution and keeps the run whose exemplar count is closest to 9 within 5..16. Each PR joins its most similar exemplar; singleton groups are unclassified; one model call per cluster names it. 12 model calls.",
+ "nearestPriorStrategy": "seed-and-assign-exemplar-clustering (45970215617-1) and nmf-topic-model-dominant-topic-assignment (49759183937-1)",
+ "noveltyRationale": "The exemplar-seed run picked 8 seeds by farthest-first and had models assign PRs to them; here exemplars emerge from message passing over the full similarity matrix (no preset k, no model assignment), and the number of clusters is controlled by the preference parameter scan. Unlike NMF/spectral/agglomerative runs, clusters are centered on real PRs that compete via responsibilities and availabilities; model only names.",
+ "historyConsulted": [
+  "all 30 records: strategy descriptions and final statuses via grep",
+  "full sources/lessons read: 49759183937-1, 49503261130-1, 49249859855-1, 49090277814-1, 48955411544-1"
+ ],
+ "attempts": [
+  {
+   "attempt": 1,
+   "file": "/tmp/gh-aw/agent/pr-affinity-propagation.ts",
+   "source": "import { agent, s, workflow } from \"rig\";\nimport { readFileSync } from \"node:fs\";\n\ntype Pr = { number: number; title: string; body?: string };\n\n// Agent role: name one affinity-propagation cluster of merged PRs from its exemplar and members.\nconst nameCluster = agent({\n  name: \"nameCluster\",\n  model: \"small\",\n  input: s.object({ exemplar: s.string, members: s.string }),\n  output: s.object({ label: s.string, summary: s.string }),\n  instructions:\n    \"Each member line is 'number | title'. EXEMPLAR is the most representative member. Return a short thematic label (max 6 words) and a one-sentence summary grounded only in the members.\",\n});\n\nconst STOP = new Set(\"the a an and or of to in for on with from by is are was be this that it as at we not no into via new use used using add added adds update updates updated pr generated https github com run runs summary\".split(\" \"));\n\nconst tokens = (p: Pr): string[] => {\n  const body = (p.body ?? \"\").replace(/<!--[\\s\\S]*?-->/g, \" \").replace(/https?:\\/\\/\\S+/g, \" \").replace(/[0-9a-f]{7,40}/g, \" \").slice(0, 500);\n  return `${p.title} ${p.title} ${body}`\n    .toLowerCase()\n    .split(/[^a-z0-9]+/)\n    .filter((t) => t.length > 2 && !STOP.has(t));\n};\n\ntype Ap = { exemplars: number[]; assign: number[] };\n\n// Affinity propagation with damped responsibility/availability message passing.\nconst propagate = (S: number[][], pref: number): Ap => {\n  const n = S.length;\n  const M = S.map((r, i) => r.map((x, j) => (i === j ? pref : x)));\n  const R: number[][] = M.map((r) => r.map(() => 0));\n  const A: number[][] = M.map((r) => r.map(() => 0));\n  const lam = 0.7;\n  for (let it = 0; it < 200; it++) {\n    for (let i = 0; i < n; i++) {\n      for (let k = 0; k < n; k++) {\n        let mx = -Infinity;\n        for (let j = 0; j < n; j++) if (j !== k) mx = Math.max(mx, A[i][j] + M[i][j]);\n        R[i][k] = lam * R[i][k] + (1 - lam) * (M[i][k] - mx);\n      }\n    }\n    for (let k = 0; k < n; k++) {\n      let pos = 0;\n      for (let i = 0; i < n; i++) if (i !== k) pos += Math.max(0, R[i][k]);\n      for (let i = 0; i < n; i++) {\n        const v = i === k ? pos : Math.min(0, R[k][k] + pos - Math.max(0, R[i][k]));\n        A[i][k] = lam * A[i][k] + (1 - lam) * v;\n      }\n    }\n  }\n  const exemplars: number[] = [];\n  for (let k = 0; k < n; k++) if (A[k][k] + R[k][k] > 0) exemplars.push(k);\n  const assign: number[] = [];\n  for (let i = 0; i < n; i++) {\n    let best = -1;\n    for (const e of exemplars) {\n      if (i === e) {\n        best = e;\n        break;\n      }\n      if (best < 0 || S[i][e] > S[i][best]) best = e;\n    }\n    assign.push(best);\n  }\n  return { exemplars, assign };\n};\n\n// Workflow role: cluster PRs by affinity propagation over TF-IDF cosine similarity with a preference scan, then name clusters.\nexport default workflow({\n  meta: {\n    name: \"affinity-propagation\",\n    description: \"TF-IDF cosine similarity, affinity propagation exemplar selection with preference scan, one naming call per cluster\",\n    phases: [\"Similarity\", \"Propagate\", \"Name\", \"Validate\"],\n  },\n  body: async ({ call, phase }) => {\n    const started = Date.now();\n    const corpus = JSON.parse(readFileSync(\"/tmp/gh-aw/agent/merged-prs.json\", \"utf8\"));\n    const prs: Pr[] = [...corpus.prs].sort((a: Pr, b: Pr) => a.number - b.number);\n    const N = prs.length;\n    const byNum = new Map(prs.map((p) => [p.number, p]));\n    if (N < 6 || byNum.size !== N) throw new Error(\"bad corpus\");\n    let calls = 0;\n\n    phase(\"Similarity\");\n    const toks = prs.map(tokens);\n    const df = new Map<string, number>();\n    toks.forEach((t) => new Set(t).forEach((x) => df.set(x, (df.get(x) ?? 0) + 1)));\n    const vecs = toks.map((t) => {\n      const tf = new Map<string, number>();\n      t.forEach((x) => tf.set(x, (tf.get(x) ?? 0) + 1));\n      const v = new Map<string, number>();\n      tf.forEach((c, k) => {\n        const d = df.get(k) ?? 1;\n        if (d >= 2 && d <= N * 0.4) v.set(k, (1 + Math.log(c)) * Math.log(1 + N / d));\n      });\n      const nrm = Math.sqrt([...v.values()].reduce((a, x) => a + x * x, 0)) || 1;\n      v.forEach((x, k) => v.set(k, x / nrm));\n      return v;\n    });\n    const S = prs.map((_, i) =>\n      prs.map((__, j) => {\n        let d = 0;\n        vecs[i].forEach((x, k) => {\n          d += x * (vecs[j].get(k) ?? 0);\n        });\n        return i === j ? 0 : d;\n      }),\n    );\n    const sims = S.flatMap((r, i) => r.filter((_, j) => j !== i)).sort((a, b) => a - b);\n    const quant = (q: number): number => sims[Math.min(sims.length - 1, Math.floor(q * sims.length))];\n\n    phase(\"Propagate\");\n    let chosen: Ap | null = null;\n    let chosenQ = 0;\n    let bestDist = Infinity;\n    for (const q of [0.5, 0.7, 0.85, 0.93, 0.97, 0.99]) {\n      const r = propagate(S, quant(q));\n      const k = r.exemplars.length;\n      const dist = k < 5 || k > 16 ? Infinity + k : Math.abs(k - 9);\n      if (k >= 1 && (chosen === null || dist < bestDist)) {\n        chosen = r;\n        chosenQ = q;\n        bestDist = dist;\n      }\n    }\n    if (!chosen || chosen.exemplars.length < 2) throw new Error(\"affinity propagation found too few exemplars\");\n    const groups = new Map<number, number[]>();\n    chosen.assign.forEach((e, i) => groups.set(e, [...(groups.get(e) ?? []), i]));\n    const multi = [...groups.entries()].filter(([, g]) => g.length >= 2);\n    const unclassified: { pr: number; reason: string }[] = [...groups.values()]\n      .filter((g) => g.length === 1)\n      .map((g) => ({ pr: prs[g[0]].number, reason: \"Sole member of its own affinity-propagation exemplar group\" }));\n    if (multi.length > 38) throw new Error(\"call budget exceeded\");\n\n    phase(\"Name\");\n    const names: { label: string; summary: string }[] = [];\n    for (let g = 0; g < multi.length; g += 3) {\n      if (Date.now() - started > 18 * 60_000) throw new Error(\"time budget exceeded\");\n      const out = await Promise.all(\n        multi.slice(g, g + 3).map(([e, idx], k) => {\n          calls++;\n          const members = idx.map((i) => `${prs[i].number} | ${prs[i].title.slice(0, 120)}`).join(\"\\n\");\n          return call(nameCluster, { exemplar: `${prs[e].number} | ${prs[e].title.slice(0, 120)}`, members }, { label: `name${g + k}` });\n        }),\n      );\n      out.forEach((r, k) => {\n        if (!r || !r.label.trim() || !r.summary.trim()) throw new Error(`bad naming response ${g + k}`);\n        names.push({ label: r.label.trim(), summary: r.summary.trim() });\n      });\n    }\n    const clusters = multi.map(([e, idx], q) => {\n      const members = idx.map((i) => prs[i].number).sort((a, b) => a - b);\n      return { id: `ap-${prs[e].number}`, label: names[q].label, summary: names[q].summary, exemplar: prs[e].number, prs: members, size: members.length };\n    });\n    clusters.sort((x, y) => y.size - x.size || x.id.localeCompare(y.id));\n    unclassified.sort((a, b) => a.pr - b.pr);\n\n    phase(\"Validate\");\n    const seen = new Set<number>();\n    for (const n of [...clusters.flatMap((c) => c.prs), ...unclassified.map((u) => u.pr)]) {\n      if (!byNum.has(n) || seen.has(n)) throw new Error(`invalid or duplicate PR ${n}`);\n      seen.add(n);\n    }\n    if (seen.size !== N) throw new Error(\"incomplete coverage\");\n    if (new Set(clusters.map((c) => c.id)).size !== clusters.length) throw new Error(\"duplicate cluster id\");\n    if (calls > 40) throw new Error(\"call budget exceeded\");\n\n    return {\n      repository: corpus.repository,\n      window: corpus.window,\n      strategy: \"Affinity propagation: TF-IDF cosine similarity matrix, message-passing exemplar selection with preference scanned over similarity quantiles (target about 9 exemplars), nearest-exemplar assignment, one naming call per cluster\",\n      totalPrs: N,\n      preferenceQuantile: chosenQ,\n      exemplarCount: chosen.exemplars.length,\n      modelCalls: calls,\n      clusters,\n      topThree: clusters.slice(0, 3).map((c) => c.id),\n      unclassified,\n    };\n  },\n});\n",
+   "sha256": "a278674aa207f63dd6f48b9914c4df0bc47ec416f1d1853503202d293636f333",
+   "lint": "passed",
+   "typecheck": "passed",
+   "execution": "succeeded (run_rig, 12 model calls)",
+   "errors": []
+  }
+ ],
+ "finalStatus": "success",
+ "validation": "Independent node check passed: window equals corpus, 54/54 PRs covered exactly once, known numbers, unique ids, nonempty clusters, size ranking with id tiebreak, topThree matches.",
+ "totalPrs": 54,
+ "clusters": [
+  {
+   "id": "ap-1054",
+   "label": "Claude dynamic-workflow compatibility improvements",
+   "summary": "All nine members share the same title, \"[rig-claude] Improve Claude dynamic-workflow compatibility for rig\", so they appear to be repeated automated items about making rig work better with Claude dynamic workflows.",
+   "exemplar": 1054,
+   "prs": [
+    927,
+    941,
+    955,
+    965,
+    973,
+    981,
+    990,
+    1012,
+    1054
+   ],
+   "size": 9
+  },
+  {
+   "id": "ap-945",
+   "label": "Automated rig sample additions",
+   "summary": "Recurring [rig-tasks] pull requests, dated from 2026-10-27 to 2026-12-01, each add between 3 and 6 new rig samples.",
+   "exemplar": 945,
+   "prs": [
+    734,
+    926,
+    945,
+    954,
+    964,
+    1014
+   ],
+   "size": 6
+  },
+  {
+   "id": "ap-977",
+   "label": "Fix sample and fixture execution failures",
+   "summary": "These changes fix runtime and setup failures in samples, fixtures, and integrations, including stdin execution, temporary-directory permissions, dependency installation before firewall startup, launcher pipe handling, and router-selected model results.",
+   "exemplar": 977,
+   "prs": [
+    914,
+    931,
+    932,
+    940,
+    950,
+    977
+   ],
+   "size": 6
+  },
+  {
+   "id": "ap-892",
+   "label": "Provider integration testing and CI workflows",
+   "summary": "These PRs cover provider integration work: testing the Anthropic SDK contract, requiring and fixing Copilot integration coverage in CI, documenting Gemini credential setup, and adding an agentic Actions repair workflow.",
+   "exemplar": 892,
+   "prs": [
+    891,
+    892,
+    894,
+    910,
+    934
+   ],
+   "size": 5
+  },
+  {
+   "id": "ap-938",
+   "label": "Action failure repair fixes",
+   "summary": "These PRs repair CI and workflow failures by updating the retired Sonnet model in live integration samples, fixing a lint error in resolveCopilotModel, pinning the Alpine image in the repair workflow, and raising a sample typecheck test timeout.",
+   "exemplar": 938,
+   "prs": [
+    933,
+    935,
+    938,
+    948,
+    978
+   ],
+   "size": 5
+  },
+  {
+   "id": "ap-890",
+   "label": "Copilot Responses routing and model configuration",
+   "summary": "These items adjust how Copilot's native Responses API is used across engines, covering DeepSeek routing, Pi judge reasoning effort, pinning Pi to a known-good model, and structured-output capability guidance.",
+   "exemplar": 890,
+   "prs": [
+    890,
+    893,
+    915,
+    993
+   ],
+   "size": 4
+  },
+  {
+   "id": "ap-998",
+   "label": "rig.ts header update PRs",
+   "summary": "A chain of four sequential [rig-header] PRs (744, 906, 961, 998) that each update the agentic file-summary header in rig.ts, moving from commit c00c90c through 9be671a, 5dd34d4 and 8097871 to d5f51c9.",
+   "exemplar": 998,
+   "prs": [
+    744,
+    906,
+    961,
+    998
+   ],
+   "size": 4
+  },
+  {
+   "id": "ap-1070",
+   "label": "Rig deck and workflow guidance improvements",
+   "summary": "The members cover improving Rig's schema and workflow guidance, plus adding and then upgrading the Cracktro talk deck that presents Rig and its agentic workflows.",
+   "exemplar": 1070,
+   "prs": [
+    949,
+    1057,
+    1070
+   ],
+   "size": 3
+  },
+  {
+   "id": "ap-770",
+   "label": "Dependency version bumps",
+   "summary": "These members are automated dependency updates that raise package versions: undici, fast-uri, and @vitest/mocker with vitest.",
+   "exemplar": 770,
+   "prs": [
+    751,
+    754,
+    770
+   ],
+   "size": 3
+  },
+  {
+   "id": "ap-886",
+   "label": "Agent runtime and SDK updates",
+   "summary": "These items update Rig's agent runtime tooling by adding Microsoft 1ES support, fixing Copilot CLI installation in agentic workflows, and migrating to Microsoft Copilot SDK v2 and gh-aw v1.4.0.",
+   "exemplar": 886,
+   "prs": [
+    886,
+    888,
+    905
+   ],
+   "size": 3
+  },
+  {
+   "id": "ap-923",
+   "label": "Rig runner fixes for Monthly PR Clusters",
+   "summary": "The members cover making Rig usable in the Monthly PR Clusters workflow: fixing Copilot SDK driver tool definitions (916), exposing a bounded Rig runner (923), and fixing staged Rig dependency resolution (947).",
+   "exemplar": 923,
+   "prs": [
+    916,
+    923,
+    947
+   ],
+   "size": 3
+  },
+  {
+   "id": "ap-924",
+   "label": "Decomposition benchmark reliability and setup",
+   "summary": "These items all concern the decomposition benchmark: preparing its dependencies and handling null task selection, mitigating incomplete runs, and clarifying its subprocess requirements.",
+   "exemplar": 924,
+   "prs": [
+    917,
+    924,
+    946
+   ],
+   "size": 3
+  }
+ ],
+ "unclassified": [],
+ "lessonsForNextRun": [
+  "Affinity propagation at the lowest preference quantile (0.5) produced 12 exemplars, all of 54 PRs placed, none unclassified; bot-title families stayed intact (9 rig-claude, 6 rig-tasks, 4 rig-header, 3 Bump).",
+  "Preference scan chose q=0.5 as nearest to 9 exemplars was never reachable at higher quantiles being worse; lower quantiles (0.1-0.4) were not scanned and may give fewer, larger clusters.",
+  "CI/integration repair PRs again split across several clusters (ap-977, ap-892, ap-938, ap-890); no outlier audit means some members (e.g. 916, 949) are loosely placed.",
+  "Bash allows single node commands only; use create tool for .cjs helpers. No measured comparison with other strategies was made."
+ ]
+}
