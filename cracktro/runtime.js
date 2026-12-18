@@ -6,12 +6,56 @@
   // this script's URL, readable only while it runs: lazily loaded engine files (pdf.js) sit beside it
   const RUNTIME_SRC = /** @type {HTMLScriptElement | null} */ (document.currentScript)?.src || "";
   // Release identity: the release bundle and the scaffold (from installer metadata) stamp this line; null is unversioned.
-  const RELEASE = /** @type {CracktroDeck.Release | null} */ ({"repo":"githubnext/cracktro","tag":"v0.2.0"}); // cracktro-release
+  const RELEASE = /** @type {CracktroDeck.Release | null} */ ({"repo":"githubnext/cracktro","tag":"v0.6.0"}); // cracktro-release
   // GitHub Pages serves every project site of an owner from one origin (owner.github.io/<repo>/), so saved viewer
   // preferences are keyed with the first path segment ("aw-skin@/repo/"); a deck at the site root keeps the bare name.
   // index.html's inline loader scripts (scaffold.mjs loaderBody, loaderAuto) apply the same rule.
   const STORE_SCOPE = /^\/([^/]+)\//.exec(globalThis.location?.pathname ?? "")?.[1];
   const storeKey = (/** @type {string} */ name) => (STORE_SCOPE ? `${name}@/${STORE_SCOPE}/` : name);
+  // Learner evidence is deliberately independent of presentation locks and tour progress.
+  function createLearning(/** @type {{ id: string, learning?: CracktroDeck.Learning }[]} */ slides, /** @type {Storage | null} */ storage, /** @type {string} */ key) {
+    const byId = new Map(slides.map(slide => [slide.id, slide.learning]));
+    const competencies = new Set(slides.flatMap(slide => [...(slide.learning?.teaches || []), ...(slide.learning?.assesses || [])]));
+    const enabled = slides.some(slide => slide.learning);
+    /** @type {CracktroDeck.LearnerState} */
+    let saved = { visited: [], completed: [], competencies: [] };
+    try {
+      const data = JSON.parse(storage?.getItem(key) || "null");
+      if (data && typeof data === "object") {
+        const valid = (value, accepts) => Array.isArray(value) ? [...new Set(value.filter(id => typeof id === "string" && accepts(id)))] : [];
+        saved = {
+          visited: valid(data.visited, id => byId.has(id)),
+          completed: valid(data.completed, id => !!byId.get(id)?.completion),
+          competencies: valid(data.competencies, id => competencies.has(id)),
+        };
+      }
+    } catch {}
+    const save = () => { try { storage?.setItem(key, JSON.stringify(saved)); } catch {} };
+    const add = (list, id) => { if (!list.includes(id)) { list.push(id); save(); } };
+    return {
+      visit: id => { if (enabled && byId.has(id)) add(saved.visited, id); },
+      state: () => ({ visited: [...saved.visited], completed: [...saved.completed], competencies: [...saved.competencies] }),
+      complete: (id, outcome) => {
+        const activity = byId.get(id);
+        if (!activity?.completion || activity.completion !== outcome) throw new Error(`CracktroDeck: invalid completion outcome for #${id}`);
+        add(saved.completed, id);
+      },
+      demonstrate: competency => {
+        if (!competencies.has(competency)) throw new Error(`CracktroDeck: unknown competency "${competency}"`);
+        add(saved.competencies, competency);
+      },
+      activities: competency => {
+        if (competency !== undefined && !competencies.has(competency)) throw new Error(`CracktroDeck: unknown competency "${competency}"`);
+        return slides.filter(slide => slide.learning && (competency === undefined || slide.learning.teaches?.includes(competency) || slide.learning.assesses?.includes(competency)))
+          .map(slide => {
+            const missing = (slide.learning?.requires || []).filter(id => !saved.competencies.includes(id));
+            const learning = { ...slide.learning };
+            for (const key of ["teaches", "assesses", "requires"]) if (learning[key]) learning[key] = [...learning[key]];
+            return { id: slide.id, learning, missing, ready: !missing.length };
+          });
+      },
+    };
+  }
   // ---------- diagnostics ----------
   // Namespaced logging through debug.js (window.CracktroDebug, beside runtime.js). Without ?debug=, localStorage
   // "debug" or window.DEBUG every logger is one shared no-op; with one, debug.js loads and the messages logged
@@ -97,8 +141,11 @@
   };
   const dbgNav = debugLog("cracktro:nav");
   const dbgPdf = debugLog("cracktro:pdf");
+  const dbgSpeech = debugLog("cracktro:speech");
   // ---------- helpers ----------
   const SVG_NS = "http://www.w3.org/2000/svg";
+  // Labels in these elements stay literal text even when they look like markup.
+  const SVG_TEXT_TAGS = new Set(["text", "tspan", "textPath", "title", "desc", "style", "script"]);
   /** @template {HTMLElement | SVGElement} T @param {T} el */
   const populateElement = (el, attrs, kids, svg = false) => {
     for (const [k, v] of Object.entries(attrs)) {
@@ -112,11 +159,14 @@
       else if (k === "textContent" || (!svg && k in el && k !== "class")) el[k] = v;
       else el.setAttribute(k, v);
     }
-    el.append(...kids.flat(Infinity).filter(k => k != null));
+    const children = kids.flat(Infinity).filter(k => k != null);
+    if (svg && !SVG_TEXT_TAGS.has(el.localName)) for (const k of children) if (typeof k === "string" && /<[a-z][\w:-]*[\s/>]/i.test(k))
+      throw new TypeError(`Pass SVG DOM children built with s() instead of markup strings: ${k.slice(0, 60)}`);
+    el.append(...children);
     return el;
   };
-  // Fuzzy matching shared by the slide search and the graph viewer's node search (CracktroDeck.fuzzy). Both functions
-  // are self-contained (no outer references) so CracktroGraph can stringify them into its search worker.
+  // Fuzzy matching for the slide search (CracktroDeck.fuzzy). engine/graph.js keeps an identical copy for its node
+  // search worker (graph.test.mjs checks they match); change both together.
   // fuzzyBounds: tightest bounded window [start, end) of `text` holding the characters of `term` in order, or null.
   // The window is at most one and a half times the term, so scattered letters never match.
   function fuzzyBounds(text, term) {
@@ -226,6 +276,20 @@
     };
     return { state, invalidate, frame, whenSettled };
   };
+  // controller.go's target: a stable slide id (a leading # is ignored, as in links) or a 0-based index, which
+  // clamps to the deck like keyboard navigation. Anything else throws before navigation starts.
+  /** @param {{ id?: string }[]} slides @param {unknown} target */
+  const slideTarget = (slides, target) => {
+    if (typeof target === "number" && (Number.isInteger(target) || target === Infinity || target === -Infinity))
+      return Math.max(0, Math.min(slides.length - 1, target));
+    if (typeof target === "string") {
+      const id = target.replace(/^#/, "");
+      const n = id ? slides.findIndex(s => s.id === id) : -1;
+      if (n < 0) throw new Error(`CracktroDeck: unknown slide id "${id}"; use an id or index from deck().list()`);
+      return n;
+    }
+    throw new TypeError(`CracktroDeck: go() needs a slide id or a 0-based integer index, got ${typeof target === "number" ? target : typeof target}`);
+  };
   // Split text into per-character spans so each letter can move on its own.
   let charIndex = 0;
   const letters = (text, cls = "") =>
@@ -235,6 +299,111 @@
       [...text].map((c, j) => (c === " " ? " " : h("span", { class: "ch", "--i": charIndex++, "--bx": `${-j * 120}px` }, c)))
     );
   const resetIndex = () => (charIndex = 0);
+
+  // ANSI highlighting: an agent colours source code itself by writing terminal SGR escape codes (ESC[…m: bold, dim,
+  // italic, underline, inverse, strike; 16, 256 and 24-bit colours) into the text, and ansi(src) renders them as styled
+  // spans (DOM nodes, never markup). Other escape sequences are dropped. Colours 0-15 resolve to --cr-ansi-<n> CSS
+  // variables so a theme or the reading view's palette can retune them; 256-colour cube and grey entries and 24-bit
+  // colours become hex. SGR state carries across lines, as in a terminal.
+  const ANSI_ESC = /\x1b\[([0-?]*)[ -/]*([@-~])|\x1b\][^\x07\x1b]*(?:\x07|\x1b\\)?|\x1b[@-_]?/g;
+  const ansiStrip = text => String(text ?? "").replace(ANSI_ESC, "");
+  const ansiHex = (r, g, b) => `#${[r, g, b].map(v => Math.max(0, Math.min(255, v | 0)).toString(16).padStart(2, "0")).join("")}`;
+  const ansi256 = n => {
+    if (!(n >= 0 && n <= 255)) return null;
+    if (n < 16) return n;
+    if (n >= 232) return ansiHex(8 + (n - 232) * 10, 8 + (n - 232) * 10, 8 + (n - 232) * 10);
+    const c = v => (v ? 55 + v * 40 : 0);
+    return ansiHex(c(Math.floor((n - 16) / 36)), c(Math.floor((n - 16) / 6) % 6), c((n - 16) % 6));
+  };
+  // Lines of styled runs: [{ text, fg?, bg?, bold?, dim?, italic?, underline?, strike?, inverse? }][]; a colour is a
+  // palette index 0-15 or a hex string. Accepts one string (split on newlines) or an array of lines.
+  const ansiParse = src => {
+    const text = Array.isArray(src) ? src.join("\n") : String(src ?? "");
+    /** @type {Record<string, any>} */
+    let st = {};
+    const lines = [[]];
+    const push = t => {
+      const parts = t.split(/\r?\n/);
+      parts.forEach((p, i) => {
+        if (i) lines.push([]);
+        if (!p) return;
+        const line = lines[lines.length - 1], prev = line[line.length - 1], { text: _, ...ps } = prev || {};
+        if (prev && JSON.stringify(ps) === JSON.stringify(st)) prev.text += p;
+        else line.push({ text: p, ...st });
+      });
+    };
+    const sgr = params => {
+      const ps = params === "" ? [0] : params.split(";").map(p => (p === "" ? 0 : +p));
+      st = { ...st };
+      for (let i = 0; i < ps.length; i++) {
+        const p = ps[i];
+        if (p === 0) st = {};
+        else if (p === 1) st.bold = true;
+        else if (p === 2) st.dim = true;
+        else if (p === 3) st.italic = true;
+        else if (p === 4 || p === 21) st.underline = true;
+        else if (p === 7) st.inverse = true;
+        else if (p === 9) st.strike = true;
+        else if (p === 22) delete st.bold, delete st.dim;
+        else if (p === 23) delete st.italic;
+        else if (p === 24) delete st.underline;
+        else if (p === 27) delete st.inverse;
+        else if (p === 29) delete st.strike;
+        else if (p >= 30 && p <= 37) st.fg = p - 30;
+        else if (p >= 90 && p <= 97) st.fg = p - 82;
+        else if (p >= 40 && p <= 47) st.bg = p - 40;
+        else if (p >= 100 && p <= 107) st.bg = p - 92;
+        else if (p === 39) delete st.fg;
+        else if (p === 49) delete st.bg;
+        else if (p === 38 || p === 48) {
+          const key = p === 38 ? "fg" : "bg";
+          let c = null;
+          if (ps[i + 1] === 5) (c = ansi256(ps[i + 2])), (i += 2);
+          else if (ps[i + 1] === 2) (c = ps.slice(i + 2, i + 5).length === 3 ? ansiHex(ps[i + 2], ps[i + 3], ps[i + 4]) : null), (i += 4);
+          if (c != null) st[key] = c;
+        }
+      }
+      for (const k of Object.keys(st)) if (st[k] == null) delete st[k];
+    };
+    let at = 0;
+    for (const m of text.matchAll(ANSI_ESC)) {
+      push(text.slice(at, m.index));
+      at = /** @type {number} */ (m.index) + m[0].length;
+      if (m[2] === "m") sgr(m[1]);
+    }
+    push(text.slice(at));
+    return lines;
+  };
+  const ansiVar = c => (typeof c === "number" ? `var(--cr-ansi-${c})` : c);
+  // DOM children for one parsed line: plain strings for unstyled runs, spans otherwise.
+  const ansiRuns = runs =>
+    runs.map(({ text, fg, bg, bold, dim, italic, underline, strike, inverse }) => {
+      let f = fg == null ? null : ansiVar(fg),
+        b = bg == null ? null : ansiVar(bg);
+      if (inverse) [f, b] = [b ?? "var(--cr-ansi-bgd)", f ?? "var(--cr-ansi-fgd)"];
+      const cls = [f && "cr-ansi-fg", b && "cr-ansi-bg", bold && "cr-ansi-b", dim && "cr-ansi-d", italic && "cr-ansi-i", underline && "cr-ansi-u", strike && "cr-ansi-s"].filter(Boolean);
+      return cls.length ? h("span", { class: cls.join(" "), ...(f && { "--f": f }), ...(b && { "--b": b }) }, text) : text;
+    });
+  /** @param {string | readonly string[]} src @param {CracktroDeck.AnsiOptions} [options] */
+  const ansi = (src, options = {}) => {
+    if (typeof src !== "string" && !(Array.isArray(src) && src.every(l => typeof l === "string"))) throw new Error("CracktroDeck.ansi: src must be a string or an array of strings");
+    const { first, mark = [], label } = options ?? {};
+    if (first != null && (!Number.isInteger(first) || first < 1)) throw new Error("CracktroDeck.ansi: first must be a 1-based line number");
+    const lines = ansiParse(src),
+      l0 = first ?? 1,
+      last = l0 + lines.length - 1;
+    if (!Array.isArray(mark) || mark.some(n => !Number.isInteger(n) || n < l0 || n > last)) throw new Error(`CracktroDeck.ansi: mark lines must lie in ${l0}-${last}`);
+    return h(
+      "pre",
+      { class: first != null ? "cr-ansi cr-ansi-num" : "cr-ansi", tabIndex: 0, ...(label && { "aria-label": label }) },
+      lines.map((runs, i) => {
+        const n = l0 + i,
+          on = mark.includes(n);
+        return h(on ? "mark" : "span", { class: "cr-ansi-l", "data-line": n }, first != null ? h("span", { class: "cr-ansi-n", "aria-hidden": "true" }, String(n)) : null, runs.length ? ansiRuns(runs) : " ");
+      })
+    );
+  };
+  ansi.strip = ansiStrip;
 
   // Slide parts: key caps, a slide heading and a labelled card. Runtime CSS styles them at zero specificity (:where).
   const kbd = key => h("kbd", { class: "cr-kbd" }, key);
@@ -247,8 +416,17 @@
   /** @param {HTMLElement} el @param {number} [n] @param {CracktroDeck.RevealOptions} [options] @returns {CracktroDeck.Reveal} */
   const reveal = (el, n = 0, options = {}) => {
     if (!Number.isInteger(n) || n < 0) throw new Error("CracktroDeck.reveal: step count must be a nonnegative integer");
-    const { onStep } = options ?? {};
+    const { onStep, describe, stillClass, figure } = options ?? {};
+    if (figure != null) {
+      if (typeof figure.el?.setAttribute !== "function") throw new Error("CracktroDeck.reveal: figure.el must be an element");
+      if (!Array.isArray(figure.labels) || figure.labels.length !== n + 1 || !Array.from(figure.labels).every(label => typeof label === "string" && label.trim()))
+        throw new Error(`CracktroDeck.reveal: figure.labels must contain a nonempty string for each step 0..${n}`);
+    }
     if (onStep != null && typeof onStep !== "function") throw new Error("CracktroDeck.reveal: onStep must be a function");
+    if (describe != null && typeof describe !== "function" && (!Array.isArray(describe) || !describe.every(d => typeof d === "string")))
+      throw new Error("CracktroDeck.reveal: describe must be an array of strings or a function");
+    if (stillClass != null && (typeof stillClass !== "string" || !stillClass.trim() || /\s/.test(stillClass)))
+      throw new Error("CracktroDeck.reveal: stillClass must be a single class name");
     const valid = at => Number.isInteger(at) && at >= 0 && (n === 0 || at <= n);
     const items = [...el.querySelectorAll("[data-step]")].map(node => {
       const raw = node.getAttribute("data-step"), at = Number(raw);
@@ -262,24 +440,65 @@
       return { node, at };
     });
     let i = 0;
-    const paint = () => {
+    /** @param {1 | -1} dir @param {boolean} instant */
+    const paint = (dir, instant) => {
+      el?.classList?.toggle?.("cr-still", instant);
+      if (stillClass) el?.classList?.toggle?.(stillClass, instant);
       for (const { node, at } of items) {
         const state = n === 0 || at === i ? "current" : at < i ? "previous" : "future";
         node.classList.add("cr-reveal-item");
         for (const name of ["future", "current", "previous"]) node.classList.toggle(`cr-reveal-${name}`, name === state);
       }
       for (const { node, at } of lit) node.classList.toggle("cr-reveal-lit", at.includes(i));
-      if (el.dataset) el.dataset.step = String(i);
-      onStep?.(i, n);
+      if (el?.dataset) el.dataset.step = String(i);
+      if (figure) figure.el.setAttribute("aria-label", figure.labels[i]);
+      onStep?.(i, n, { direction: dir, instant });
     };
-    const reset = (dir = 1) => { i = dir < 0 ? n : 0; paint(); };
+    const reset = (dir = 1) => { i = dir < 0 ? n : 0; paint(dir < 0 ? -1 : 1, false); };
+    const still = () => { i = n; paint(1, true); };
+    const describeStep = typeof describe === "function" ? describe : Array.isArray(describe) ? (/** @type {number} */ step) => describe[step - 1] : undefined;
     reset();
     return {
       reset,
       enter: reset,
+      still,
       steps: () => [i, n],
-      onNext() { if (i >= n) return false; i++; paint(); return true; },
-      onPrev() { if (i <= 0) return false; i--; paint(); return true; },
+      onNext() { if (i >= n) return false; i++; paint(1, false); return true; },
+      onPrev() { if (i <= 0) return false; i--; paint(-1, false); return true; },
+      ...(describeStep ? { describe: describeStep } : {}),
+    };
+  };
+
+  /** @param {number} [n] @param {CracktroDeck.StepperOptions} [options] @returns {CracktroDeck.Stepper} */
+  const stepper = (n = 0, options = {}) => {
+    if (!Number.isInteger(n) || n < 0) throw new Error("CracktroDeck.stepper: step count must be a nonnegative integer");
+    const { el = null, onStep, describe, stillClass } = options ?? {};
+    if (onStep != null && typeof onStep !== "function") throw new Error("CracktroDeck.stepper: onStep must be a function");
+    if (describe != null && typeof describe !== "function" && (!Array.isArray(describe) || !describe.every(d => typeof d === "string")))
+      throw new Error("CracktroDeck.stepper: describe must be an array of strings or a function");
+    if (stillClass != null && (typeof stillClass !== "string" || !stillClass.trim() || /\s/.test(stillClass)))
+      throw new Error("CracktroDeck.stepper: stillClass must be a single class name");
+    let i = 0;
+    /** @param {1 | -1} dir @param {boolean} instant */
+    const paint = (dir, instant) => {
+      el?.classList?.toggle?.("cr-still", instant);
+      if (stillClass) el?.classList?.toggle?.(stillClass, instant);
+      if (el?.dataset) el.dataset.step = String(i);
+      onStep?.(i, n, { direction: dir, instant });
+    };
+    const reset = (dir = 1) => { i = dir < 0 ? n : 0; paint(dir < 0 ? -1 : 1, false); };
+    const still = () => { i = n; paint(1, true); };
+    const describeStep = typeof describe === "function" ? describe : Array.isArray(describe) ? (/** @type {number} */ step) => describe[step - 1] : undefined;
+    reset();
+    return {
+      reset,
+      enter: reset,
+      still,
+      current: () => i,
+      steps: () => [i, n],
+      onNext() { if (i >= n) return false; i++; paint(1, false); return true; },
+      onPrev() { if (i <= 0) return false; i--; paint(-1, false); return true; },
+      ...(describeStep ? { describe: describeStep } : {}),
     };
   };
 
@@ -784,6 +1003,184 @@
   };
   /** @type {CracktroDeck.Sound} */
   const SILENT = { cut() {}, techno() {}, slide() {}, touch() {}, step() {}, toggle: () => true, muted: true };
+  // The running deck's sound, so simulator controls (knobs.js) can play their mechanical feedback through it.
+  let activeSound = SILENT;
+  const uiSound = (kind, opts) => {
+    if (typeof activeSound.ui === "function") activeSound.ui(kind, opts);
+  };
+  /**
+   * Own one trusted same-origin frame for a slide visit. Entry is idempotent because peers and the lobby can replay it
+   * without a matching leave; an actual leave disposes the child while it is still connected.
+   * @param {HTMLElement} host
+   * @param {CracktroDeck.InteractiveFrameOptions} options
+   * @returns {CracktroDeck.InteractiveFrame}
+   */
+  const interactiveFrame = (host, options) => {
+    if (!(host instanceof HTMLElement)) throw new Error("CracktroDeck.interactiveFrame: host must be an HTMLElement");
+    if (!options || typeof options.src !== "string" || !options.src.trim() || typeof options.title !== "string" || !options.title.trim()) {
+      throw new Error("CracktroDeck.interactiveFrame: src and title are required");
+    }
+    if (options.label !== undefined && typeof options.label !== "string") throw new Error("CracktroDeck.interactiveFrame: label must be a string");
+    const src = new URL(options.src, location.href);
+    if (!["http:", "https:"].includes(src.protocol) || src.origin !== location.origin || src.username || src.password) {
+      throw new Error("CracktroDeck.interactiveFrame: src must be an HTTP(S) same-origin URL");
+    }
+    const label = options.label?.trim() || `Activate ${options.title.trim()}`;
+    let active = false, disposing = false, generation = 0;
+    /** @type {HTMLIFrameElement | null} */
+    let frame = null;
+    /** @type {HTMLButtonElement | null} */
+    let activateButton = null;
+    /** @type {Document | null} */
+    let childDocument = null;
+    /** @type {((event: Event) => void) | null} */
+    let onFrameLoad = null;
+    /** @type {((event: KeyboardEvent) => void) | null} */
+    let onChildKey = null;
+    let activated = false, stageVisible = !document.body.classList.contains("cracktro-reading");
+    /** @param {HTMLIFrameElement} target */
+    const childWindow = target => {
+      const child = target.contentWindow;
+      if (!child) return null;
+      try {
+        if (child.location.origin !== location.origin) {
+          console.error("CracktroDeck.interactiveFrame: the frame navigated cross-origin; same-origin content is required");
+          return null;
+        }
+      } catch (error) {
+        console.error("CracktroDeck.interactiveFrame: could not access the same-origin frame", error);
+        return null;
+      }
+      return child;
+    };
+    /** @param {boolean} visible */
+    const sendVisibility = visible => {
+      if (!frame) return;
+      const child = childWindow(frame);
+      if (child) child.dispatchEvent(new CustomEvent("cracktro:stage-visibility", { detail: { source: "cracktro", visible } }));
+    };
+    /** @param {HTMLIFrameElement} target @param {number} token */
+    const focusFrame = (target, token) => {
+      if (!active || generation !== token || frame !== target || !activated || !stageVisible) return;
+      target.inert = false;
+      target.tabIndex = 0;
+      target.focus({ preventScroll: true });
+    };
+    /** @param {CustomEvent<CracktroDeck.StageVisibility>} event */
+    const onStageVisibility = event => {
+      stageVisible = event.detail.visible;
+      if (!frame) return;
+      if (stageVisible) sendVisibility(true);
+      else {
+        const hadFocus = document.activeElement === frame;
+        activated = false;
+        frame.inert = true;
+        frame.tabIndex = -1;
+        if (hadFocus) frame.blur();
+        sendVisibility(false);
+      }
+    };
+    return Object.freeze({
+      /** @param {CracktroDeck.InteractiveFrameCommand} command */
+      send(command) {
+        if (command !== "next-step" && command !== "previous-step") {
+          throw new Error(`CracktroDeck.interactiveFrame: unknown command "${command}"`);
+        }
+        if (!frame || !stageVisible || !childDocument || frame.contentDocument !== childDocument) return false;
+        const child = childDocument.defaultView;
+        return !!child && !child.dispatchEvent(new CustomEvent("cracktro:frame-command", {
+          detail: { source: "cracktro", command }, cancelable: true,
+        }));
+      },
+      enter() {
+        if (active || disposing) return;
+        active = true;
+        stageVisible = !document.body.classList.contains("cracktro-reading");
+        const token = ++generation;
+        let requested = false;
+        const button = document.createElement("button");
+        button.type = "button";
+        button.className = "cr-interactive-frame-activate";
+        button.textContent = label;
+        const iframe = document.createElement("iframe");
+        iframe.className = "cr-interactive-frame-window";
+        iframe.title = options.title.trim();
+        iframe.loading = "eager";
+        iframe.tabIndex = -1;
+        iframe.inert = true;
+        iframe.style.width = "100%";
+        iframe.style.height = "100%";
+        iframe.style.border = "0";
+        frame = iframe;
+        activateButton = button;
+        button.addEventListener("click", () => {
+          if (!active || frame !== iframe || !stageVisible) return;
+          activated = true;
+          if (!requested) {
+            requested = true;
+            iframe.src = src.href;
+          }
+          focusFrame(iframe, token);
+        });
+        /** @param {KeyboardEvent} event */
+        const handleChildKey = event => {
+          if (event.key !== "Escape" || !event.shiftKey || !active || frame !== iframe) return;
+          event.preventDefault();
+          event.stopPropagation();
+          activated = false;
+          iframe.inert = true;
+          iframe.tabIndex = -1;
+          button.focus({ preventScroll: true });
+        };
+        onChildKey = handleChildKey;
+        onFrameLoad = () => {
+          if (!active || generation !== token || frame !== iframe || !requested) return;
+          const child = childWindow(iframe);
+          if (!child) {
+            iframe.inert = true;
+            iframe.tabIndex = -1;
+            activated = false;
+            return;
+          }
+          childDocument?.removeEventListener("keydown", onChildKey, true);
+          childDocument = child.document;
+          childDocument.addEventListener("keydown", handleChildKey, true);
+          sendVisibility(stageVisible);
+          focusFrame(iframe, token);
+        };
+        iframe.addEventListener("load", onFrameLoad);
+        window.addEventListener("cracktro:stage-visibility", onStageVisibility);
+        host.append(button, iframe);
+      },
+      leave() {
+        if (!active && !frame) return;
+        active = false;
+        disposing = true;
+        generation++;
+        window.removeEventListener("cracktro:stage-visibility", onStageVisibility);
+        const oldFrame = frame, oldButton = activateButton;
+        if (oldFrame && onFrameLoad) oldFrame.removeEventListener("load", onFrameLoad);
+        childDocument?.removeEventListener("keydown", onChildKey, true);
+        const child = oldFrame ? childWindow(oldFrame) : null;
+        const dispose = child?.cracktroDispose;
+        frame = null;
+        activateButton = null;
+        childDocument = null;
+        onFrameLoad = null;
+        onChildKey = null;
+        activated = false;
+        try {
+          if (typeof dispose === "function") dispose.call(child, "leave");
+        } catch (error) {
+          console.error("CracktroDeck.interactiveFrame: child disposer failed", error);
+        } finally {
+          oldFrame?.remove();
+          oldButton?.remove();
+          disposing = false;
+        }
+      },
+    });
+  };
   // Embed links (?slide=<id>&embed=1, or #<id>&embed=1) show one slide inside an iframe (see ---------- embed ----------).
   // Read once at load, before the deck script runs, so a deck can keep its sound silent (CracktroDeck.embed).
   const loadParam = name => {
@@ -804,6 +1201,15 @@
   // pairing id of the audience window that opened it.
   const PRESENTER = !EMBED && loadFlag("presenter");
   const PRESENTER_SID = PRESENTER ? String(loadParam("presenter")) : "";
+  const LIVE_TOKEN = (() => {
+    const parts = location.hash.slice(1).split("&");
+    const capability = parts.find(part => part.startsWith("live="));
+    if (!capability) return null;
+    const rest = parts.filter(part => !part.startsWith("live=")).join("&");
+    history.replaceState(history.state, "", location.pathname + location.search + (rest ? `#${rest}` : ""));
+    const token = capability.slice("live=".length);
+    return /^[A-Za-z0-9_-]{43}$/.test(token) ? token : null;
+  })();
 
   // ---------- agentic workflows ----------
   // CracktroDeck.aw: the kit every cracktro deck gets for drawing GitHub Agentic Workflows. It covers agentic engines
@@ -936,14 +1342,20 @@
   let awEnginesMode = "";
   /** @returns {CracktroDeck.EnginesMode} */
   const awEnginesPolicy = () => awEnginesMode || (awEnginesMode = document.querySelector('meta[name="cracktro-engines"]')?.getAttribute("content")?.trim() === "random" ? "random" : "workflow");
+  // The engine fixed by the tour the deck was opened on (a config.tours entry's `engine`); create() sets it before
+  // building slides. It overrides both modes, so one deck can tell its story once per engine.
+  /** @type {CracktroDeck.Engine | ""} */
+  let awTourEngine = "";
   // A deterministic engine sequence (mulberry32 over the engine list): the same seed draws the same engines on every
   // load. Each call takes the workflow's declared engine: `workflow` mode returns it (copilot when omitted), `random`
-  // mode ignores it and advances the sequence, so a deck switches policy without changing its slides.
+  // mode ignores it and advances the sequence, so a deck switches policy without changing its slides. A tour's fixed
+  // engine wins over both.
   /** @param {number} [seed] @param {readonly string[]} [list] @returns {(engine?: string) => string} */
   const awPickEngine = (seed = 0x6a77, list = AW_ENGINES) => {
     let a = seed | 0;
     return engine => {
       a = (a + 0x6d2b79f5) | 0;
+      if (awTourEngine) return awTourEngine;
       if (awEnginesPolicy() === "workflow") return engine || "copilot";
       let t = Math.imul(a ^ (a >>> 15), 1 | a);
       t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
@@ -1020,7 +1432,7 @@
   /** @param {CracktroDeck.AwNode & { icon: string, fill?: string }} o */
   const awBox = ({ id, x, y, icon, fill, cls, tooltip, evidence: ev }) =>
     awNode("fm-out", { id, cls, tooltip, evidence: ev }, svgElement("rect", { class: "fm-halo", x: x - 50, y: y - 48, width: 100, height: 96, rx: 26 }),
-      svgElement("rect", { x: x - 36, y: y - 34, width: 72, height: 68, rx: 14 }), awIcon(icon, x, y, 34, fill));
+      svgElement("rect", { x: x - 36, y: y - 34, width: 72, height: 68, rx: 14 }), awIcon(icon, x, y, 34, fill === undefined ? "var(--fm-out-ink)" : fill));
   /** @param {{ cx: number, y: number, w: number, icon: string, label: string }} o */
   const awChip = ({ cx, y, w, icon, label }) => fragment(svgElement("rect", { x: cx - w / 2, y: y - 26, width: w, height: 52, rx: 14 }),
     awIcon(icon, cx - w / 2 + 26, y, 24), svgElement("text", { x: cx - w / 2 + 46, y: y + 7 }, label));
@@ -1062,6 +1474,12 @@
     }
     return g;
   };
+  // Every slide animation loops at most this many times per visit, then holds its finished frame: infinite CSS and Web
+  // Animations in the current slide are capped by the frame loop, and aw.process / aw.race stop after this many cycles.
+  // config.animationLoops sets it (a positive integer, or Infinity to never cap); CracktroDeck.animationLoops() reads it.
+  const DEFAULT_LOOPS = 8;
+  let MAX_LOOPS = DEFAULT_LOOPS;
+  const animationLoops = () => MAX_LOOPS;
   const awEase = (/** @type {number} */ u) => (u < 0.5 ? 2 * u * u : 1 - (-2 * u + 2) ** 2 / 2);
   // Start time of each step (ms from cycle start) and when the last one ends; a step lasts s[2] or `step`.
   /** @param {readonly CracktroDeck.AwStep[]} seq @param {number} start @param {number} step */
@@ -1091,7 +1509,8 @@
     const sel = clear.map(c => "." + c).join(", ");
     let t0 = 0,
       cyc = -1,
-      popK = -1;
+      popK = -1,
+      held = false;
     /** @param {string | readonly string[]} nids */
     const light = nids => {
       for (const n of [].concat(/** @type {any} */ nids)) {
@@ -1110,7 +1529,13 @@
         return;
       }
       if (!t0) t0 = t;
-      const e = t - t0,
+      // after MAX_LOOPS cycles the flow holds the last frame of the final cycle (every node lit, the dot hidden)
+      const last = MAX_LOOPS * cycle - 1;
+      if (t - t0 >= last) {
+        if (held) return;
+        held = true;
+      }
+      const e = Math.min(t - t0, last),
         c = Math.floor(e / cycle),
         u = e % cycle;
       if (o.onFrame) o.onFrame(e, c);
@@ -1166,6 +1591,7 @@
       reset() {
         t0 = 0;
         cyc = -1;
+        held = false;
       },
       get cycleIndex() {
         return cyc;
@@ -1356,9 +1782,10 @@
       },
       tick(t) {
         if (!t0) t0 = t + delay;
-        const e = t - t0;
+        const lap = slow.ms + rest,
+          e = Math.min(t - t0, MAX_LOOPS * lap - 1); // holds both full trays after MAX_LOOPS laps
         if (e < 0) return;
-        const loop = e % (slow.ms + rest);
+        const loop = e % lap;
         if (loop < 30 && (nA || nB)) {
           nA = nB = 0;
           a.tray.replaceChildren();
@@ -1391,7 +1818,8 @@
   const AW_MASCOT_NAMES = { mona: "Mona", ducky: "Ducky" };
   // Avatar base for `people: github` only; mascot decks never request it.
   const AW_GITHUB = "https://github.com/";
-  const AW_LOGIN = /^[A-Za-z0-9](?:[A-Za-z0-9]|-(?=[A-Za-z0-9])){0,38}$/;
+  // Legacy GitHub logins may end in or repeat hyphens (for example "Artur-"), so only the first character is restricted.
+  const AW_LOGIN = /^[A-Za-z0-9][A-Za-z0-9-]{0,38}$/;
   /** @param {CracktroDeck.AwWho} p @param {number} [i] @returns {CracktroDeck.AwWhoFace} */
   const awWho = (p, i = 0) => {
     const sub = p.role ?? "";
@@ -1425,8 +1853,346 @@
       return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
     };
   };
+  // Flock (boids): agents released over time from the edges of a box steer to their own target while keeping apart
+  // from (separation), turning with (alignment) and matching the speed of (speed alignment) neighbours; the social
+  // forces fade near the target, so agents whose targets overlap still land. Pure state, no DOM: `onMove` and `onSeat`
+  // draw. Speeds are px/s, forces px/s^2 and times ms.
+  /** @param {CracktroDeck.AwFlockOptions} o @returns {CracktroDeck.AwFlock} */
+  const awFlock = o => {
+    const { targets, width, height, edges = ["bottom", "left", "right"], flight = 24, speed = 760, force = 2600, slow = 260, onMove, onSeat } = o;
+    const sep = o.separation ?? 46,
+      near = o.neighbour ?? Math.max(sep * 2.2, 90),
+      fade = o.fade ?? sep * 4,
+      margin = o.margin ?? Math.max(width, height) * 0.35;
+    const W = { seek: 1, separation: 1.8, alignment: 0.7, speed: 0.5, ...o.weights };
+    /** @type {CracktroDeck.AwBoid[]} */
+    const boids = targets.map((t, i) => ({ i, tx: t.x, ty: t.y, x: t.x, y: t.y, vx: 0, vy: 0, at: t.at ?? 0, seated: true }));
+    /** @type {Map<number, CracktroDeck.AwBoid[]>} */
+    const grid = new Map();
+    const cell = (/** @type {number} */ x, /** @type {number} */ y) => (Math.floor(y / near) + 512) * 4096 + Math.floor(x / near) + 512;
+    let seated = boids.length,
+      t0 = -1,
+      last = 0;
+    const seat = (/** @type {CracktroDeck.AwBoid} */ b) => {
+      b.seated = true;
+      b.x = b.tx;
+      b.y = b.ty;
+      b.vx = b.vy = 0;
+      seated++;
+      onSeat?.(b);
+    };
+    /** @param {number} ms @param {number} dt */
+    const step = (ms, dt) => {
+      grid.clear();
+      /** @type {CracktroDeck.AwBoid[]} */
+      const live = [];
+      for (const b of boids)
+        if (!b.seated && b.at <= ms) {
+          live.push(b);
+          const k = cell(b.x, b.y);
+          const c = grid.get(k);
+          if (c) c.push(b);
+          else grid.set(k, [b]);
+        }
+      for (const b of live) {
+        const dx = b.tx - b.x,
+          dy = b.ty - b.y,
+          d = Math.hypot(dx, dy),
+          sp = Math.hypot(b.vx, b.vy);
+        if (d < 1.5 && sp < 30) {
+          seat(b);
+          continue;
+        }
+        // Arrive: full speed far away, slowing inside `slow`.
+        const want = speed * Math.min(1, d / slow);
+        let fx = ((dx / (d || 1)) * want - b.vx) * W.seek * 6,
+          fy = ((dy / (d || 1)) * want - b.vy) * W.seek * 6;
+        const social = Math.min(1, Math.max(0, d / fade - 0.25));
+        if (social > 0) {
+          let sx = 0,
+            sy = 0,
+            ax = 0,
+            ay = 0,
+            as = 0,
+            m = 0;
+          const cx = Math.floor(b.x / near),
+            cy = Math.floor(b.y / near);
+          for (let oy = -1; oy <= 1; oy++)
+            for (let ox = -1; ox <= 1; ox++) {
+              const c = grid.get((cy + oy + 512) * 4096 + cx + ox + 512);
+              if (c)
+                for (const n of c) {
+                  if (n === b) continue;
+                  const ex = b.x - n.x,
+                    ey = b.y - n.y,
+                    e = Math.hypot(ex, ey);
+                  if (e >= near) continue;
+                  if (e < sep && e > 0) {
+                    sx += ((ex / e) * (sep - e)) / sep;
+                    sy += ((ey / e) * (sep - e)) / sep;
+                  }
+                  const ns = Math.hypot(n.vx, n.vy) || 1;
+                  ax += n.vx / ns;
+                  ay += n.vy / ns;
+                  as += ns;
+                  m++;
+                }
+            }
+          fx += sx * force * W.separation * social;
+          fy += sy * force * W.separation * social;
+          if (m) {
+            const al = Math.hypot(ax, ay) || 1,
+              s0 = sp || 1;
+            fx += ((ax / al) * s0 - b.vx) * W.alignment * 4 * social;
+            fy += ((ay / al) * s0 - b.vy) * W.alignment * 4 * social;
+            const ds = as / m - sp;
+            fx += (b.vx / s0) * ds * W.speed * 4 * social;
+            fy += (b.vy / s0) * ds * W.speed * 4 * social;
+          }
+        }
+        const f = Math.hypot(fx, fy);
+        if (f > force) {
+          fx *= force / f;
+          fy *= force / f;
+        }
+        b.vx += fx * dt;
+        b.vy += fy * dt;
+        const v = Math.hypot(b.vx, b.vy);
+        if (v > speed) {
+          b.vx *= speed / v;
+          b.vy *= speed / v;
+        }
+        b.x += b.vx * dt;
+        b.y += b.vy * dt;
+        onMove?.(b);
+      }
+    };
+    /** @type {CracktroDeck.AwFlock} */
+    const api = {
+      boids,
+      get seated() {
+        return seated;
+      },
+      get done() {
+        return seated === boids.length;
+      },
+      reset() {
+        const rnd = awRand(o.seed ?? 7);
+        t0 = -1;
+        seated = 0;
+        // Each flight starts as a loose pack well outside the box, heading together for its targets, so separation
+        // and alignment play out on the way in rather than only at the seats.
+        const per = Math.max(1, flight);
+        for (let f = 0; f * per < boids.length; f++) {
+          const pack = boids.slice(f * per, (f + 1) * per);
+          const edge = edges[f % edges.length];
+          const r = sep * Math.sqrt(pack.length) * 0.9,
+            out = margin + r + rnd() * margin * 0.5;
+          let cx, cy;
+          if (edge === "bottom" || edge === "top") {
+            cx = width * (0.2 + rnd() * 0.6);
+            cy = edge === "bottom" ? height + out : -out;
+          } else {
+            cx = edge === "left" ? -out : width + out;
+            cy = height * (0.2 + rnd() * 0.6);
+          }
+          const mx = pack.reduce((a, b) => a + b.tx, 0) / pack.length,
+            my = pack.reduce((a, b) => a + b.ty, 0) / pack.length,
+            hd = Math.hypot(mx - cx, my - cy) || 1;
+          for (const b of pack) {
+            const a = rnd() * Math.PI * 2,
+              q = Math.sqrt(rnd()) * r;
+            b.x = cx + Math.cos(a) * q;
+            b.y = cy + Math.sin(a) * q;
+            b.vx = ((mx - cx) / hd) * speed * 0.6 + (rnd() - 0.5) * 160;
+            b.vy = ((my - cy) / hd) * speed * 0.6 + (rnd() - 0.5) * 160;
+            b.seated = false;
+            onMove?.(b);
+          }
+        }
+      },
+      settle() {
+        for (const b of boids) if (!b.seated) seat(b);
+      },
+      step(ms, dt) {
+        step(ms, dt);
+      },
+      tick(t) {
+        if (seated === boids.length) return true;
+        if (t0 < 0) t0 = last = t;
+        // A long gap (a still export runs the clock ahead, or the tab slept) lands everyone at once.
+        if (t - last > 1000) {
+          api.settle();
+          return true;
+        }
+        for (let dt = (t - last) / 1000; dt > 0; dt -= 1 / 60) step(t - t0, Math.min(dt, 1 / 60));
+        last = t;
+        return seated === boids.length;
+      },
+    };
+    return api;
+  };
+  // Community grid fit: the largest avatar (min..max) whose rows hold every group stacked top to bottom; when even
+  // `min` overflows, avatars keep `min` and overlap by shrinking the step between neighbours.
+  /** @param {{ width: number, height: number, counts: readonly number[], head: number, gap: number, min: number, max: number }} o */
+  const awCommunityFit = ({ width, height, counts, head, gap, min, max }) => {
+    const gut = (/** @type {number} */ s) => Math.max(2, Math.round(s * 0.12));
+    const need = (/** @type {number} */ size, /** @type {number} */ step) => {
+      const cols = Math.max(1, Math.floor((width - size) / step) + 1);
+      const h = counts.reduce((a, n) => a + head + (n ? (Math.ceil(n / cols) - 1) * step + size : 0), 0) + gap * Math.max(0, counts.length - 1);
+      return { cols, h };
+    };
+    const fits = (/** @type {number} */ s, /** @type {number} */ d) => need(s, d).h <= height;
+    let size = min,
+      step = min + gut(min);
+    if (fits(size, step)) {
+      let lo = min,
+        hi = Math.max(min, max);
+      for (let k = 0; k < 24; k++) {
+        const mid = (lo + hi) / 2;
+        if (fits(mid, mid + gut(mid))) lo = mid;
+        else hi = mid;
+      }
+      size = Math.max(min, Math.floor(lo));
+      step = size + gut(size);
+    } else {
+      let lo = Math.max(1, min * 0.2),
+        hi = step;
+      for (let k = 0; k < 24; k++) {
+        const mid = (lo + hi) / 2;
+        if (fits(min, mid)) lo = mid;
+        else hi = mid;
+      }
+      step = Math.floor(lo * 100) / 100;
+    }
+    return { size, step, cols: need(size, step).cols, overlap: step < size };
+  };
+  // Community (`aw.crew` with `layout: "community"`): the contributor wall of an open-source README. Each group is a
+  // labelled block of round avatars filling the width; avatars never shrink below `min` and overlap instead. Images
+  // load only on the first reset() or tick(), so a deck does not fetch hundreds of avatars before the slide shows.
+  /** @param {CracktroDeck.AwCrewOptions} o @returns {CracktroDeck.AwVisual} */
+  const awCommunity = o => {
+    const { groups, width = 1680, height = 620, gap = 28, cell: max = 96, min = 40 } = o;
+    const HEAD = 52;
+    const fit = awCommunityFit({ width, height, counts: groups.map(g => g.members.length), head: HEAD, gap, min, max });
+    const { size, step, cols } = fit;
+    const used = Math.min(cols, Math.max(1, ...groups.map(g => g.members.length)));
+    const blockW = (used - 1) * step + size;
+    const left = (width - blockW) / 2;
+    // Request about twice the drawn size (GitHub serves square avatars at any `size`).
+    const px = Math.min(460, Math.max(40, Math.ceil((size * 2) / 20) * 20));
+    const el = h("div", { class: "cw cw-comm" + (fit.overlap ? " cw-lap" : ""), style: `width:${width}px;height:${height}px;--sz:${size}px` });
+    /** @type {HTMLImageElement[]} */
+    const imgs = [];
+    // Entrance: a flock (awFlock) from the bottom, left and right edges, released in list order; each member settles
+    // into its seat and the group count climbs as it does.
+    /** @type {HTMLElement[]} */
+    const cells = [];
+    /** @type {number[]} */
+    const groupOf = [];
+    /** @type {{ x: number, y: number, at: number }[]} */
+    const targets = [];
+    /** @type {{ span: HTMLElement, total: number, seated: number }[]} */
+    const tallies = [];
+    const total = groups.reduce((a, g) => a + g.members.length, 0);
+    const RELEASE = Math.min(14, 2600 / Math.max(1, total));
+    let top = 0,
+      n = 0;
+    groups.forEach((g, gi) => {
+      const c = g.color || "#4493f8";
+      const span = h("span", {}, String(g.members.length));
+      el.append(h("div", { class: "cw-ch", style: `left:${left}px;top:${top}px;width:${blockW}px;--c:${c};--i:${gi}` }, h("b", {}, g.name), span));
+      top += HEAD;
+      const rows = Math.ceil(g.members.length / cols);
+      g.members.forEach((m, j) => {
+        const f = awWho(m, n);
+        let face;
+        if (f.kind === "engine") face = awFace(f, "cw-af");
+        else {
+          const img = h("img", { class: "cw-af", alt: "", loading: "lazy", decoding: "async", referrerpolicy: "no-referrer" });
+          img.dataset.src = f.kind === "github" ? f.src.replace(/size=\d+$/, `size=${px}`) : f.src;
+          img.addEventListener("error", () => img.remove(), { once: true });
+          imgs.push(img);
+          face = img;
+        }
+        const r = Math.floor(j / cols),
+          x = left + (j % cols) * step,
+          y = top + r * step;
+        const a = h(
+            "div",
+            {
+              class: "cw-a",
+              style:
+                `left:${x.toFixed(1)}px;top:${y.toFixed(1)}px;--c:${c}`,
+              title: [f.label, f.sub].filter(Boolean).join(" · "),
+            },
+            face
+          );
+        el.append(a);
+        cells.push(a);
+        groupOf.push(gi);
+        targets.push({ x, y, at: n * RELEASE });
+        n++;
+      });
+      tallies.push({ span, total: g.members.length, seated: 0 });
+      top += (rows ? (rows - 1) * step + size : 0) + gap;
+    });
+    let loaded = false;
+    const load = () => {
+      if (loaded) return;
+      loaded = true;
+      for (const img of imgs) if (img.dataset.src) img.src = img.dataset.src;
+    };
+    const show = () => {
+      for (const g of tallies) {
+        const s = String(g.seated);
+        if (g.span.textContent !== s) g.span.textContent = s;
+      }
+    };
+    const flock = awFlock({
+      targets,
+      width,
+      height,
+      seed: o.seed,
+      separation: size * 1.15,
+      onMove(b) {
+        const a = cells[b.i].style;
+        a.opacity = "";
+        a.translate = `${(b.x - b.tx).toFixed(1)}px ${(b.y - b.ty).toFixed(1)}px`;
+        a.rotate = `${Math.max(-18, Math.min(18, b.vx * 0.03)).toFixed(1)}deg`;
+      },
+      onSeat(b) {
+        const a = cells[b.i].style;
+        a.translate = a.rotate = a.opacity = "";
+        tallies[groupOf[b.i]].seated++;
+      },
+    });
+    const settle = () => {
+      flock.settle();
+      show();
+    };
+    return {
+      el,
+      reset() {
+        load();
+        if (reducedMotion()) return settle();
+        for (const g of tallies) g.seated = 0;
+        flock.reset();
+        // Waiting members stay hidden off-stage until their release.
+        for (const c of cells) c.style.opacity = "0";
+        show();
+      },
+      tick(t) {
+        load();
+        if (reducedMotion()) return settle();
+        if (flock.done) return;
+        flock.tick(t);
+        show();
+      },
+    };
+  };
   // Crew (teams): people (and engine agents) as floating bubbles grouped in labelled, tinted boxes, or in labelled rows
-  // (`layout: "rows"`). Bubbles pop in staggered, spring to their home cell with a slow wobble, push apart and dodge
+  // (`layout: "rows"`), or a contributor wall (`layout: "community"`, see awCommunity). Bubbles pop in staggered, spring to their home cell with a slow wobble, push apart and dodge
   // the pointer; with reduced motion they sit still. Sizes follow `weight`, spinning rings `colors` (a conic ring of
   // several hues, keyed by `legend`) or the group colour. A group may name a `host` (lead) shown as a chip in its
   // header; with `stack`, consecutive one-person groups share a column. People resolve through aw.who.
@@ -1434,6 +2200,7 @@
   const awCrew = o => {
     const { groups, width = 1680, height = 620, gap = 36, cell: maxCell = 210, seed = 0x63726577, layout = "clusters", stack = false, legend } = o;
     if (!groups.length) throw new Error("CracktroDeck.aw.crew: no groups");
+    if (layout === "community") return awCommunity(o);
     const rowsLayout = layout === "rows";
     const PAD = 22,
       BOXGAP = 20,
@@ -1884,6 +2651,7 @@
     avatarStyle: awAvatarStyle,
     pickEngine: awPickEngine,
     enginesMode: awEnginesPolicy,
+    tourEngine: () => awTourEngine || null,
     grid: awGrid,
     icon: awIcon,
     iconSvg: awIconSvg,
@@ -1917,6 +2685,7 @@
       return awWho(p, i);
     },
     rand: awRand,
+    flock: awFlock,
     history: awHistory,
     activity: awActivity,
     crew: awCrew,
@@ -2234,9 +3003,32 @@
       })();
     const run = (x, t, args) => (typeof x === "function" ? x(t, ...args) : schedule(x, t));
     const MUSIC = spec.music || {};
-    // Button feedback (sfx.ui(kind)): subtle by default, a soft tick for a press and a short blip up or down for a
-    // toggle turned on or off. `spec.ui` replaces kinds (event lists or (t, kind) functions) or, false, drops them;
-    // events land on the echo-free ui bus, which outlives slide changes and follows the skin's `ui` and `volume`.
+    // Filtered noise burst with its own decay: the raw material of mechanical clicks, rubs and ratchets.
+    const rub = (t, f, vol, q, rel, type = "bandpass", f1 = f) => {
+      const src = ac.createBufferSource(),
+        bp = ac.createBiquadFilter(),
+        g = ac.createGain();
+      src.buffer = noise();
+      bp.type = type;
+      bp.frequency.setValueAtTime(f, t);
+      if (f1 !== f) bp.frequency.exponentialRampToValueAtTime(f1, t + rel);
+      bp.Q.value = q;
+      src.connect(bp);
+      bp.connect(g);
+      g.connect(ui);
+      env(g, t, 0.001, vol, rel);
+      src.start(t, Math.random() * 0.5);
+      src.stop(t + rel + 0.03);
+    };
+    const thump = (t, f0, f1, dur, vol) => osc("sine", f0, t, dur, vol, { f1, dest: ui, a: 0.001 });
+    const jit = (n = 1) => 1 + (Math.random() - 0.5) * 0.12 * n;
+    // Button feedback (sfx.ui(kind, opts)): subtle by default, a soft tick for a press and a short blip up or down for
+    // a toggle turned on or off. Simulator controls (knobs.js) add hardware voices, each modelled on the real part:
+    // a knob's crisp detent, a rotary selector's chunky ratchet, a fader's sliding rub (pitch follows its position
+    // `opts.f`), a band thumb's lighter slide, a toggle switch's snap (`opts.on`), a push button's clack and an end
+    // stop's dull thud. `opts.dir` (±1) tilts detents up or down. `spec.ui` replaces kinds (event lists or
+    // (t, kind, opts) functions) or, false, drops them; events land on the echo-free ui bus, which outlives slide
+    // changes and follows the skin's `ui` and `volume`.
     const UI =
       spec.ui === false
         ? null
@@ -2244,6 +3036,38 @@
             press: [{ voice: "click", hz: 2400, vol: 0.03, q: 5 }],
             on: t => (click(t, 2600, 0.025, 5, ui), osc(sk.wave || "triangle", 1320, t, 0.05, 0.012, { f1: 1760, dest: ui })),
             off: t => (click(t, 1800, 0.025, 5, ui), osc(sk.wave || "triangle", 1320, t, 0.05, 0.012, { f1: 990, dest: ui })),
+            knob: (t, _k, o = {}) => {
+              rub(t, (o.dir < 0 ? 3000 : 3600) * jit(), 0.05, 7, 0.012);
+              thump(t, 160 * jit(), 90, 0.02, 0.025);
+            },
+            dial: (t, _k, o = {}) => {
+              rub(t, 1300 * jit(), 0.07, 3, 0.02);
+              rub(t + 0.011, (o.dir < 0 ? 2200 : 2700) * jit(), 0.035, 6, 0.012);
+              thump(t, 120 * jit(), 65, 0.05, 0.045);
+            },
+            fader: (t, _k, o = {}) => {
+              const f = 500 + 2200 * Math.max(0, Math.min(1, o.f ?? 0.5));
+              rub(t, f * jit(), 0.03, 1.4, 0.045, "bandpass", f * (o.dir < 0 ? 0.85 : 1.15));
+              rub(t, 5200 * jit(2), 0.008, 2, 0.01, "highpass");
+            },
+            band: (t, _k, o = {}) => {
+              const f = 800 + 2600 * Math.max(0, Math.min(1, o.f ?? 0.5));
+              rub(t, f * jit(), 0.02, 2, 0.03);
+            },
+            switch: (t, _k, o = {}) => {
+              rub(t, 4800 * jit(), 0.08, 9, 0.008);
+              rub(t + 0.006, o.on === false ? 900 : 1300, 0.05, 2.5, 0.025);
+              thump(t + 0.004, o.on === false ? 140 : 190, 80, 0.04, 0.04);
+            },
+            button: (t, _k, o = {}) => {
+              rub(t, 2100 * jit(), 0.05, 4, 0.014);
+              thump(t, 230, 120, 0.03, 0.03);
+              if (o.up !== false) rub(t + 0.07, 2900 * jit(), 0.02, 5, 0.01);
+            },
+            stop: t => {
+              thump(t, 95, 50, 0.09, 0.06);
+              rub(t, 650, 0.03, 1.5, 0.03, "lowpass");
+            },
             ...(spec.ui || {}),
           };
     // Built-in Berlin techno bed, driven by a slide's `techno` level: 4/4 kick, off-beat hats, acid line, claps and
@@ -2393,13 +3217,13 @@
           tone(dir > 0 ? m : m - 5, t, { type: "square", dur: 0.18, vol: 0.06, cutoff: 4200, detune: 4 });
           tone(dir > 0 ? m + 12 : m - 17, t + 0.06, { type: "triangle", dur: 0.25, vol: 0.05, cutoff: 5000, detune: 2 });
         }),
-      ui(kind = "press") {
+      ui(kind = "press", opts = {}) {
         const body = UI && (UI[kind] || UI.press);
         if (!body || sk.ui === 0 || sk.ui === false) return;
         play(t => {
           bus = ui;
           try {
-            run(body, t, [kind]);
+            run(body, t, [kind, opts || {}]);
           } finally {
             bus = null;
           }
@@ -2544,6 +3368,7 @@
     .cr-reveal-item.cr-reveal-previous { opacity: 1; transform: none; }
     .cr-reveal-item.cr-reveal-current { opacity: 1; transform: translateY(-4px); outline: 2px solid var(--ac, #79c0ff); outline-offset: 4px; }
     @media (prefers-reduced-motion: reduce) { html .cr-reveal-item.cr-reveal-item { transition: none !important; transform: none; } }
+    :where(.cr-still, .cr-still *, .cr-still *::before, .cr-still *::after) { transition-duration: 0s !important; transition-delay: 0s !important; animation-duration: 0s !important; animation-delay: 0s !important; }
     :where(.cr-head) { display: grid; gap: 18px; align-content: start; }
     :where(.cr-head > h2) { margin: 0; }
     :where(.cr-lede) { margin: 0; max-width: 1380px; font-size: 34px; color: #c9d1d9; }
@@ -2554,6 +3379,24 @@
     :where(.cr-keys) { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
     :where(.cr-kbd) { display: inline-block; min-width: 1.6em; padding: 3px 12px 2px; border: 1px solid #3d444d; border-bottom-width: 4px; border-radius: 10px;
       background: #0d1117; color: #f0f6fc; font: 500 24px/1.3 var(--mono); text-align: center; }
+    /* ANSI highlighting (ansi): GitHub dark terminal palette; --cr-ansi-0..15 retune the 16 colours */
+    :where(:root, .cr-ansi) { --cr-ansi-0: #484f58; --cr-ansi-1: #ff7b72; --cr-ansi-2: #3fb950; --cr-ansi-3: #d29922; --cr-ansi-4: #58a6ff; --cr-ansi-5: #bc8cff;
+      --cr-ansi-6: #39c5cf; --cr-ansi-7: #b1bac4; --cr-ansi-8: #6e7681; --cr-ansi-9: #ffa198; --cr-ansi-10: #56d364; --cr-ansi-11: #e3b341; --cr-ansi-12: #79c0ff;
+      --cr-ansi-13: #d2a8ff; --cr-ansi-14: #56d4dd; --cr-ansi-15: #f0f6fc; --cr-ansi-fgd: #e6edf3; --cr-ansi-bgd: #0d1117; }
+    /* a dark terminal panel in every band: color-scheme keeps derived light-dark() colours on their dark value */
+    :where(.cr-ansi) { color-scheme: dark; margin: 0; padding: 18px 0; border: 1px solid #3d444d; border-radius: 14px; background: var(--cr-ansi-bgd); color: var(--cr-ansi-fgd);
+      font: 500 24px/1.5 var(--mono); tab-size: 2; overflow-x: auto; text-align: start; }
+    :where(.cr-ansi-l) { display: block; padding: 0 1.4ch; white-space: pre; border-left: 6px solid transparent; }
+    :where(mark.cr-ansi-l) { background: #4493f829; border-left-color: #4493f8; color: inherit; }
+    :where(.cr-ansi-n) { display: inline-block; min-width: 3ch; margin-right: 1.5ch; text-align: right; color: #6e7681; user-select: none; }
+    :where(.cr-ansi-fg) { color: var(--f); }
+    :where(.cr-ansi-bg) { background: var(--b); }
+    :where(.cr-ansi-b) { font-weight: 700; }
+    :where(.cr-ansi-d) { opacity: .6; }
+    :where(.cr-ansi-i) { font-style: italic; }
+    :where(.cr-ansi-u) { text-decoration: underline; }
+    :where(.cr-ansi-s) { text-decoration: line-through; }
+    :where(.cr-ansi-u.cr-ansi-s) { text-decoration: underline line-through; }
   /* safe-area insets (notch, home indicator) are 0 unless the page is drawn edge to edge (viewport-fit=cover) */
   :root { --mono: ui-monospace, Menlo, monospace; --sb: env(safe-area-inset-bottom, 0px); --sl: env(safe-area-inset-left, 0px); --sr: env(safe-area-inset-right, 0px); }
   /* chrome tokens for dark bands (body.light keeps its own greys); a skin's tokens override them inline on <html> */
@@ -2617,6 +3460,11 @@
   .ct-a11y :is(button:hover, button[aria-pressed="true"]) { background: #30363d; }
   .ct-a11y-state { margin-inline-start: .5em; padding: .1em .3em; border: 1px solid; border-radius: .25em; }
   .cracktro-reader pre { white-space: pre-wrap; overflow-wrap: anywhere; padding: .75em; border: 1px solid; }
+  /* ANSI colours an agent wrote into a code block, tuned for the light reading palette */
+  .cracktro-reader:not([data-palette="dark"]) { --cr-ansi-0: #24292f; --cr-ansi-1: #cf222e; --cr-ansi-2: #116329; --cr-ansi-3: #4d2d00; --cr-ansi-4: #0969da;
+    --cr-ansi-5: #8250df; --cr-ansi-6: #1b7c83; --cr-ansi-7: #57606a; --cr-ansi-8: #57606a; --cr-ansi-9: #a40e26; --cr-ansi-10: #1a7f37; --cr-ansi-11: #633c01;
+    --cr-ansi-12: #0550ae; --cr-ansi-13: #6639ba; --cr-ansi-14: #1b7c83; --cr-ansi-15: #24292f; --cr-ansi-fgd: var(--read-fg); --cr-ansi-bgd: var(--read-bg); }
+  .cracktro-reader[data-palette="dark"] { --cr-ansi-fgd: var(--read-fg); --cr-ansi-bgd: var(--read-bg); }
   .cracktro-reader table { table-layout: fixed; inline-size: 100%; border-collapse: collapse; }
   .cracktro-reader caption { text-align: start; font-weight: 700; }
   .cracktro-reader :is(th, td) { border: 1px solid; padding: .25em; text-align: start; vertical-align: top; }
@@ -2627,6 +3475,14 @@
   canvas.bg { position: fixed; inset: 0; width: 100vw; height: 100vh; }
   .stage { position: absolute; left: 50%; top: 50%; width: ${W}px; height: ${H}px; transform-origin: 0 0; }
   .slide { position: absolute; inset: 0; visibility: hidden; pointer-events: none; }
+  .cr-locked-slide { display: grid; place-items: center; padding: 9%; text-align: center; }
+  .cr-lock-card { box-sizing: border-box; width: min(100%, ${W * 0.68}px); padding: ${W * 0.026}px; border: 2px solid currentColor;
+    border-radius: 18px; color: light-dark(#1f2328, #f0f6fc); background: light-dark(#fff, #161b22); font-size: ${W * 0.023}px; }
+  .cr-lock-card > svg { width: 2em; height: 2em; }
+  .cr-lock-card h2 { font-size: 1.65em; margin: .15em 0; }
+  .cr-lock-card p { margin: .5em 0; }
+  .cr-lock-action { font: inherit; padding: .3em .75em; border: 2px solid currentColor; border-radius: .35em;
+    color: inherit; background: transparent; cursor: pointer; }
   /* siblings in a group: reveal-style horizontal push; --dx is +100% going forward, -100% going back, 0 on first load.
      crossing groups: vertical push, up going forward and down going back (same duration and easing) */
   .slide.active { visibility: visible; pointer-events: auto; animation: slide-in .8s cubic-bezier(.26,.86,.44,.985) both; }
@@ -2687,8 +3543,8 @@
   body.light .dots button { background: #1f232833; }
   body.light .dots button.hd { background: transparent; box-shadow: inset 0 0 0 2px #1f232859; }
   body.light .dots button.on { background: #1f2328; box-shadow: none; }
-  body.light .snd, body.light .fzb, body.light .smb, body.light .ntb, body.light .ksb, body.light .ccb, body.light .vcb, body.light .wzb, body.light .shb, body.light .tmb, body.light .arrows button { border-color: #9ea7b3; background: #e6eaefcc; color: #424a53; }
-  body.light .snd:hover, body.light .fzb:hover, body.light .smb:hover, body.light .ntb:hover, body.light .ksb:hover, body.light .ccb:hover, body.light .vcb:hover, body.light .wzb:hover, body.light .shb:hover, body.light .tmb:hover, body.light .arrows button:hover { color: #1f2328; border-color: #818b98; }
+  body.light .snd, body.light .fzb, body.light .smb, body.light .ntb, body.light .ksb, body.light .ccb, body.light .vcb, body.light .wzb, body.light .shb, body.light .cr-dock-action, body.light .arrows button { border-color: #9ea7b3; background: #e6eaefcc; color: #424a53; }
+  body.light .snd:hover, body.light .fzb:hover, body.light .smb:hover, body.light .ntb:hover, body.light .ksb:hover, body.light .ccb:hover, body.light .vcb:hover, body.light .wzb:hover, body.light .shb:hover, body.light .cr-dock-action:hover, body.light .arrows button:hover { color: #1f2328; border-color: #818b98; }
   /* research prototype badge on every gh cao slide (top right, clear of the chrome) */
   .proto { position: absolute; right: 110px; top: 76px; display: flex; align-items: center; gap: 14px; padding: 12px 22px; border: 2px dashed #e3b341; border-radius: 999px; background: #0d1117cc; font: 600 20px/1 var(--mono); letter-spacing: .12em; text-transform: uppercase; color: #e3b341; z-index: 5; }
   .proto i { width: 12px; height: 12px; border-radius: 50%; background: #e3b341; box-shadow: 0 0 12px #e3b341; animation: proto-blink 1.6s ease-in-out infinite; }
@@ -2739,7 +3595,7 @@
   .prv-top .prv-stp:empty { display: none; }
   .prv-top .prv-stp.end { opacity: .55; }
   /* --- example column button (dock): only on a column's head and its examples --- */
-  .vnb { position: fixed; right: calc(424px + var(--wz, 0px) + var(--sr)); bottom: calc(10px + var(--sb)); height: 34px; padding: 0 10px 0 6px; display: none; align-items: center; gap: 4px; border: 1px solid var(--ui-line); border-radius: 8px;
+  .vnb { position: fixed; right: calc(424px + var(--dock-extra, 0px) + var(--sr)); bottom: calc(10px + var(--sb)); height: 34px; padding: 0 10px 0 6px; display: none; align-items: center; gap: 4px; border: 1px solid var(--ui-line); border-radius: 8px;
     background: var(--ui-bg); color: var(--ui-fg); font: 600 13px/1 var(--mono); cursor: pointer; z-index: 5; transition: color .2s, border-color .2s, background .2s; touch-action: manipulation; }
   .vnb.on { display: flex; }
   .vnb:hover { color: var(--ui-hi); border-color: var(--ui-fg); }
@@ -2747,7 +3603,10 @@
   .vnb.head { color: #0d1117; background: #f0f6fc; border-color: #f0f6fc; }
   .vnb.head svg { animation: vnudge 1.6s ease-in-out infinite; }
   @keyframes vnudge { 0%, 100% { transform: translateY(-2px); } 50% { transform: translateY(3px); } }
-  @media (prefers-reduced-motion: reduce) { .vnb.head svg { animation: none; } }
+  .vnb.wiggle, .arrows button.wiggle { color: var(--ui-hi); border-color: var(--ui-fg); }
+  :is(.vnb, .arrows button).wiggle svg { animation: vwiggle .5s ease-in-out 2; }
+  @keyframes vwiggle { 0%, 100% { transform: rotate(0); } 20% { transform: rotate(-18deg); } 40% { transform: rotate(14deg); } 60% { transform: rotate(-10deg); } 80% { transform: rotate(6deg); } }
+  @media (prefers-reduced-motion: reduce) { .vnb.head svg { animation: none; } :is(.vnb, .arrows button).wiggle svg { animation: vwiggle .5s step-end 1; transform: none; } }
   body.light .vnb { border-color: #9ea7b3; background: #e6eaefcc; color: #424a53; }
   body.light .vnb:hover { color: #1f2328; border-color: #818b98; }
   body.light .vnb.head { color: #ffffff; background: #1f2328; border-color: #1f2328; }
@@ -2762,6 +3621,12 @@
   .active.bh .ch { animation: settle .7s cubic-bezier(.2,.9,.2,1) both calc(var(--i) * 30ms + .15s); }
   .bh-sub { margin: 34px 0 0; font-size: 40px; line-height: 1.25; color: #c9d1d9; font-variation-settings: "wght" 500, "wdth" var(--wdth); }
   .active .bh-sub { animation: rise .9s cubic-bezier(.2,.9,.2,1) both .45s; }
+  .bh-head .kicker { display: flex; align-items: center; gap: 18px; }
+  .bh-ic svg { display: block; width: 52px; height: 52px; fill: var(--bh); filter: drop-shadow(0 0 12px color-mix(in srgb, var(--bh) 60%, transparent)); }
+  .bh-kt { padding-left: 18px; border-left: 2px solid currentColor; color: var(--bh2); }
+  .bh-q { margin: 22px 0 0; padding-left: 22px; border-left: 4px solid var(--bh); font-size: 34px; line-height: 1.25; color: var(--bh2); font-variation-settings: "wght" 600, "wdth" var(--wdth); }
+  .active .bh-q { animation: rise .9s cubic-bezier(.2,.9,.2,1) both .6s; }
+  .bh-many .bh-q { margin-top: 16px; font-size: 30px; }
   .bh-map { position: absolute; right: 140px; top: 182px; display: flex; flex-direction: column; gap: 9px; }
   .bh-mrow { display: flex; align-items: center; gap: 5px; }
   .active .bh-mrow { animation: rise .7s cubic-bezier(.2,.9,.2,1) both calc(var(--i) * 45ms + .2s); }
@@ -2772,11 +3637,11 @@
   .bh-mrow i.hd { background: transparent; box-shadow: inset 0 0 0 2px #ffffff60; }
   .bh-mrow.on i { background: var(--bh); box-shadow: 0 0 14px var(--bh); }
   .bh-mrow.on i.hd { background: transparent; box-shadow: inset 0 0 0 2px var(--bh2); }
-  .bh-row { position: absolute; left: 140px; right: 140px; bottom: 190px; margin: 0; padding: 0; list-style: none; display: flex; gap: 22px; }
+  .bh-row { position: absolute; left: 140px; right: 140px; bottom: calc(190px + var(--bh-lift, 0px)); margin: 0; padding: 0; list-style: none; display: flex; gap: 22px; }
   .bh-row li { cursor: pointer; touch-action: manipulation; -webkit-tap-highlight-color: transparent; flex: 1; min-width: 0; height: 170px; padding: 26px 28px; border: 1px solid #3d444d; border-top: 4px solid var(--bh); border-radius: 14px;
     background: #151b23cc; display: flex; flex-direction: column; justify-content: space-between; }
   .bh-row li:hover { border-color: var(--bh2); background: #1f2630cc; }
-  .active .bh-row li { animation: rowin .8s cubic-bezier(.2,.9,.2,1) both calc(var(--i) * 90ms + .5s); }
+  .active .bh-row li { animation: rowin .8s cubic-bezier(.2,.9,.2,1) both calc(var(--i) * 75ms + .9s); }
   @keyframes rowin { from { opacity: 0; transform: translateX(120px); } to { opacity: 1; transform: none; } }
   .bh-n { font: 600 22px/1 var(--mono); color: var(--bh2); letter-spacing: .1em; display: flex; align-items: center; justify-content: space-between; gap: 8px; }
   .bh-k { font-size: .8em; letter-spacing: .02em; padding: 3px 8px; border-radius: 999px; color: #0d1117; background: var(--bh2); }
@@ -2787,9 +3652,26 @@
   .bh-row.many li { height: 150px; padding: 18px 22px; }
   .bh-row.many .bh-t { font-size: 25px; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 3; overflow: hidden; padding-bottom: .2em; margin-bottom: -.2em; }
   .bh-t { font-size: 28px; line-height: 1.15; font-variation-settings: "wght" 600, "wdth" var(--wdth); }
+  .bh-row.chapters { bottom: calc(165px + var(--bh-lift, 0px)); align-items: start; gap: 26px; }
+  .bh-chapter { flex: 1; min-width: 0; padding-top: 12px; border-top: 3px solid #3d444d; }
+  .bh-chapter.cr-reveal-item { opacity: 1; transform: none; outline: none; }
+  .bh-chapter.cr-reveal-current { border-color: var(--bh); }
+  .bh-chapter h3 { margin: 0 0 12px; color: #9198a1; font: 650 30px/1.2 var(--sans); }
+  .bh-chapter.cr-reveal-current h3 { color: var(--bh2); }
+  .bh-chapter.cr-reveal-future ol { visibility: hidden; }
+  .bh-chapter ol { display: grid; gap: 6px; margin: 0; padding: 0; list-style: none; }
+  .bh-chapter li { flex-direction: row; justify-content: start; align-items: center; gap: 12px; height: auto; min-height: 48px; padding: 8px 12px; border-radius: 8px; border-top-width: 1px; }
+  .active .bh-chapter li { animation: none; }
+  .active .bh-chapter.cr-reveal-current li { animation: rise .35s ease-out both calc(var(--i) * 45ms); }
+  html.motion-off .active .bh-chapter.cr-reveal-current li { animation: none; }
+  @media (prefers-reduced-motion: reduce) { html .active .bh-chapter.cr-reveal-current li { animation: none; } }
+  .bh-chapter .bh-n { flex: none; }
+  .bh-chapter .bh-t { font-size: 23px; }
+  .bh-step-cue { position: absolute; right: 0; top: calc(100% + 16px); margin: 0; color: var(--bh2); font: 500 20px/1.2 var(--mono); }
   /* light bands: dark ink, pale cards; --bh2 (accent[2]) is text there, so a light band's accent[2] must be dark */
   body.light .bh .l-grad .ch { background-image: linear-gradient(90deg, var(--bh), var(--bh2), #1f2328, var(--bh2), var(--bh)); }
   body.light .bh-sub { color: #424a53; }
+  body.light .bh-ic svg { filter: none; }
   body.light .bh-ml { color: #59636e; }
   body.light .bh-mrow.on .bh-ml { color: #1f2328; }
   body.light .bh-mrow i { background: #1f232833; }
@@ -2799,6 +3681,8 @@
   body.light .bh-row li { border-color: #d1d9e0; border-top-color: var(--bh); background: #ffffffcc; color: #1f2328; }
   body.light .bh-row li:hover { border-color: var(--bh2); background: #ffffff; }
   body.light .bh-k { color: #ffffff; }
+  body.light .bh-chapter:not(.cr-reveal-current) { border-color: #afb8c1; }
+  body.light .bh-chapter:not(.cr-reveal-current) h3 { color: #59636e; }
   .arrows { position: fixed; left: calc(12px + var(--sl)); bottom: calc(10px + var(--sb)); display: none; gap: 6px; z-index: 5; touch-action: manipulation; -webkit-user-select: none; user-select: none; }
   .arrows button { width: 34px; height: 34px; padding: 7px; border: 1px solid var(--ui-line); border-radius: 8px; background: var(--ui-bg);
     color: var(--ui-fg); cursor: pointer; transition: color .2s, border-color .2s; touch-action: manipulation; -webkit-tap-highlight-color: transparent; }
@@ -2808,17 +3692,17 @@
   body.compact-nav .dots { display: none; }
   body:is(.compact-nav, .step-nav) .arrows { display: flex; }
   /* compact dock: translucent after a few idle seconds (body.nav-idle); any touch, key or focus restores it. */
-  body.compact-nav :is(.arrows, .stp, .vnb, .snd, .fzb, .smb, .ntb, .ksb, .wzb, .shb, .tmb, .drb, .tourp) { transition: opacity .4s, color .2s, border-color .2s, background .2s,
+  body.compact-nav :is(.arrows, .stp, .vnb, .snd, .fzb, .smb, .ntb, .ksb, .wzb, .shb, .cr-dock-action, .drb, .tourp) { transition: opacity .4s, color .2s, border-color .2s, background .2s,
     transform .45s cubic-bezier(.2,.9,.2,1), bottom .45s cubic-bezier(.2,.9,.2,1); }
-  body.compact-nav.nav-idle :is(.arrows, .vnb, .snd, .fzb, .smb, .ntb, .ksb, .wzb, .shb, .tmb, .drb, .tourp) { opacity: .4; }
+  body.compact-nav.nav-idle :is(.arrows, .vnb, .snd, .fzb, .smb, .ntb, .ksb, .wzb, .shb, .cr-dock-action, .drb, .tourp) { opacity: .4; }
   body.compact-nav.nav-idle .stp { opacity: .3; }
   body.compact-nav.nav-idle .stp.end { opacity: .15; }
-  body.compact-nav.nav-idle :is(.arrows:has(:focus-visible), .vnb:focus-visible, .snd:focus-visible, .fzb:focus-visible, .smb:focus-visible, .ntb:focus-visible, .ksb:focus-visible, .wzb:focus-visible, .shb:focus-visible, .tmb:focus-visible, .drb:focus-visible, .tourp:has(:focus-visible)) { opacity: 1; }
-  @media (prefers-reduced-motion: reduce) { body.compact-nav :is(.arrows, .stp, .vnb, .snd, .fzb, .smb, .ntb, .ksb, .wzb, .shb, .tmb, .drb, .tourp) { transition: none; } }
-  .snd, .fzb, .smb, .ntb, .ksb, .ccb, .vcb, .wzb, .shb, .tmb { position: fixed; right: calc(24px + var(--sr)); bottom: calc(10px + var(--sb)); width: 34px; height: 34px; padding: 6px; border: 1px solid var(--ui-line); border-radius: 8px;
+  body.compact-nav.nav-idle :is(.arrows:has(:focus-visible), .arrows:has(.wiggle), .vnb.wiggle, .vnb:focus-visible, .snd:focus-visible, .fzb:focus-visible, .smb:focus-visible, .ntb:focus-visible, .ksb:focus-visible, .wzb:focus-visible, .shb:focus-visible, .cr-dock-action:focus-visible, .drb:focus-visible, .tourp:has(:focus-visible)) { opacity: 1; }
+  @media (prefers-reduced-motion: reduce) { body.compact-nav :is(.arrows, .stp, .vnb, .snd, .fzb, .smb, .ntb, .ksb, .wzb, .shb, .cr-dock-action, .drb, .tourp) { transition: none; } }
+  .snd, .fzb, .smb, .ntb, .ksb, .ccb, .vcb, .wzb, .shb, .cr-dock-action { position: fixed; right: calc(24px + var(--sr)); bottom: calc(10px + var(--sb)); width: 34px; height: 34px; padding: 6px; border: 1px solid var(--ui-line); border-radius: 8px;
     background: var(--ui-bg); color: var(--ui-fg); cursor: pointer; z-index: 5; transition: color .2s, border-color .2s, background .2s; }
-  .snd:hover, .fzb:hover, .smb:hover, .ntb:hover, .ksb:hover, .ccb:hover, .vcb:hover, .wzb:hover, .shb:hover, .tmb:hover { color: var(--ui-hi); border-color: var(--ui-fg); }
-  .snd svg, .fzb svg, .smb svg, .ntb svg, .ksb svg, .ccb svg, .vcb svg, .wzb svg, .shb svg, .tmb svg { width: 100%; height: 100%; display: block; }
+  .snd:hover, .fzb:hover, .smb:hover, .ntb:hover, .ksb:hover, .ccb:hover, .vcb:hover, .wzb:hover, .shb:hover, .cr-dock-action:hover { color: var(--ui-hi); border-color: var(--ui-fg); }
+  .snd svg, .fzb svg, .smb svg, .ntb svg, .ksb svg, .ccb svg, .vcb svg, .wzb svg, .shb svg, .cr-dock-action svg { width: 100%; height: 100%; display: block; }
   .fzb { right: calc(64px + var(--sr)); }
   .smb { right: calc(104px + var(--sr)); }
   .ntb { right: calc(144px + var(--sr)); }
@@ -2830,19 +3714,28 @@
   /* workflow wizard (W): only when create() receives config.wizard */
   .wzb { right: calc(304px + var(--sr)); }
   .wzb:hover { color: #e3b341; border-color: #d29922; }
+  /* Deck tools share the wizard row when there is room, and the ink row on small screens. */
+  .cr-toolbar { --offset: calc(304px + var(--wz, 0px)); position: fixed; right: calc(var(--offset) + var(--sr)); bottom: calc(10px + var(--sb));
+    z-index: 5; display: flex; gap: 6px; max-width: calc(100vw - var(--offset) - var(--sr) - var(--sl) - 12px); overflow-x: auto; scrollbar-width: none; }
+  .cr-toolbar > button { position: static; flex: none; fill: currentColor; }
+  .cr-toolbar > button:focus-visible { outline: 2px solid currentColor; outline-offset: -3px; }
+  body:is(.lobby, .rec) .cr-toolbar, .cr-toolbar:empty,
+  body:not(.kiosk) .cr-toolbar > [data-visibility="kiosk"], body.kiosk .cr-toolbar > [data-visibility="show"] { display: none; }
+  body:not(.kiosk) .cr-toolbar.separate { --offset: 24px; bottom: calc(52px + var(--sb)); }
+  body.kiosk .cr-toolbar { --offset: 304px; }
   /* ink (ZoomIt-style annotations, see ---------- ink ----------): arrow, box and zoom tools left of the
-     wizard (--wz is its slot, 0 without one); the clear button shows only while the slide holds drawings */
+     wizard and deck tools; the clear button shows only while the slide holds drawings */
   .drb { position: fixed; bottom: calc(10px + var(--sb)); width: 34px; height: 34px; padding: 6px; border: 1px solid var(--ui-line); border-radius: 8px;
     background: var(--ui-bg); color: var(--ui-fg); cursor: pointer; z-index: 5; transition: color .2s, border-color .2s, background .2s; }
   .drb:hover { color: var(--ui-hi); border-color: var(--ui-fg); }
   .drb svg { width: 100%; height: 100%; display: block; }
-  .drb.ar { right: calc(304px + var(--wz, 0px) + var(--sr)); }
-  .drb.bx { right: calc(344px + var(--wz, 0px) + var(--sr)); }
-  .drb.zm { right: calc(384px + var(--wz, 0px) + var(--sr)); }
-  .drb.cl { right: calc(424px + var(--wz, 0px) + var(--sr)); display: none; }
+  .drb.ar { right: calc(304px + var(--dock-extra, 0px) + var(--sr)); }
+  .drb.bx { right: calc(344px + var(--dock-extra, 0px) + var(--sr)); }
+  .drb.zm { right: calc(384px + var(--dock-extra, 0px) + var(--sr)); }
+  .drb.cl { right: calc(424px + var(--dock-extra, 0px) + var(--sr)); display: none; }
   .drb.cl.on { display: block; }
   @media (width > 900px) {
-    body:has(.drb.cl.on) .vnb { right: calc(464px + var(--wz, 0px) + var(--sr)); }
+    body:has(.drb.cl.on) .vnb { right: calc(464px + var(--dock-extra, 0px) + var(--sr)); }
   }
   .drb[aria-pressed="true"] { color: var(--ink); border-color: var(--ink); box-shadow: inset 0 -3px var(--ink); }
   body.light .drb { border-color: #9ea7b3; background: #e6eaefcc; color: #424a53; }
@@ -2886,10 +3779,10 @@
   body.kiosk.nav-idle .pwb:not(:focus-visible) { opacity: 0; }
   body.light.kiosk .pwb { color: #1f2328; border-color: #1f2328; background: #e6eaefcc; }
   .pwb[aria-pressed="true"] { box-shadow: inset 0 -3px currentColor; }
-  /* break timer in kiosk mode: left of the presenter button; the rotation holds while it is open */
-  body.kiosk .tmb { opacity: 1; color: #f0f6fc; border-color: #f0f6fc; transition: opacity .4s, color .2s, border-color .2s; }
-  body.kiosk.nav-idle .tmb:not(:focus-visible) { opacity: 0; }
-  body.light.kiosk .tmb { color: #1f2328; border-color: #1f2328; }
+  /* break timer and deck tools in kiosk mode, left of the presenter button */
+  body.kiosk .cr-dock-action { opacity: 1; color: #f0f6fc; border-color: #f0f6fc; transition: opacity .4s, color .2s, border-color .2s; }
+  body.kiosk.nav-idle .cr-dock-action:not(:focus-visible) { opacity: 0; }
+  body.light.kiosk .cr-dock-action { color: #1f2328; border-color: #1f2328; }
   /* the presenter window: the live slide on the left (the deck's own stage, synced with the audience window), and a
      side panel with the clock, elapsed time, next slide, speaker notes and controls */
   body.presenter :is(.dots, .arrows, .stp, .vnb, .snd, .fzb, .smb, .ntb, .ksb, .ccb, .vcb, .pwb, .tmb, .wzb, .shb, .drb, .tourp, .notes, .progress, .cc) { display: none !important; }
@@ -2947,12 +3840,15 @@
     white-space: pre-line; overflow-wrap: anywhere; max-height: calc(100dvh - 140px); overflow-y: auto; overscroll-behavior: contain; }
   .notes.on { display: block; }
   body:not(.compact-nav) .notes { left: 330px; }
+  @media (width > 900px) { body:has(.cr-toolbar.separate) .notes { bottom: calc(94px + var(--sb)); } }
   /* Labelled cues ("What: ...") get a label column and a divider so each reads as its own block. */
   .notes .cue { display: grid; grid-template-columns: 5.5em 1fr; align-items: baseline; gap: 4px 16px; margin: 0; }
   .notes .cue + .cue { margin-top: 14px; padding-top: 14px; border-top: 1px solid #3d444d; }
   .notes .cue-k { font: 600 13px/1.4 var(--mono); letter-spacing: .08em; text-transform: uppercase; color: #79c0ff; white-space: nowrap; }
   /* narrower windows give the drawing tools their own right-aligned row above the dock, clear of the compact arrows */
   @media (max-width: 900px) {
+    body:not(.kiosk) .cr-toolbar.separate { --offset: 144px; }
+    body:not(.kiosk):has(.drb.cl.on) .cr-toolbar.separate { --offset: 184px; }
     .drb { bottom: calc(52px + var(--sb)); }
     .drb.ar { right: calc(24px + var(--sr)); }
     .drb.bx { right: calc(64px + var(--sr)); }
@@ -2962,6 +3858,8 @@
     .notes { bottom: calc(94px + var(--sb)); }
   }
   @media (max-width: 640px) {
+    body:not(.kiosk) .cr-toolbar.separate { bottom: calc(94px + var(--sb)); }
+    body.kiosk .cr-toolbar { --offset: 224px; bottom: calc(52px + var(--sb)); }
     .snd, .fzb, .smb, .ntb, .ksb, .vnb { bottom: calc(52px + var(--sb)); }
     /* kiosk's stop and sound buttons move up a row: the presenter button closes up beside captions */
     .pwb { right: calc(144px + var(--sr)); }
@@ -3024,6 +3922,8 @@
   .smp-h { flex: 1; margin: 0; font: 600 14px/1 var(--mono); letter-spacing: .1em; text-transform: uppercase; color: #9198a1; }
   .smp-body { flex: 1; min-height: 0; overflow-y: auto; padding: 8px 24px 24px; display: flex; flex-direction: column; gap: 18px; }
   .smp-bar .smp-scheme:disabled { opacity: .5; cursor: not-allowed; }
+  .smp-ver { font: 500 12px/1 var(--mono); color: #9198a1; text-decoration: none; }
+  a.smp-ver:hover { text-decoration: underline; text-underline-offset: .15em; }
   .smp-bar .smp-a11y {
     min-block-size: 44px; padding: 6px; border: 0; background: transparent; color: inherit;
     font: 600 .875rem/1.3 var(--sans); text-decoration: underline; text-underline-offset: .15em;
@@ -3059,7 +3959,7 @@
   body.light .smp-t { background: #ffffff; border-color: #9ea7b3; border-left-color: var(--c); }
   body.light .smp-t.hd { background: transparent; }
   body.light .smp-t:hover { background: #eaeef2; }
-  body.light .smp-h, body.light .smp-t b, body.light .smp-l small { color: #59636e; }
+  body.light .smp-h, body.light .smp-ver, body.light .smp-t b, body.light .smp-l small { color: #59636e; }
   body.light .smp-l { color: #1f2328; }
   /* tours: dimmed tiles are outside the current tour; the tours list sits at the very bottom of the map */
   .smp-t.out { opacity: .35; }
@@ -3493,8 +4393,8 @@
   .fm-task { opacity: .45; } .fm-task.on { opacity: 1; }
   .fm-task.on rect, .fm-sched.on rect { stroke: var(--c); fill: #161b22; filter: drop-shadow(0 0 18px var(--c)); }
   .fm-maint.on circle { filter: drop-shadow(0 0 18px #4493f8); }
-  .fm-out rect { fill: #0d1117; stroke: #9198a1; stroke-width: 2; }
-  .fm-out { opacity: .35; transform-box: fill-box; transform-origin: center; transition: opacity .3s; }
+  .fm-out rect { fill: light-dark(#f6f8fa, #0d1117); stroke: #9198a1; stroke-width: 2; }
+  .fm-out { --fm-out-ink: light-dark(#1f2328, #f0f6fc); opacity: .35; transform-box: fill-box; transform-origin: center; transition: opacity .3s; }
   .fm-out.on { opacity: 1; animation: fm-pop .5s cubic-bezier(.3,1.6,.4,1); }
   .fm-out.on rect { stroke: var(--c); filter: drop-shadow(0 0 14px var(--c)); }
   .fm-pill.g rect { stroke: #9198a1; filter: none; }
@@ -3687,7 +4587,18 @@
   @keyframes cw-in { from { opacity: 0; translate: 0 30px; scale: .98; } }
   @keyframes cw-pop { from { opacity: 0; scale: .6; } }
   @keyframes cw-spin { to { rotate: 360deg; } }
-  @media (prefers-reduced-motion: reduce) { .cw-ring, .active .cw-box, .active .cw-tag, .active .cw-b, .active .cw-key span { animation: none; } .cw-face { transition: none; } }
+  /* aw.crew community wall: labelled blocks of round avatars; .cw-lap when they overlap to keep the minimum size */
+  .cw-comm { touch-action: auto; }
+  .cw-ch { position: absolute; display: flex; align-items: center; gap: 14px; height: 40px; border-bottom: 1px solid color-mix(in srgb, var(--c) 40%, #3d444d); }
+  .cw-ch > b { font: 600 20px/1 var(--mono); letter-spacing: .2em; text-transform: uppercase; color: var(--c); }
+  .cw-ch > span { padding: 4px 10px; border-radius: 2em; font: 600 18px/1 var(--mono); color: #f0f6fc; background: color-mix(in srgb, var(--c) 30%, #3d444d); }
+  .cw-a { --ring: light-dark(#fff, #0d1117); position: absolute; width: var(--sz); height: var(--sz); border-radius: 50%;
+    background: color-mix(in srgb, var(--c) 22%, light-dark(#fff, #161b22)); box-shadow: 0 0 0 2px var(--ring); transition: scale .2s, box-shadow .2s; }
+  .cw-a:hover { z-index: 1; scale: 1.5; box-shadow: 0 0 0 2px var(--ring), 0 0 0 4px var(--c); }
+  .cw-af { display: grid; place-items: center; width: 100%; height: 100%; border-radius: 50%; object-fit: cover; }
+  .cw-af.eng svg { width: 56%; height: 56%; }
+  .active .cw-ch { animation: cw-in .7s cubic-bezier(.2,.9,.2,1) both calc(var(--i) * 140ms + 150ms); }
+  @media (prefers-reduced-motion: reduce) { .cw-ring, .active .cw-box, .active .cw-tag, .active .cw-b, .active .cw-key span, .active .cw-ch { animation: none; } .cw-face, .cw-a { transition: none; } }
   `);
 
   // ---------- opt-in HTML card connectors ----------
@@ -3799,6 +4710,142 @@
       },
     };
   }
+  // ---------- slide workers ----------
+  /** @type {CracktroDeck.API["registerWorker"]} */
+  function registerWorker(slide, name) {
+    if (!slide?.el || typeof name !== "string" || !/^[a-zA-Z0-9_-]+$/.test(name))
+      throw new TypeError("CracktroDeck.registerWorker: expected a slide and a worker file stem");
+    const { enter, leave } = slide;
+    let active = false, nextId = 0;
+    /** @type {Worker | undefined} */
+    let worker;
+    const pending = new Map();
+    const stop = error => {
+      worker?.terminate();
+      worker = undefined;
+      removeEventListener("pagehide", unload);
+      for (const call of pending.values()) call.reject(error);
+      pending.clear();
+    };
+    const unload = () => stop(new DOMException(`Slide worker ${name} unloaded`, "AbortError"));
+    slide.enter = function (dir) {
+      active = true;
+      return enter?.call(this, dir);
+    };
+    slide.leave = function (dir) {
+      active = false;
+      unload();
+      return leave?.call(this, dir);
+    };
+    const call = (...args) => new Promise((resolve, reject) => {
+      if (!active) throw new DOMException(`Slide worker ${name} is inactive`, "InvalidStateError");
+      if (!worker) {
+        const current = new Worker(new URL("slide-worker.js", RUNTIME_SRC), { name });
+        worker = current;
+        addEventListener("pagehide", unload);
+        current.onerror = event => {
+          if (worker === current) stop(new Error(event.message || `Failed to load slide worker ${name}`));
+        };
+        current.onmessageerror = () => {
+          if (worker === current) stop(new Error(`Cannot deserialize reply from slide worker ${name}`));
+        };
+        current.onmessage = ({ data }) => {
+          if (worker !== current) return;
+          const call = pending.get(data?.id);
+          if (!call) return;
+          pending.delete(data.id);
+          if (data.error) call.reject(Object.assign(new Error(data.error.message), { name: data.error.name }));
+          else call.resolve(data.result);
+        };
+      }
+      const id = ++nextId;
+      // postMessage clones now (and can throw); replies arrive on a later turn.
+      worker.postMessage({ id, args });
+      pending.set(id, { resolve, reject });
+    });
+    return Object.assign(call, { pending: () => pending.size });
+  }
+
+  // Only these built-in scripts can be loaded. UAS reads each preceding global at registration time.
+  /** @type {Record<CracktroDeck.LazyEngineId, [string, string][]>} */
+  const engineScripts = {
+    graph: [["graph.js", "CracktroGraph"]],
+    kinetic: [["kinetic.js", "CracktroKinetic"]],
+    repotown: [["repotown.js", "CracktroRepotown"]],
+    uas: [["sim.js", "CracktroSim"], ["uas.js", "CracktroUAS"], ["uas-explorer.js", "CracktroUASExplorer"], ["uas-modules.js", "CracktroUASModules"]],
+  };
+  /** @type {Map<string, Promise<void>>} */
+  const engineLoads = new Map();
+  /** @type {CracktroDeck.API["lazyEngine"]} */
+  function lazyEngine(id, options) {
+    if (typeof id !== "string" || !Object.hasOwn(engineScripts, id)) throw new Error("CracktroDeck.lazyEngine: unknown engine");
+    const { el, wait, prewarm } = options;
+    const base = new URL(".", RUNTIME_SRC || location.href).href;
+    const load = async () => {
+      for (const [file, name] of engineScripts[id]) {
+        const ready = () => Reflect.get(window, name);
+        if (ready()) continue;
+        let pending = engineLoads.get(file);
+        if (!pending) {
+          pending = new Promise((resolve, reject) => {
+            const script = document.createElement("script");
+            script.src = new URL(file, base).href;
+            script.onload = () => ready() ? resolve(undefined) : reject(new Error(`${file} did not register ${name}`));
+            script.onerror = () => reject(new Error(`could not load ${file}`));
+            document.head.appendChild(script);
+          }).finally(() => engineLoads.delete(file));
+          engineLoads.set(file, pending);
+        }
+        await pending;
+      }
+    };
+    /** @type {ReturnType<CracktroDeck.LazyEngineOptions["mount"]> | undefined} */
+    let inner;
+    let visit = 0;
+    const mount = () => {
+      inner ??= options.mount(base);
+      if (prewarm) window.removeEventListener("cracktro:slide", approach);
+      wait.hidden = true;
+      return inner;
+    };
+    async function approach(/** @type {Event} */ event) {
+      const index = Array.from(el.parentElement?.children || []).indexOf(el);
+      if (inner || index < 0 || Math.abs(index - /** @type {CustomEvent} */ (event).detail.index) !== 1) return;
+      try {
+        await load();
+        if (prewarm === "mount" && !inner) await mount().prefetch?.();
+        else window.removeEventListener("cracktro:slide", approach);
+      } catch (error) {
+        // Speculative failures must not interrupt the current slide. Entry retries and reports failures in place.
+        debugLog("cracktro:lazy")(id, error);
+      }
+    }
+    if (prewarm) window.addEventListener("cracktro:slide", approach);
+    return {
+      async enter(direction = 1) {
+        const current = ++visit;
+        try {
+          if (!inner) await load();
+          if (current === visit) await mount().enter?.(direction);
+        } catch (error) {
+          if (current !== visit) return;
+          wait.hidden = false;
+          wait.textContent = options.error(error instanceof Error ? error.message : String(error));
+        }
+      },
+      leave(direction) {
+        ++visit;
+        inner?.leave?.(direction);
+      },
+      steps: () => inner?.steps?.() ?? [0, options.steps],
+      onNext: () => inner?.onNext?.() ?? false,
+      onPrev: () => inner?.onPrev?.() ?? false,
+      describe: (step, total, direction) => inner?.describe?.(step, total, direction),
+      remaining: () => inner?.remaining?.() ?? 0,
+      still: () => inner?.still?.(),
+    };
+  }
+
   // ---------- slide modules ----------
   // A deck may keep each slide in its own file (deck/<id>.js) that calls CracktroDeck.slide({ id, css, build });
   // index.html loads those files before deck.js, and create() without `slides` builds them in load order.
@@ -3818,12 +4865,66 @@
   /** @param {CracktroDeck.SlideModule[]} modules @param {CracktroDeck.Services & Record<string, any>} kit @returns {CracktroDeck.Slide[]} */
   const buildModules = (modules, kit) =>
     modules.map(m => {
-      const s = m.build(kit);
+      const safeId = m.id.replace(/[^a-zA-Z0-9_-]/g, "-");
+      const uid = (name = "id") => `cr-${safeId}-${name}`;
+      const url = (name = "id") => `url(#${uid(name)})`;
+      const s = m.build({ uid, url, ...kit });
       if (!s || typeof s !== "object" || !s.el) throw new Error(`CracktroDeck.slide: #${m.id} build() must return a slide with an el`);
       if (s.id == null) s.id = m.id;
       else if (s.id !== m.id) throw new Error(`CracktroDeck.slide: #${m.id} build() returned #${s.id}`);
+      if (m.scope) s.el?.setAttribute?.("data-slide-scope", m.id);
       return s;
     });
+
+  // ---------- content loader ----------
+  // CracktroDeck.load({ content, as, parse, ...config }) reads the deck's content (a URL, a list of URLs, or an async
+  // function), hands it to the deck's own parse callback and calls create() with the result. The engine never reads
+  // the content: parse owns the format. It returns slides (an array or a factory), a config fragment merged over the
+  // rest of config, or nothing; a fragment's `order` lists the registered slide module ids to build, in that order.
+  // Failures reject the promise and dispatch the window event cracktro:error ({ detail: { error } }).
+  const LOAD_AS = ["text", "json", "arrayBuffer", "blob"];
+  /** @param {string} url @param {string} as */
+  const readContent = async (url, as) => {
+    if (typeof url !== "string" || !url) throw new TypeError("CracktroDeck.load: content must be a URL, a list of URLs or a function returning the content");
+    let res;
+    try {
+      res = await fetch(url);
+    } catch (e) {
+      const hint = location.protocol === "file:" ? " (a page opened from file:// cannot fetch; serve the deck over HTTP)" : "";
+      throw new Error(`CracktroDeck.load: could not fetch ${url}${hint}: ${/** @type {Error} */ (e)?.message || e}`, { cause: e });
+    }
+    if (!res.ok) throw new Error(`CracktroDeck.load: ${url} returned HTTP ${res.status}`);
+    return res[as]();
+  };
+  /** @param {string[]} order */
+  const orderModules = order => {
+    if (!Array.isArray(order) || !order.every(id => typeof id === "string")) throw new TypeError("CracktroDeck.load: order must be a list of slide module ids");
+    const byId = new Map(MODULES.map(m => [m.id, m]));
+    const missing = order.filter(id => !byId.has(id));
+    if (missing.length) throw new Error(`CracktroDeck.load: order names unregistered slide module(s) ${missing.map(id => `#${id}`).join(", ")}`);
+    if (new Set(order).size !== order.length) throw new Error("CracktroDeck.load: order lists a slide module twice");
+    const left = MODULES.filter(m => !order.includes(m.id)).map(m => `#${m.id}`);
+    if (left.length) console.warn(`CracktroDeck.load: order leaves out registered slide module(s) ${left.join(", ")}`);
+    MODULES.splice(0, MODULES.length, ...order.map(id => /** @type {CracktroDeck.SlideModule} */ (byId.get(id))));
+  };
+  /** @param {CracktroDeck.LoadConfig} config @returns {Promise<CracktroDeck.Controller>} */
+  async function load(config) {
+    try {
+      const { content, as = "text", parse, ...rest } = config || /** @type {any} */ ({});
+      if (typeof parse !== "function") throw new TypeError("CracktroDeck.load: parse(content, context) is required");
+      if (!LOAD_AS.includes(as)) throw new TypeError(`CracktroDeck.load: as must be one of ${LOAD_AS.join(", ")}, not ${JSON.stringify(as)}`);
+      const data =
+        typeof content === "function" ? await content() : Array.isArray(content) ? await Promise.all(content.map(url => readContent(url, as))) : await readContent(content, as);
+      const out = await parse(data, { modules: MODULES.map(m => m.id) });
+      if (out != null && typeof out !== "object" && typeof out !== "function") throw new TypeError("CracktroDeck.load: parse must return slides, a config object or nothing");
+      const { order, ...fragment } = Array.isArray(out) || typeof out === "function" ? { slides: out } : out || {};
+      if (order !== undefined) orderModules(order);
+      return create({ ...rest, ...fragment });
+    } catch (error) {
+      window.dispatchEvent(new CustomEvent("cracktro:error", { detail: { error } }));
+      throw error;
+    }
+  }
 
   // ---------- derived light colours ----------
   // In light mode a band authored dark is shown light (autoLight), and its deck colours follow automatically: each colour
@@ -3892,6 +4993,103 @@
     return out.filter(Boolean);
   };
   const PSEUDO_ELEMENT = /::?(?:before|after|first-line|first-letter|marker|placeholder|selection|backdrop|file-selector-button|-webkit-[\w-]+)(?:\([^)]*\))?$/i;
+  /** @param {string} text */
+  const stripCssComments = text => {
+    let out = "", q = "";
+    for (let i = 0; i < text.length; i++) {
+      const c = text[i];
+      if (q) {
+        out += c;
+        if (c === "\\") { if (i + 1 < text.length) out += text[++i]; }
+        else if (c === q) q = "";
+      } else if (c === '"' || c === "'") {
+        q = c;
+        out += c;
+      } else if (c === "/" && text[i + 1] === "*") {
+        const end = text.indexOf("*/", i + 2);
+        if (end < 0) break;
+        i = end + 1;
+      } else out += c;
+    }
+    return out;
+  };
+  /** @param {string} sel @param {string} scopeAttr */
+  const scopeSlideSelector = (sel, scopeAttr) => {
+    const pe = PSEUDO_ELEMENT.exec(sel)?.[0] || "";
+    const raw = sel.slice(0, sel.length - pe.length).trim();
+    if (!raw || raw === ":scope") return `${scopeAttr}${pe}`;
+    if (/^(?::root|html|body)(?![\w-])[^\s>+~]*$/i.test(raw)) return `${raw} :where(${scopeAttr})${pe}`;
+    const s = raw.replace(/:scope(?![\w-])/g, `:where(${scopeAttr})`);
+    return `:is(${s}):where(${scopeAttr}, ${scopeAttr} *)${pe}`;
+  };
+  /** @param {string} css @param {string} id */
+  const scopeSlideCss = (css, id) => {
+    if (!css || !css.trim()) return "";
+    const safeId = id.replace(/[^a-zA-Z0-9_-]/g, "-");
+    const scopeAttr = `[data-slide-scope="${id.replace(/\\/g, "\\\\").replace(/"/g, '\\"')}"]`;
+    const clean = stripCssComments(css);
+    /** @type {Map<string, string>} */
+    const kfMap = new Map();
+    for (const m of clean.matchAll(/@(?:-webkit-)?keyframes\s+([a-zA-Z_][\w-]*)/gi)) {
+      const name = m[1];
+      if (!name.startsWith(`cr-${safeId}-`)) kfMap.set(name, `cr-${safeId}-${name}`);
+    }
+    const rewriteDecls = (/** @type {string} */ body) =>
+      kfMap.size
+        ? body.replace(/(animation(?:-name)?\s*:\s*)([^;}]+)/gi, (_, prop, val) =>
+            prop + val.replace(/\b([a-zA-Z_][\w-]*)\b/g, (/** @type {string} */ tok) => kfMap.get(tok) || tok))
+        : body;
+    const walk = (/** @type {string} */ src) => {
+      let out = "", q = "", paren = 0, start = 0;
+      for (let i = 0; i < src.length; i++) {
+        const c = src[i];
+        if (q) {
+          if (c === "\\") i++;
+          else if (c === q) q = "";
+          continue;
+        }
+        if (c === '"' || c === "'") { q = c; continue; }
+        if (c === "(") { paren++; continue; }
+        if (c === ")" && paren > 0) { paren--; continue; }
+        if (paren > 0) continue;
+        if (c === ";") {
+          const stmt = src.slice(start, i + 1).trim();
+          if (stmt) out += `${stmt}\n`;
+          start = i + 1;
+        } else if (c === "{") {
+          const prelude = src.slice(start, i).trim();
+          let depth = 1, j = i + 1, bq = "";
+          for (; j < src.length && depth > 0; j++) {
+            const bc = src[j];
+            if (bq) {
+              if (bc === "\\") j++;
+              else if (bc === bq) bq = "";
+            } else if (bc === '"' || bc === "'") bq = bc;
+            else if (bc === "{") depth++;
+            else if (bc === "}") depth--;
+          }
+          const body = src.slice(i + 1, j - 1);
+          if (/^@(?:-webkit-)?keyframes\b/i.test(prelude)) {
+            const head = prelude.replace(/^(@(?:-webkit-)?keyframes\s+)([a-zA-Z_][\w-]*)/i, (_, at, name) => `${at}${kfMap.get(name) || name}`);
+            out += `${head} {${body}}\n`;
+          } else if (/^@(?:font-face|property|page)\b/i.test(prelude)) {
+            out += `${prelude} {${body}}\n`;
+          } else if (prelude.startsWith("@")) {
+            out += `${prelude} {\n${walk(body)}}\n`;
+          } else {
+            const sels = selectorList(prelude).map(sel => scopeSlideSelector(sel, scopeAttr));
+            if (sels.length) out += `${sels.join(", ")} {${rewriteDecls(body)}}\n`;
+          }
+          start = j;
+          i = j - 1;
+        }
+      }
+      return out;
+    };
+    return walk(clean);
+  };
+  /** @param {CracktroDeck.SlideModule} m */
+  const moduleCss = m => (!m.css ? "" : m.scope ? scopeSlideCss(m.css, m.id) : m.css);
   // The selector scoped to derived light bands, with the same specificity.
   /** @param {string} sel */
   const lightSelector = (sel, scope = "cr-auto-light") => {
@@ -3953,12 +5151,134 @@
   /** @param {CracktroDeck.Config} config */
   /** @type {CracktroDeck.Controller | null} the deck the last create() built, for scripts and tests */
   let DECK = null;
+  const validIcon = icon => (typeof icon === "string" && Object.hasOwn(AW_ICONS, icon)) ||
+    (Array.isArray(icon) && icon.length && icon.every(d => typeof d === "string"));
+  const deckIcon = icon => typeof icon === "string" ? awIconSvg(icon) : svgElement("svg", { viewBox: "0 0 24 24" }, icon.map(d => path(d)));
+
+  // Deck scripts may register before create/load or add tools to the running deck.
+  const toolbar = chromeElement("div", { class: "cr-toolbar", role: "group", "aria-label": "Deck tools" });
+  for (const t of ["touchstart", "touchend"]) toolbar.addEventListener(t, e => e.stopPropagation(), { passive: true });
+  /** @type {Map<string, HTMLButtonElement>} */
+  const toolbarButtons = new Map();
+  /** @type {(() => void) | undefined} */
+  let layoutToolbar;
+  /** @type {CracktroDeck.API["registerToolbarButton"]} */
+  function registerToolbarButton(options) {
+    const { id, label, icon, visibility = "show", onClick } = options || {};
+    const where = "CracktroDeck.registerToolbarButton";
+    if (typeof id !== "string" || !id.trim()) throw new TypeError(`${where}: id is required`);
+    if (toolbarButtons.has(id)) throw new Error(`${where}: ${id} is registered twice`);
+    if (typeof label !== "string" || !label.trim()) throw new TypeError(`${where}: label is required`);
+    if (!validIcon(icon)) throw new TypeError(`${where}: icon must be a CracktroDeck.aw.icons name or a list of 24-grid SVG paths`);
+    if (!["show", "kiosk", "both"].includes(visibility)) throw new TypeError(`${where}: visibility must be "show", "kiosk" or "both"`);
+    if (typeof onClick !== "function") throw new TypeError(`${where}: onClick is required`);
+    const mark = deckIcon(icon);
+    mark.setAttribute("aria-hidden", "true");
+    const button = deckElement("button", {
+      class: "cr-dock-action", type: "button", title: label, "aria-label": label,
+      "data-toolbar-id": id, "data-visibility": visibility,
+      onclick: e => {
+        e.stopPropagation();
+        if (DECK && button.getClientRects().length)
+          onClick({ deck: DECK, button, mode: document.body.classList.contains("kiosk") ? "kiosk" : "show" });
+      },
+    }, mark);
+    toolbarButtons.set(id, button);
+    toolbar.append(button);
+    layoutToolbar?.();
+    return () => {
+      if (toolbarButtons.get(id) !== button) return;
+      toolbarButtons.delete(id);
+      button.remove();
+      layoutToolbar?.();
+    };
+  }
+
+  // Band header templates: `bands[group]` is a [title, subtitle, id?] tuple or an object { title, subtitle?, id?, kicker?,
+  // question?, icon?, chapters? } the runtime renders as the band's title slide. Both normalise to the object form; bad entries throw.
+  const BAND_KEYS = ["title", "subtitle", "id", "kicker", "question", "icon", "chapters"];
+  const bandSpecs = bands => {
+    const out = {};
+    for (const [group, b] of Object.entries(bands || {})) {
+      const where = `CracktroDeck.create: bands.${group}`;
+      const spec = Array.isArray(b) ? { title: b[0], subtitle: b[1], id: b[2] } : b;
+      if (!spec || typeof spec !== "object") throw new TypeError(`${where} must be a [title, subtitle, id?] tuple or a { title, ... } object`);
+      const extra = Object.keys(spec).filter(k => !BAND_KEYS.includes(k));
+      if (extra.length) throw new TypeError(`${where} has unknown key(s) ${extra.join(", ")}; known: ${BAND_KEYS.join(", ")}`);
+      if (typeof spec.title !== "string" || !spec.title.trim()) throw new TypeError(`${where}.title must be a nonempty string`);
+      for (const k of ["subtitle", "id", "kicker", "question"])
+        if (spec[k] !== undefined && typeof spec[k] !== "string") throw new TypeError(`${where}.${k} must be a string`);
+      const icon = spec.icon;
+      if (icon !== undefined && !validIcon(icon))
+        throw new TypeError(`${where}.icon must be a CracktroDeck.aw.icons name (${Object.keys(AW_ICONS).join(", ")}) or a list of 24-grid SVG path strings`);
+      const chapters = spec.chapters;
+      if (chapters !== undefined && (!Array.isArray(chapters) || chapters.length < 2 ||
+        !chapters.every(c => Array.isArray(c) && c.length === 2 && c.every(t => typeof t === "string" && t.trim()))))
+        throw new TypeError(`${where}.chapters must contain at least two [start slide id, label] pairs`);
+      out[group] = { title: spec.title.trim(), subtitle: (spec.subtitle || "").trim(), id: spec.id, kicker: spec.kicker?.trim() || "", question: spec.question?.trim() || "", icon, chapters };
+    }
+    return out;
+  };
+  /** @param {string | null} token */
+  function createLiveSlide(token) {
+    /** @type {{ controller: AbortController, binding: CracktroDeck.LiveSlideData } | undefined} */
+    let active;
+    function stop() {
+      if (!active) return;
+      const { controller, binding } = active;
+      active = undefined;
+      controller.abort();
+      try {
+        binding.reset();
+      } catch (error) {
+        console.warn("Cracktro: could not reset live slide data", error);
+      }
+    }
+    /** @param {CracktroDeck.LiveSlideData} binding */
+    async function start(binding) {
+      stop();
+      if (!token) return;
+      const controller = new AbortController();
+      const { signal } = controller;
+      active = { controller, binding };
+      try {
+        if (!/^[a-z0-9]+(?:-[a-z0-9]+)*$/.test(binding.query)) throw new Error("Invalid live query ID");
+        const response = await fetch(`/.cracktro/live/${binding.query}`, {
+          headers: { Authorization: `Bearer ${token}` }, signal, redirect: "error",
+        });
+        if (response.status === 404) return;
+        if (!response.ok) throw new Error(`HTTP ${response.status}`);
+        const { data, asOf } = await response.json();
+        if (signal.aborted) return;
+        if (!data || typeof data !== "object" || typeof asOf !== "string" || !Number.isFinite(Date.parse(asOf))) {
+          throw new Error("Invalid live data response");
+        }
+        binding.render(data, asOf);
+      } catch (error) {
+        if (!signal.aborted) {
+          console.warn("Cracktro: could not refresh live slide data", error);
+          stop();
+        }
+      }
+    }
+    return { start, stop };
+  }
   function create(config = {}) {
     const h = chromeElement;
-    const { width: W = 1920, height: H = 1080, css = "", bands: BANDS = {}, solo: SOLO = {}, prototypes: PROTO = {}, tours: TOURS = {}, last = null, scheme: SCHEME = "auto" } = config;
+    const savedPlacement = document.querySelector('meta[name="cracktro-slide-placement"]')?.getAttribute("content");
+    /** @type {{ bands?: string[], slides?: [string, {group: string, parent: string | null}][], chapters?: [string, number[]][] }} */
+    const placement = savedPlacement ? JSON.parse(decodeURIComponent(savedPlacement)) : {};
+    const placements = new Map(placement.slides);
+    const chapterPositions = new Map(placement.chapters);
+    const { width: W = 1920, height: H = 1080, css = "", bands: BANDS_IN = {}, solo: SOLO = {}, prototypes: PROTO = {}, tours: TOURS = {}, last = null, scheme: SCHEME = "auto" } = config;
+    const BANDS = bandSpecs(BANDS_IN);
     if (SCHEME !== "auto" && !Object.hasOwn(SCHEMES, SCHEME)) throw new Error(`CracktroDeck.create: scheme must be "dark", "light" or "auto", not ${JSON.stringify(SCHEME)}`);
     for (const [name, sk] of Object.entries(config.skins || {}))
-      if (sk?.scheme !== undefined && sk.scheme !== "light") throw new Error(`CracktroDeck.create: skin ${JSON.stringify(name)} scheme must be "light", not ${JSON.stringify(sk.scheme)}`);
+      if (sk?.scheme !== undefined && !Object.hasOwn(SCHEMES, sk.scheme)) throw new Error(`CracktroDeck.create: skin ${JSON.stringify(name)} scheme must be "dark" or "light", not ${JSON.stringify(sk.scheme)}`);
+    const { animationLoops: LOOPS = DEFAULT_LOOPS } = config;
+    if (LOOPS !== Infinity && !(Number.isInteger(LOOPS) && LOOPS > 0))
+      throw new Error(`CracktroDeck.create: animationLoops must be a positive integer or Infinity, not ${typeof LOOPS === "number" ? LOOPS : JSON.stringify(LOOPS)}`);
+    MAX_LOOPS = LOOPS;
     // Bands start from the authored scheme's theme ("auto" decks are authored dark).
     const SCHEME_THEME = SCHEMES[SCHEME === "light" ? "light" : "dark"];
     const prefersLight = matchMedia("(prefers-color-scheme: light)");
@@ -3989,12 +5309,109 @@
     }
     // the presenter window stays silent: the audience window plays the sound
     const sfx = (!EMBED && !PRESENTER && config.sound) || SILENT;
-    const services = { h: deckElement, s: svgElement, letters, resetIndex, reveal, kbd, keys, head, card, font, connect: htmlConnect, sound: sfx, current: () => slides[cur] };
+    activeSound = sfx;
+    const services = { h: deckElement, s: svgElement, letters, resetIndex, reveal, stepper, registerWorker, kbd, keys, head, card, font, connect: htmlConnect, sound: sfx, current: () => slides[cur] };
+    // A tour's `engine` fixes aw.pickEngine for the deck opened on it (#id&tour=name, or ?tour=name without a hash),
+    // set before the kit and slides build since they draw their engines once.
+    /** @param {string | undefined} name @returns {CracktroDeck.Engine | ""} */
+    const tourEngineOf = name => {
+      const e = name != null && Object.hasOwn(TOURS, name) ? TOURS[name]?.engine : undefined;
+      return typeof e === "string" && AW_ENGINES.includes(/** @type {CracktroDeck.Engine} */ (e)) ? /** @type {CracktroDeck.Engine} */ (e) : "";
+    };
+    awTourEngine = tourEngineOf(
+      (() => {
+        const m = /[#&]tour=([^&]*)/.exec(location.hash);
+        try {
+          if (m) return decodeURIComponent(m[1]);
+        } catch {}
+        return location.hash.length > 1 ? undefined : new URLSearchParams(location.search).getAll("tour").at(-1);
+      })()
+    );
     if (config.slides && MODULES.length) throw new Error("CracktroDeck.create: pass config.slides or register slides with CracktroDeck.slide, not both");
     // config.kit adds the deck's shared helpers and data to the services each slide builder receives.
     const kit = config.kit ? { ...services, ...config.kit(services) } : services;
     const modules = config.slides ? [] : [...MODULES];
-    const slides = typeof config.slides === "function" ? config.slides(kit) : config.slides ? [...config.slides] : buildModules(modules, kit);
+    const authored = typeof config.slides === "function" ? config.slides(kit) : config.slides ? [...config.slides] : buildModules(modules, kit);
+    const lockStorageKey = (kind, name) => `cracktro-${kind}:${location.pathname}:${name}`;
+    const requiredTours = new Set();
+    const requiredSlides = new Set();
+    const visitedTours = new Map();
+    const failedProgress = new Set();
+    const savedProgress = new Set();
+    function hasProgress(kind, name) {
+      const key = lockStorageKey(kind, name);
+      if (savedProgress.has(key)) return true;
+      try {
+        if (localStorage.getItem(key) === "1") {
+          savedProgress.add(key);
+          return true;
+        }
+      } catch { /* Viewing remains available when browser storage is disabled. */ }
+      return false;
+    }
+    function recordProgress(kind, name) {
+      const key = lockStorageKey(kind, name);
+      if (failedProgress.has(key) || hasProgress(kind, name)) return false;
+      try {
+        localStorage.setItem(key, "1");
+        savedProgress.add(key);
+        return true;
+      } catch (error) {
+        failedProgress.add(key);
+        console.warn(`CracktroDeck: cannot save ${kind} progress for "${name}"`, error);
+        return false;
+      }
+    }
+    /** @typedef {{tour?: string, day?: string, time: number, afterSlides: readonly string[]}} SlideLockRule */
+    /** @type {Map<CracktroDeck.Slide, SlideLockRule>} */
+    const locks = new Map();
+    /** @type {Map<string, SlideLockRule>} */
+    const lockRules = new Map();
+    const tourCompleted = name => hasProgress("tour", name);
+    const eligible = rule => Date.now() >= rule.time && (!rule.tour || tourCompleted(rule.tour)) &&
+      rule.afterSlides.every(id => hasProgress("slide", id));
+    function lockDetails(rule) {
+      return [
+        rule.day ? h("p", {}, "Available from ", h("time", { datetime: rule.day }, rule.day), " (UTC).") : null,
+        rule.tour ? h("p", {}, `Visit every stop in the “${TOURS[rule.tour].title || rule.tour}” tour to unlock.`) : null,
+        rule.afterSlides.length ? h("p", { class: "cr-lock-progress" }) : null,
+        rule.tour && !EMBED && !PRESENTER ? h("button", {
+          class: "cr-lock-action", type: "button", onclick: () => tour(rule.tour),
+        }, "Start tour") : null,
+        h("p", { class: "cr-lock-status", role: "status" }),
+      ];
+    }
+    const slides = authored.map(original => {
+      const position = placements.get(original.id);
+      const slide = position ? Object.assign(original, { group: position.group, under: undefined }) : original;
+      if (slide.lock === undefined) return slide;
+      const { id, group, key, under } = slide;
+      const { tour, notBefore: day, afterSlides } = slide.lock ?? {};
+      if (!id) throw new Error("CracktroDeck: a locked slide needs a stable id");
+      const where = `CracktroDeck: slide #${id} lock`;
+      if (tour === undefined && day === undefined && afterSlides === undefined)
+        throw new Error(`${where} requires tour, notBefore or afterSlides`);
+      if (tour !== undefined && (typeof tour !== "string" || !tour || !Object.hasOwn(TOURS, tour)))
+        throw new Error(`${where} names an unknown tour: ${JSON.stringify(tour)}`);
+      const time = typeof day === "string" ? Date.parse(`${day}T00:00:00Z`) : -Infinity;
+      if (day !== undefined && (typeof day !== "string" || !/^\d{4}-\d{2}-\d{2}$/.test(day) ||
+        !Number.isFinite(time) || new Date(time).toISOString().slice(0, 10) !== day))
+        throw new Error(`${where}.notBefore must be a valid YYYY-MM-DD date`);
+      if (afterSlides !== undefined && (!Array.isArray(afterSlides) || !afterSlides.length ||
+        afterSlides.some(dep => typeof dep !== "string" || !dep)))
+        throw new Error(`${where}.afterSlides must be a nonempty list of slide ids`);
+      if (tour) requiredTours.add(tour);
+      const rule = { tour, day, time, afterSlides: [...new Set(afterSlides || [])] };
+      rule.afterSlides.forEach(dep => requiredSlides.add(dep));
+      lockRules.set(id, rule);
+      if (eligible(rule)) return slide;
+      const placeholder = { id, group, key, under, el: h("section", { class: "slide cr-locked-slide" },
+        h("div", { class: "cr-lock-card" },
+          strokeIcon({ "aria-hidden": "true" }, path("M7 11V7a5 5 0 0 1 10 0v4M5 11h14v10H5zM12 15v2")),
+          h("h2", {}, "Slide locked"), ...lockDetails(rule))) };
+      locks.set(placeholder, rule);
+      return placeholder;
+    });
     if (!slides.length) throw new Error("CracktroDeck.create: no slides");
     // Skins (data only): config.skins maps a name to an overlay of band themes, chrome tokens, typography and
     // sound style; config.skin names the default (else the first). A link's `skin` param, then the viewer's
@@ -4014,9 +5431,13 @@
     })();
     const THEME = {};
     const GROUPS = [...new Set(slides.map(s => s.group))];
-    // Light mode: scheme "light", scheme "auto" while the viewer prefers (or picks) light, or a skin with scheme "light".
+    // Forced-light decks and skins stay light; a dark skin takes precedence over auto mode.
     /** @returns {"dark" | "light"} */
-    const modeFor = (sk, prefLight = prefLightNow()) => (SCHEME === "light" || sk?.scheme === "light" || (colorVision === "off" && SCHEME === "auto" && prefLight) ? "light" : "dark");
+    const modeFor = (sk, prefLight = prefLightNow()) => {
+      if (SCHEME === "light" || sk?.scheme === "light") return "light";
+      if (sk?.scheme === "dark") return "dark";
+      return colorVision === "off" && SCHEME === "auto" && prefLight ? "light" : "dark";
+    };
     // scheme default (DEFAULT_THEME, or LIGHT_THEME for scheme "light") < config.themes[g] < skin.band < skin.dark or
     // skin.light (by the band's own light flag) < skin.bands[g], except the keys a band theme lists in `fixed` (e.g.
     // Brand Grid's pure white, gridless background), which no skin changes. In light mode a band authored dark is
@@ -4040,10 +5461,10 @@
     };
     buildThemes();
     // A row's display name: its band title, its solo label, or the raw group id.
-    const rowName = g => BANDS[g]?.[0] || SOLO[g] || g;
+    const rowName = g => BANDS[g]?.title || SOLO[g] || g;
     const runtimeStyle = Object.assign(document.createElement("style"), { textContent: runtimeCss(W, H) });
     document.head.append(runtimeStyle);
-    const allCss = [css, ...modules.map(m => m.css || "")].filter(Boolean).join("\n");
+    const allCss = [css, ...modules.map(moduleCss)].filter(Boolean).join("\n");
     const deckCssEl = allCss ? Object.assign(document.createElement("style"), { textContent: allCss }) : null;
     if (deckCssEl) document.head.append(deckCssEl);
     // Keep source colours as var() fallbacks before deriveLight rewrites them. Scoped variables switch palettes
@@ -4202,22 +5623,27 @@
     // config.last names the group that closes the deck (e.g. a finale), wherever its slides sit.
     const lastAt = last == null ? -1 : rows.findIndex(r => r.group === last);
     if (lastAt >= 0) rows.push(...rows.splice(lastAt, 1));
+    if (placement.bands) {
+      const order = new Map(placement.bands.map((group, i) => [group, i]));
+      rows.sort((a, b) => (order.get(a.group) ?? order.size) - (order.get(b.group) ?? order.size));
+    }
     // Columns (third level): a slide with `key` heads a vertical column of example slides that set `under: key`
     // (same group). Examples are numbered right after their parent; Up/Down walk the column, Left/Right the band.
     for (const r of rows) {
-      const kids = r.items.filter(s => s.under);
+      const parentId = s => placements.get(s.id)?.parent;
+      const isKid = s => !!(parentId(s) || s.under);
+      const kids = r.items.filter(isKid);
       if (!kids.length) continue;
       r.items = r.items.flatMap(s => {
-        if (s.under) return [];
-        if (!s.key) return [s];
-        const ks = kids.filter(k => k.under === s.key);
+        if (isKid(s)) return [];
+        const ks = kids.filter(k => parentId(k) ? parentId(k) === s.id : s.key && k.under === s.key);
         if (!ks.length) return [s];
         s.kids = ks;
         ks.forEach(k => (k.parent = s));
         return [s, ...ks];
       });
       const lost = kids.find(k => !k.parent);
-      if (lost) throw new Error(`slide under "${lost.under}" has no parent with that key in group "${r.group}"`);
+      if (lost) throw new Error(`slide #${lost.id} has no parent "${parentId(lost) || lost.under}" in group "${r.group}"`);
     }
     // the column a slide belongs to (its head), or null
     const colOf = s => s.parent || (s.kids?.length ? s : null);
@@ -4230,7 +5656,7 @@
         .replace(/ ([,.])/g, "$1")
         .trim();
     };
-    // A short tile label: the heading, or the kicker when the heading is long; band headers and the slide map reuse it.
+    // Compact labels for the slide map and share picker.
     const label = s => {
       const t = headingText(s);
       const k = s.el.querySelector(".kicker")?.textContent.trim();
@@ -4246,7 +5672,7 @@
       }
       for (const r of parts) {
         resetIndex();
-        const [title, sub] = BANDS[r.group],
+        const { title, subtitle: sub, kicker, question, icon, chapters: authoredChapters } = BANDS[r.group],
           part = parts.indexOf(r) + 1,
           c = THEME[r.group].accent,
           tops = r.items.filter(s => !s.parent);
@@ -4257,47 +5683,77 @@
             h(
               "div",
               { class: `bh-mrow${o === r ? " on" : ""}`, "--i": i },
-              h("span", { class: "bh-ml" }, rowName(o.group)),
+              h("span", { class: "bh-ml" }, BANDS[o.group]?.kicker || rowName(o.group)),
               BANDS[o.group] ? h("i", { class: "hd" }) : null,
               o.items.filter(s => !s.parent).map(() => h("i"))
             )
           )
         );
+        const tile = (s, i) => {
+          const n = r.first + r.items.indexOf(s);
+          const heading = headingText(s) || s.el.querySelector(".kicker")?.textContent.trim() || "";
+          return h(
+            "li",
+            { "--i": i, "data-go": n - 1, title: `${heading} (type ${n}, Enter)` },
+            h("span", { class: "bh-n" }, String(n).padStart(2, "0"), s.kids ? h("span", { class: "bh-k", title: `${s.kids.length} examples below` }, `↓ ${s.kids.length}`) : null),
+            h("span", { class: "bh-t" }, heading)
+          );
+        };
+        const positions = chapterPositions.get(r.group);
+        let chapters = positions && authoredChapters
+          ? tops.length < 2 ? undefined : authoredChapters.slice(0, Math.min(tops.length, positions.length))
+          : authoredChapters;
+        let starts = chapters?.map(([id], i) => positions
+          ? Math.min(positions[i], tops.length - chapters.length + i)
+          : tops.findIndex(s => s.id === id)) ?? [];
+        if (chapters) {
+          const ordered = chapters.map((chapter, i) => ({ chapter, start: starts[i] })).sort((a, b) => a.start - b.start);
+          chapters = ordered.map(({ chapter }) => chapter);
+          starts = ordered.map(({ start }) => start);
+        }
+        if (chapters && (starts[0] !== 0 || starts.some((at, i) => i > 0 && at <= starts[i - 1])))
+          throw new Error(`CracktroDeck.create: bands.${r.group}.chapters must start at the first main-line slide and follow slide order`);
+        const cue = chapters ? h("p", { class: "bh-step-cue" }) : null;
+        const agenda = chapters
+          ? h("div", { class: "bh-row chapters" }, chapters.map(([, caption], i) =>
+              h("section", { class: "bh-chapter", "data-step": i }, h("h3", {}, caption),
+                h("ol", {}, tops.slice(starts[i], starts[i + 1]).map(tile)))), cue)
+          : h("ol", { class: `bh-row${tops.length > 8 ? " many" : ""}${tops.length > 14 ? " lots" : ""}` }, tops.map(tile));
         r.header = {
           group: r.group,
-          id: BANDS[r.group][2],
+          id: BANDS[r.group].id,
           header: true,
-          notes: `What: ${PROTO[r.group] ? `Research prototype: ${PROTO[r.group]}. ` : ""}The ${title} section map shows topic tiles; a down-arrow badge marks worked examples.\nWhy: ${sub}.\nWhen: Use this map to choose a topic, then open a tile or follow its examples.`,
+          notes: `What: ${PROTO[r.group] ? `Research prototype: ${PROTO[r.group]}. ` : ""}The ${title} section map shows topic tiles; a down-arrow badge marks worked examples.\nWhy: ${[sub, question].filter(Boolean).map(t => (/[.?!]$/.test(t) ? t : `${t}.`)).join(" ") || `${title}.`}\nWhen: Use this map to choose a topic, then open a tile or follow its examples.`,
           el: h(
             "section",
             { class: `slide bh${tops.length > 8 ? " bh-many" : ""}`, "--bh": c[0], "--bh2": c[2] },
             h(
               "div",
               { class: "bh-head" },
-              h("div", { class: "kicker" }, `Part ${String(part).padStart(2, "0")} / ${String(parts.length).padStart(2, "0")}`),
+              h(
+                "div",
+                { class: "kicker" },
+                icon ? h("span", { class: "bh-ic", "aria-hidden": "true" }, deckIcon(icon)) : null,
+                `Part ${String(part).padStart(2, "0")} / ${String(parts.length).padStart(2, "0")}`,
+                kicker ? h("span", { class: "bh-kt" }, kicker) : null
+              ),
               h(
                 "h2",
                 {},
-                title.split(" ").flatMap((w, i) => (i ? [" ", letters(w, "l-grad")] : [letters(w, "l-grad")]))
+                title.split(/\s+/).flatMap((w, i) => (i ? [" ", letters(w, "l-grad")] : [letters(w, "l-grad")]))
               ),
-              h("p", { class: "bh-sub" }, sub)
+              sub ? h("p", { class: "bh-sub" }, sub) : null,
+              question ? h("p", { class: "bh-q" }, question) : null
             ),
-            map,
-            h(
-              "ol",
-              { class: `bh-row${tops.length > 8 ? " many" : ""}${tops.length > 14 ? " lots" : ""}` },
-              tops.map((s, i) => {
-                const n = r.first + r.items.indexOf(s);
-                return h(
-                  "li",
-                  { "--i": i, "data-go": n - 1, title: `${label(s)} (type ${n}, Enter)` },
-                  h("span", { class: "bh-n" }, String(n).padStart(2, "0"), s.kids ? h("span", { class: "bh-k", title: `${s.kids.length} examples below` }, `↓ ${s.kids.length}`) : null),
-                  h("span", { class: "bh-t" }, label(s))
-                );
-              })
-            )
+            map, agenda
           ),
         };
+        if (chapters && cue) {
+          const controls = reveal(agenda, chapters.length - 1, {
+            onStep: i => { cue.textContent = chapters[i + 1] ? `→ ${chapters[i + 1][1]}` : "→ Enter this band"; },
+          });
+          Object.assign(r.header, controls);
+        }
       }
       slides.length = 0;
       rows.forEach((r, ri) => {
@@ -4336,10 +5792,15 @@
         const base = s.id || slug(headingText(s)) || slug(String(s.group)) || "slide";
         let id = base;
         for (let k = 2; seen.has(id); k++) id = `${base}-${k}`;
+        if (id !== base && lockRules.has(base)) throw new Error(`CracktroDeck: duplicate locked slide id #${base}`);
         seen.add(id);
         s.id = id;
       }
     }
+    let learningStorage = null;
+    try { learningStorage = localStorage; } catch {}
+    const learningMetadata = config.captions?.reading || window.CracktroReading || {};
+    const learner = createLearning(slides.map(slide => ({ id: slide.id, learning: learningMetadata[slide.id]?.learning })), learningStorage, `cracktro-learning:${location.pathname}`);
     // Deprecated: a slide-level `evidence` field still renders its top-right button, but evidence belongs on the flow
     // node that represents its source, so the proof opens in context.
     {
@@ -4350,6 +5811,21 @@
         );
     }
 
+    const lockedIds = new Set([...locks.keys()].map(s => s.id));
+    if (requiredSlides.size) {
+      const ids = new Set(slides.map(s => s.id));
+      const checked = new Set(), path = new Set();
+      const check = id => {
+        if (path.has(id)) throw new Error(`CracktroDeck: circular slide lock at #${id}`);
+        if (checked.has(id)) return;
+        if (!ids.has(id)) throw new Error(`CracktroDeck: slide lock requires unknown slide #${id}`);
+        path.add(id);
+        lockRules.get(id)?.afterSlides.forEach(check);
+        path.delete(id);
+        checked.add(id);
+      };
+      requiredSlides.forEach(check);
+    }
     const stage = h(
       "div",
       { class: "stage" },
@@ -4362,12 +5838,16 @@
     }
     if (PRESENTER) document.body.classList.add("presenter");
     const progress = h("div", { class: "progress" });
-    // the dots are a mini-map of the table: one row of dots per band
+    // the dots are a mini-map of the table: one row of dots per band. They are a pointer shortcut only, kept out of the
+    // Tab order and accessibility tree (39 tiny stops between the slide and the dock); the slide map (G), search (/)
+    // and typed slide numbers are their keyboard and screen-reader equivalents.
     const dotBtns = slides.map((s, i) =>
       h("button", {
         class: s.header ? "hd" : s.parent ? "sub" : s.kids ? "col" : "",
+        tabindex: "-1",
         "aria-label": `Slide ${i + 1}`,
         title: `Slide ${i + 1} (type ${i + 1}, Enter)`,
+        onmousedown: e => e.preventDefault(),
         onclick: e => {
           e.stopPropagation();
           go(i);
@@ -4376,7 +5856,7 @@
     );
     const dots = h(
       "div",
-      { class: "dots" },
+      { class: "dots", "aria-hidden": "true" },
       rows.map(r => h("div", { class: "drow", title: rowName(r.group) }, dotBtns.slice(r.start, r.start + (r.header ? 1 : 0) + r.items.length)))
     );
     const arrowBtn = (label, key, keys, d, fn) => {
@@ -4643,7 +6123,7 @@
     for (const t of ["touchstart", "touchend"]) pwb.addEventListener(t, e => e.stopPropagation(), { passive: true });
     // break timer (Ctrl+3): a dock button beside share, kept in kiosk mode, which keeps running under the timer
     const tmb = h("button", {
-      class: "tmb",
+      class: "tmb cr-dock-action",
       type: "button",
       "aria-haspopup": "dialog",
       "aria-keyshortcuts": "Control+3",
@@ -4746,7 +6226,6 @@
     // draw mode catches the pointer over the whole window (below the dock), so slides never see the drag
     const inkPad = h("div", { class: "ink-pad", "aria-hidden": "true" });
     for (const t of ["touchstart", "touchmove", "touchend"]) inkPad.addEventListener(t, e => e.stopPropagation(), { passive: true });
-    document.documentElement.style.setProperty("--wz", config.wizard ? "40px" : "0px");
     function paintInk() {
       document.body.classList.toggle("inking", !!inkTool);
       document.documentElement.style.setProperty("--ink", inkColor);
@@ -4834,7 +6313,7 @@
     addEventListener(
       "wheel",
       e => {
-        if (!zoomOn || e.ctrlKey || inkBlocked() || /** @type {Element} */ (e.target).closest?.(".cr-notes")) return;
+        if (!zoomOn || e.ctrlKey || inkBlocked() || /** @type {Element} */ (e.target).closest?.(".cr-notes, dialog:modal")) return;
         e.preventDefault();
         zoomBy(Math.exp(-Math.max(-1, Math.min(1, e.deltaY / 100)) * 0.12), false);
       },
@@ -5050,7 +6529,6 @@
       voicePref = false;
     const stageOnly = [
       ...(accessibilityLauncher ? [accessibilityLauncher] : []),
-      smBtn,
       canvas,
       wash,
       gridc,
@@ -5065,7 +6543,7 @@
       ksb,
       ccb,
       vcb,
-      ...(EMBED || PRESENTER ? [] : [pwb, tmb]),
+      ...(EMBED || PRESENTER ? [] : [pwb, tmb, toolbar]),
       shBtn,
       ...(wzBtn ? [wzBtn] : []),
       arBtn,
@@ -5073,6 +6551,7 @@
       zmBtn,
       clBtn,
       notesBtn,
+      smBtn,
       fzBtn,
       ...(config.sound ? [snd] : []),
       notes,
@@ -5080,6 +6559,40 @@
     ];
     for (const node of stageOnly) node.classList.add("cracktro-stage-only");
     document.body.append(...stageOnly);
+    // Keyboard and reading order follow the rendered chrome: CSS places these fixed controls differently by width,
+    // kiosk mode and the tools on show, so their DOM order is re-sorted into rows (top to bottom, then left to right)
+    // at start, on resize and just before each Tab. Hidden controls keep their relative order after the visible ones.
+    let dock = stageOnly.slice(stageOnly.indexOf(dots), stageOnly.indexOf(notes));
+    const orderDock = () => {
+      const boxes = dock.map(el => ({ el, r: el.getBoundingClientRect() }));
+      const shown = boxes.filter(({ r }) => r.width && r.height).sort((a, b) => a.r.top + a.r.bottom - b.r.top - b.r.bottom);
+      const rows = [];
+      for (const box of shown) {
+        const cy = (box.r.top + box.r.bottom) / 2,
+          row = rows.at(-1);
+        if (row && cy - row.cy < 17) row.items.push(box);
+        else rows.push({ cy, items: [box] });
+      }
+      const order = [...rows.flatMap(row => row.items.sort((a, b) => a.r.left - b.r.left)), ...boxes.filter(box => !shown.includes(box))].map(box => box.el);
+      if (order.every((el, i) => el === dock[i])) return;
+      const focused = document.activeElement;
+      // moveBefore (where supported) keeps focus and state; insertBefore drops focus, which is restored below
+      const body = /** @type {any} */ (document.body);
+      for (const el of order) body.moveBefore ? body.moveBefore(el, notes) : body.insertBefore(el, notes);
+      dock = order;
+      if (focused instanceof HTMLElement && focused !== document.activeElement && focused.isConnected) focused.focus({ preventScroll: true });
+    };
+    let dockFrame = 0;
+    const queueOrderDock = () => {
+      cancelAnimationFrame(dockFrame);
+      dockFrame = requestAnimationFrame(orderDock);
+    };
+    // mode classes (kiosk, wizard, tools) and shown/hidden controls move the dock without a resize; reordering only
+    // moves nodes, so it never triggers this attribute observer again
+    const dockWatch = new MutationObserver(queueOrderDock);
+    dockWatch.observe(document.body, { attributes: true, attributeFilter: ["class"] });
+    for (const el of dock) dockWatch.observe(el, { attributes: true, attributeFilter: ["class", "hidden"] });
+    addEventListener("keydown", e => e.key === "Tab" && !readingMode && orderDock(), true);
     // Band-header tiles have a fixed height: shrink a row's labels together, a pixel at a time down to 60%, until every
     // label fits its tile both ways (no overflow, no clamp, no word wider than the tile). Fonts and skins change the
     // metrics, so it reruns when fonts load and on a skin switch.
@@ -5097,6 +6610,28 @@
         for (let fs = base; !fits() && fs > base * 0.6;) {
           fs--;
           ts.forEach(t => (t.style.fontSize = `${fs}px`));
+        }
+      }
+      // A band title fits its column and ends above the tile row: the title shrinks first (to 45%), then the
+      // subtitle and question (to 75%), so any title, subtitle and question an author supplies stays on the slide.
+      for (const head of stage.querySelectorAll(".bh-head")) {
+        const h2 = head.querySelector("h2"),
+          row = head.parentElement?.querySelector(".bh-row"),
+          small = [...head.querySelectorAll(".bh-sub, .bh-q")];
+        [h2, ...small].forEach(e => e?.style.removeProperty("font-size"));
+        if (row instanceof HTMLElement) row.style.removeProperty("--bh-lift");
+        if (!h2 || !row || !head.clientHeight) continue;
+        const fits = () => h2.scrollWidth <= head.clientWidth + 1 && head.offsetTop + head.offsetHeight <= row.offsetTop - 24;
+        const base = parseFloat(getComputedStyle(h2).fontSize);
+        for (let fs = base; !fits() && fs > base * 0.45;) h2.style.fontSize = `${(fs -= 2)}px`;
+        const bases = small.map(e => parseFloat(getComputedStyle(e).fontSize));
+        for (let k = 1; !fits() && k > 0.75;) {
+          k -= 0.05;
+          small.forEach((e, i) => (e.style.fontSize = `${bases[i] * k}px`));
+        }
+        if (row instanceof HTMLElement && !row.classList.contains("many")) {
+          const gap = row.offsetTop - head.offsetTop - head.offsetHeight;
+          row.style.setProperty("--bh-lift", `${Math.min(row.classList.contains("chapters") ? 145 : 70, Math.max(0, gap - 48))}px`);
         }
       }
     };
@@ -5223,6 +6758,21 @@
 
     // Dot map: the longest band of 8px dots with 5px gaps (examples are 4px with 3px gaps), plus the dock.
     const dotsWidth = 28 + Math.max(...rows.map(r => r.items.reduce((w, s) => w + (s.parent ? 7 : 13), r.header ? 13 : 0))) + 16 + 400;
+    const wizardWidth = wzBtn ? 40 : 0;
+    document.documentElement.style.setProperty("--wz", `${wizardWidth}px`);
+    layoutToolbar = () => {
+      if (PRESENTER || EMBED) return;
+      // Reserve half the window for the dots and step pips, and 550px for the built-in tools including Clear and Examples.
+      const toolsWidth = toolbar.querySelectorAll('button:not([data-visibility="kiosk"])').length * 40;
+      const separate = toolsWidth > 0 && innerWidth / 2 < 550 + wizardWidth + toolsWidth;
+      const extra = wizardWidth + (separate ? 0 : toolsWidth);
+      toolbar.classList.toggle("separate", separate);
+      document.documentElement.style.setProperty("--dock-extra", `${extra}px`);
+      document.body.classList.toggle("compact-nav", dotsWidth > innerWidth - 430 - extra);
+      queueOrderDock();
+    };
+    addEventListener("resize", layoutToolbar);
+    layoutToolbar();
     const fit = () => {
       if (PRESENTER) return fitPresenter();
       const s = Math.min(innerWidth / W, innerHeight / H);
@@ -5234,7 +6784,6 @@
       // the slide when it fits three rows (~176px) plus 16px, easing to 24px from the window bottom.
       const below = Math.max(0, (innerHeight / s - H) / 2);
       ccRows.style.bottom = `${Math.max(-192, 72 - below - Math.min(48, below))}px`;
-      document.body.classList.toggle("compact-nav", dotsWidth > innerWidth - (wzBtn ? 470 : 430));
     };
     addEventListener("resize", fit);
     fit();
@@ -5260,10 +6809,20 @@
       p?.catch?.(() => {});
     }
 
+    // Turns the deck's sound on or off (the sound button, M, a launch link, controller.sound) and announces a change as
+    // the window event cracktro:sound, so slides with audio of their own (a repository city) follow it. Returns whether
+    // it is on: never in an embed, the presenter window or a deck without sound.
+    function setSound(on) {
+      if (config.sound && !!on === !!sfx.muted) {
+        sfx.toggle();
+        paintSound();
+        if (sfx !== SILENT) dispatchEvent(new CustomEvent("cracktro:sound", { detail: { on: !sfx.muted } }));
+      }
+      return sfx !== SILENT && !sfx.muted;
+    }
     function toggleSound() {
       if (!config.sound) return;
-      sfx.toggle();
-      paintSound();
+      setSound(sfx.muted);
       snd.classList.add("flash");
       setTimeout(() => snd.classList.remove("flash"), 400);
     }
@@ -5341,8 +6900,12 @@
           if (left > 50) return kioskArm(left);
           // hold the slide while its voice is still speaking, for at most VOICE_HOLD_MS past the dwell (see "voice" below)
           if (voiceBusy()) {
-            if (!kiosk.hold) kiosk.hold = performance.now();
+            if (!kiosk.hold) {
+              kiosk.hold = performance.now();
+              dbgSpeech("kiosk holds slide %s for the voice (at most %d ms)", slides[cur].id, VOICE_HOLD_MS);
+            }
             if (performance.now() - kiosk.hold < VOICE_HOLD_MS) return kioskArm(500);
+            dbgSpeech("voice hold timed out on slide %s; advancing", slides[cur].id);
           }
           go(kioskNext());
           kioskArm();
@@ -5440,6 +7003,8 @@
       const set = resolveView(t) || new Set(),
         orphans = (t.slides || []).filter(id => slides.some((s, i) => s.id === id && s.parent && !set.has(i)));
       if (orphans.length) console.warn(`CracktroDeck: tour "${name}" lists examples without their pattern slide: ${orphans.join(", ")}`);
+      if (t.engine !== undefined && !tourEngineOf(name)) console.warn(`CracktroDeck: tour "${name}" engine ${JSON.stringify(t.engine)} is not one of ${AW_ENGINES.join(", ")}; its engines are not fixed`);
+      if (requiredTours.has(name) && !set.size) throw new Error(`CracktroDeck: slide lock requires empty tour "${name}"`);
     }
     const viewFrom = q => {
       if (q.tour && Object.hasOwn(TOURS, q.tour)) {
@@ -5456,6 +7021,8 @@
     };
     /** @type {{ key: string, tour?: string, title: string, set: Set<number>, order: number[] } | null} */
     let view = null;
+    // set once setView starts a reload to change the tour's fixed engine: nothing navigates until the page unloads
+    let rebuilding = false;
     // Where a jump left the tour: its slide is parked as it was (no enter on return, no tick while away, its clock
     // stopped at the jump), so B resumes the exact step it showed, timed steps included.
     /** @type {{ view: NonNullable<typeof view>, n: number, at: number, off: number } | null} */
@@ -5536,6 +7103,7 @@
       readingPaused = 0,
       readingNeedsEnter = false,
       pdfBusy = false, // a PDF export is stepping through slides (see share): the background snaps, peers stay put
+      restoring = false, // a capture or recording is putting the presenter's slide back: cracktro:slide is live again
       /** @type {{ stop: boolean, wake?: () => void } | null} */
       vidRun = null, // a video recording is playing the slides (see share): peers stay put
       /** @type {{ file: File, url: string } | null} */
@@ -5547,19 +7115,45 @@
       const remaining = slides[cur]?.remaining?.() ?? 0;
       return Number.isFinite(remaining) && remaining > 0;
     };
+    // Infinite CSS and Web Animations in the current slide play MAX_LOOPS iterations per visit, then hold their last
+    // frame. loopCaps remembers the capped ones per slide so entering it again restarts their count; settling and
+    // exports ignore them like the infinite loops they replace.
+    /** @type {WeakSet<Animation>} */
+    const loopCapped = new WeakSet();
+    /** @type {WeakMap<Element, Set<Animation>>} */
+    const loopCaps = new WeakMap();
+    let loopSweep = -Infinity;
+    const capLoops = (/** @type {Element} */ el, /** @type {number} */ t) => {
+      if (MAX_LOOPS === Infinity || t - loopSweep < 400) return;
+      loopSweep = t;
+      for (const a of el.getAnimations?.({ subtree: true }) || []) {
+        const fx = a.effect;
+        if (loopCapped.has(a) || !fx || fx.getTiming().iterations !== Infinity) continue;
+        const { fill } = fx.getTiming();
+        fx.updateTiming({ iterations: MAX_LOOPS, fill: fill === "backwards" ? "both" : fill === "none" || fill === "auto" ? "forwards" : fill });
+        loopCapped.add(a);
+        let set = loopCaps.get(el);
+        if (!set) loopCaps.set(el, (set = new Set()));
+        set.add(a);
+      }
+    };
+    const restartLoops = (/** @type {Element} */ el) => {
+      const set = loopCaps.get(el);
+      if (set) for (const a of set) a.playState === "idle" ? set.delete(a) : (a.currentTime = 0);
+    };
     const settlement = createSettler(
       () => ({ index: cur, id: slides[cur]?.id || "", steps: slideSteps() }),
       () => cur < 0 || !!document.getElementById("cracktro-loader") || document.fonts?.status === "loading" ||
         (!readingMode && (!!redT || timedPending() ||
           [...(slides[cur]?.el.querySelectorAll("img") || [])].some(img => !img.complete) ||
-          [slides[cur]?.el, wash, progress, dots, stp].some(el => (el?.getAnimations?.({ subtree: true }) || []).some(a =>
+          [slides[cur]?.el, wash, progress, dots, stp].some(el => (el?.getAnimations?.({ subtree: true }) || []).some(a => !loopCapped.has(a) &&
             (a.pending || a.playState === "running") && Number.isFinite(a.effect?.getComputedTiming().endTime))))),
       state => dispatchEvent(new CustomEvent("cracktro:settled", { detail: state }))
     );
     // entering a "red" slide forward: the current slide first fades to red, then the red slide enters under the wash
     function go(n, { restart = false } = {}) {
       n = Math.max(0, Math.min(slides.length - 1, n));
-      if (redT) return;
+      if (redT || rebuilding) return;
       if (restart && ret?.n === n) { ret = null; resumed = null; paintTourP(); }
       // coming back to the slide a jump left, by any route, resumes the tour there
       if (!restart && ret && !view && n === ret.n) return (navN++, resumeTour());
@@ -5568,7 +7162,7 @@
         if (view && cur >= 0 && vis(cur)) ret = { view, n: cur, at: performance.now(), off: clockOff };
         setView(null, true);
       }
-      if (n === cur && !restart) return;
+      if (n === cur && !restart) return trackSlideProgress(n);
       dbgNav("go %d from %d%s", n, cur, restart ? " (restart)" : "");
       settlement.invalidate();
       navN++;
@@ -5599,10 +7193,20 @@
       }
       show(n, false, restart ? 1 : undefined);
     }
+    const liveSlide = createLiveSlide(LIVE_TOKEN);
+    /** @param {number} n @param {boolean} exporting */
+    function refreshLiveSlide(n, exporting) {
+      const binding = slides[n]?.liveData;
+      if (LIVE_TOKEN && binding && !exporting && !EMBED && !PRESENTER && !readingMode && !locks.has(slides[n]) &&
+          document.querySelector('meta[name="cracktro-live-data"][content="enabled"]')) {
+        void liveSlide.start(binding);
+      }
+    }
     // siblings in a group push left (right going back); crossing into another group slides up (down going back)
     function show(n, covered, direction) {
       const dir = direction ?? (cur >= 0 && n < cur ? -1 : 1);
       const prev = cur;
+      liveSlide.stop();
       // the slide being left stops its own work (timers, simulators) before the next one enters
       if (prev >= 0) {
         try {
@@ -5656,6 +7260,7 @@
       else if (r) clockOff = r.off + performance.now() - r.at;
       else {
         clockOff = 0;
+        restartLoops(el);
         slides[n].enter?.(dir);
       }
       chrome(n);
@@ -5663,7 +7268,48 @@
       if (voiceOn) voiceEnter();
       kioskArm();
       syncShow(n);
-      window.dispatchEvent(new CustomEvent("cracktro:slide", { detail: { index: n, id: slides[n].id || "", previous: prev, previousId: prev >= 0 ? slides[prev].id || "" : "" } }));
+      // exporting: a PDF, capture or video is stepping through slides, which listeners such as the live room ignore
+      const exporting = !restoring && Boolean(pdfBusy || capBusy || vidRun);
+      refreshLiveSlide(n, exporting);
+      window.dispatchEvent(new CustomEvent("cracktro:slide", { detail: { index: n, id: slides[n].id || "", previous: prev, previousId: prev >= 0 ? slides[prev].id || "" : "", total: slides.length, exporting } }));
+      if (cur === n) trackSlideProgress(n);
+    }
+    function trackSlideProgress(n) {
+      if (!EMBED && !PRESENTER && !pdfBusy && !capBusy && !vidRun && !rebuilding && !locks.has(slides[n])) learner.visit(slides[n].id);
+      if (!locks.size || EMBED || PRESENTER || pdfBusy || capBusy || vidRun || rebuilding) return;
+      const name = view?.tour;
+      const slide = slides[n], rule = locks.get(slide);
+      let changed = !rule && requiredSlides.has(slide.id) && recordProgress("slide", slide.id);
+      if (view?.set.has(n) && requiredTours.has(name) && !tourCompleted(name)) {
+        const visited = visitedTours.get(name) || new Set();
+        visitedTours.set(name, visited);
+        visited.add(n);
+        if (visited.size === view.set.size) changed = recordProgress("tour", name) || changed;
+      }
+      // Rebuild the stage and all its indexes together, as for a tour that switches engines.
+      if ((rule && eligible(rule)) || (changed && [...locks.values()].some(eligible))) {
+        rebuilding = true;
+        location.reload();
+      } else if (rule) {
+        paintLock(slide.el, rule);
+        if (readingMode) paintLock(readBlocks, rule);
+      }
+    }
+    function paintLock(root, rule) {
+      const button = root.querySelector(".cr-lock-action");
+      const status = root.querySelector(".cr-lock-status");
+      const completed = rule.tour && tourCompleted(rule.tour);
+      const failed = rule.tour && failedProgress.has(lockStorageKey("tour", rule.tour)) ||
+        rule.afterSlides.some(id => failedProgress.has(lockStorageKey("slide", id)));
+      const progress = root.querySelector(".cr-lock-progress");
+      if (progress) {
+        const remaining = rule.afterSlides.filter(id => !hasProgress("slide", id))
+          .map(id => slides.findIndex(s => s.id === id) + 1);
+        progress.textContent = remaining.length ? `Visit these slides first: ${remaining.join(", ")}.` : "Required slides visited.";
+      }
+      if (button) button.hidden = completed || view?.tour === rule.tour || failed;
+      status.textContent = failed ? "This browser could not save progress. Allow site storage and try again." :
+        completed ? "Tour complete." : view?.tour === rule.tour && rule.tour ? "Continue to the remaining tour stops." : "";
     }
     // progress, dots, dock buttons, notes and hash for slide n (also refreshed when a tour starts or ends)
     function chrome(n) {
@@ -5679,6 +7325,8 @@
       lineStartBtn.disabled = n === mainLine(slides[n].band)[0];
       paintColumn(n);
       paintInk();
+      const rule = locks.get(slides[n]);
+      if (rule) paintLock(slides[n].el, rule);
       renderNotes(slides[n].notes || "", notes);
       notes.scrollTop = 0;
       paintPresenter(n);
@@ -5735,14 +7383,32 @@
       const list = [col, ...col.kids.filter(k => vis(slides.indexOf(k)))];
       return list.length > 1 ? list : null;
     };
-    const vstep = d => {
+    // A key press that would leave the band (↓ past a column's last example, → past a band's last slide, ← before its
+    // first) first wiggles the visible dock button for that move and stays put; the next press goes. A held key never
+    // goes, so auto-repeat cannot skip the warning. Without a visible button the move happens at once.
+    let nudgedAt = -1,
+      nudgedKey = "";
+    const nudgeBtns = [vnb, prevBtn, nextBtn];
+    const nudge = (btn, key, held) => {
+      if ((!held && nudgedAt === cur && nudgedKey === key) || !btn.getClientRects().length) return false;
+      nudgedAt = cur;
+      nudgedKey = key;
+      btn.classList.remove("wiggle");
+      void btn.offsetWidth;
+      btn.classList.add("wiggle");
+      return true;
+    };
+    for (const b of nudgeBtns) b.addEventListener("animationend", e => e.animationName === "vwiggle" && b.classList.remove("wiggle"));
+    const vstep = (d, held) => {
       const list = colList(slides[cur]);
       if (!list) return band(d);
       const i = list.indexOf(slides[cur]) + d;
       if (i >= 0 && i < list.length) go(slides.indexOf(list[i]));
-      else band(d);
+      else if (!(d > 0 && nudge(vnb, "down", held))) band(d);
     };
     function paintColumn(n) {
+      if (n !== nudgedAt) nudgedAt = -1;
+      for (const b of nudgeBtns) b.classList.remove("wiggle");
       const list = colList(slides[n]);
       vnb.classList.toggle("on", !!list);
       if (!list) return (vnb._nav = null);
@@ -5769,9 +7435,10 @@
         if (i != null) go(i);
       },
       // a consumed step is mirrored to a linked presenter or audience window (see ---------- presenter ----------)
-      stepNext = () => stepSlide(1),
-      stepPrev = () => stepSlide(-1);
-    function stepSlide(direction) {
+      stepNext = held => stepSlide(1, held),
+      stepPrev = held => stepSlide(-1, held);
+    // keyed: the press came from ←/→/Space/Enter (held when auto-repeating), so leaving the band is nudged first
+    function stepSlide(direction, held, keyed = held !== undefined) {
       if (parked() || redT) return false;
       settlement.invalidate();
       const before = stepCapture();
@@ -5782,6 +7449,8 @@
         post({ t: "step", d: direction, n: cur });
         return true;
       }
+      const to = direction > 0 ? nextTop(cur) : prevTop(cur);
+      if (keyed && to != null && slides[to].band !== slides[cur].band && nudge(direction > 0 ? nextBtn : prevBtn, direction > 0 ? "next" : "prev", held)) return false;
       (direction > 0 ? next : prev)();
       return false;
     }
@@ -5805,7 +7474,7 @@
         if (!tmr.contains(target)) e.key === "Escape" ? tmrClose() : tmrKey(e);
         return;
       }
-      if (fz.open || smp.open || accessibility.open || shr.open || wizOpen() || evdOpen()) return; // dialogs handle their own keys
+      if (fz.open || smp.open || accessibility.open || shr.open || wizOpen() || evdOpen() || target.closest?.("dialog:modal")) return; // dialogs handle their own keys
       if (target.closest?.(".cr-notes") && !["n", "N", "Escape"].includes(e.key)) return;
       if (inkKey(e)) {
         e.preventDefault();
@@ -5858,16 +7527,16 @@
       }
       if (e.key === " " || e.key === "Enter" || e.key === "ArrowRight") {
         e.preventDefault();
-        stepNext();
+        stepNext(e.repeat);
       } else if (e.key === "Backspace" || e.key === "ArrowLeft") {
         e.preventDefault();
-        stepPrev();
+        stepPrev(e.repeat);
       } else if (e.key === "PageDown" || e.key === "PageUp") {
         e.preventDefault();
         band(e.key === "PageDown" ? 1 : -1);
       } else if (e.key === "ArrowDown" || e.key === "ArrowUp") {
         e.preventDefault();
-        (e.shiftKey ? band : vstep)(e.key === "ArrowDown" ? 1 : -1);
+        e.shiftKey ? band(e.key === "ArrowDown" ? 1 : -1) : vstep(e.key === "ArrowDown" ? 1 : -1, e.repeat);
       } else if (e.key === "u" || e.key === "U") {
         const col = colOf(slides[cur]);
         if (col) go(slides.indexOf(col));
@@ -5903,6 +7572,11 @@
       } else if ((e.key === "q" || e.key === "Q") && !e.repeat && !target.closest?.("input, textarea, select, [contenteditable]")) {
         e.preventDefault();
         setMotion(motionOff);
+      } else if (e.key === "Escape" && !e.defaultPrevented && /** @type {any} */ (document.activeElement)?.blur && document.activeElement !== document.body) {
+        // Escape that nothing else used releases focus (a graph, a control, a field), handing keys back to the deck;
+        // the next Tab continues from where focus was
+        e.preventDefault();
+        /** @type {any} */ (document.activeElement).blur();
       }
     });
     // Button feedback: a real click on a control plays sfx.ui (subtle; "on"/"off" for a toggle's new state) once its
@@ -6484,6 +8158,7 @@
       const { id, q } = parseHash(),
         v = viewFrom(q);
       if ((v?.key ?? null) !== (view?.key ?? null)) setView(v);
+      if (rebuilding) return;
       // a link's skin applies like a launch option (an embed never changes the viewer's saved pick)
       if (q.skin) setSkin(q.skin, !EMBED);
       let n = /^\d+$/.test(id) ? Math.max(0, Math.min(slides.length - 1, +id - 1)) : slides.findIndex(s => s.id === id);
@@ -6496,7 +8171,21 @@
     addEventListener("hashchange", () => EMBED || followHash());
     // Start, switch or (with null) leave a tour; dots, band-header tiles and the dock show only its slides.
     // Any call but a jump out of the tour (keep) forgets the return point.
+    // Slides draw their engines once, so starting a tour that fixes another engine, or leaving one that fixed it,
+    // reloads the deck on the new link: a hash already naming that view keeps its slide, else its first slide opens.
     function setView(v, keep = false) {
+      if (rebuilding) return;
+      if (!keep && tourEngineOf(v?.tour) !== awTourEngine) {
+        rebuilding = true;
+        const at = parseHash();
+        let n = v && (at.q.tour === v.tour || (at.q.view && `view=${at.q.view}` === v.key)) ? slides.findIndex(s => s.id === at.id) : -1;
+        if (n < 0 || (v && !v.set.has(n))) n = v ? Math.min(...v.set) : Math.max(cur, 0);
+        view = v && { ...v, order: [...v.set].sort((a, b) => a - b) };
+        syncView();
+        history.replaceState(null, "", hashFor(n));
+        location.reload();
+        return;
+      }
       view = v && { ...v, order: [...v.set].sort((a, b) => a - b) };
       if (!keep) ret = null;
       document.body.classList.toggle("touring", !!view);
@@ -6571,12 +8260,12 @@
       return slides.map((s, i) => {
         const part = parts.find(p => typeof p?.url === "string" && p.url.endsWith(`#${s.id}`)) || parts.find(p => p?.position === i + 1),
           title = headingText(s) || part?.name || `Slide ${i + 1}`,
-          summary = fzNorm(part?.description || ""),
-          keywords = fzNorm(typeof part?.keywords === "string" ? part.keywords : ""),
+          summary = fzNorm(locks.has(s) ? "" : part?.description || ""),
+          keywords = fzNorm(!locks.has(s) && typeof part?.keywords === "string" ? part.keywords : ""),
           body = fzNorm(`${fzText(s.el)} ${s.notes || ""}`);
         return {
           n: i,
-          band: BANDS[s.group]?.[0] || "",
+          band: BANDS[s.group]?.title || "",
           title,
           summary,
           keywords,
@@ -7165,11 +8854,12 @@
         h(
           "pre",
           { class: md ? "evd-code evd-md" : "evd-code", tabIndex: 0, "aria-label": `${label}, ${span(l0, l0 + ls.length - 1)}${marks.length ? `; highlighted: ${marks.join(", ")}` : ""}` },
-          ls.map((text, i) => {
+          // code lines may carry ANSI SGR colours an agent wrote (see ansi); SGR state flows from line to line
+          ((runs) => ls.map((text, i) => {
             const n = l0 + i,
               on = marks.includes(n);
-            return h(on ? "mark" : "span", { class: "evd-l", "data-line": n }, h("span", { class: "evd-n" }, String(n)), h("span", { class: "evd-m", "aria-hidden": "true" }, on ? "▶" : ""), md ? evdMd(text) : text || " ");
-          })
+            return h(on ? "mark" : "span", { class: "evd-l", "data-line": n }, h("span", { class: "evd-n" }, String(n)), h("span", { class: "evd-m", "aria-hidden": "true" }, on ? "▶" : ""), md ? evdMd(ansiStrip(text)) : runs[i]?.length ? h("span", {}, ansiRuns(runs[i])) : " ");
+          }))(md ? [] : ansiParse(ls))
         );
       const pinLink = (src, l0, l1) => {
         const pin = EVIDENCE_PIN.exec(src);
@@ -7821,26 +9511,30 @@
       smpApply.disabled = smpCopy.disabled = !smpSel.size;
     }
     // Light/Dark mode switch for scheme "auto" decks (the break timer has its own dock button): it names the mode it
-    // switches to; a skin that forces light mode disables it.
+    // switches to; a skin that forces a mode disables it.
     const smpScheme = SCHEME === "auto" ? h("button", { class: "fz-x smp-scheme", type: "button", onclick: () => setScheme(MODE === "light" ? "dark" : "light") }) : null;
     const paintScheme = () => {
       paintVisionControl();
       if (!smpScheme) return;
-      const forced = SKINS[skin]?.scheme === "light";
+      const forced = SKINS[skin]?.scheme;
       smpScheme.textContent = MODE === "light" ? "Dark mode" : "Light mode";
-      smpScheme.disabled = forced || colorVision !== "off";
-      smpScheme.title = forced ? "This skin is always light" : colorVision !== "off" ? "Turn off the color-vision theme in Accessibility settings to use light mode" :
+      smpScheme.disabled = !!forced || colorVision !== "off";
+      smpScheme.title = forced ? `This skin is always ${forced}` : colorVision !== "off" ? "Turn off the color-vision theme in Accessibility settings to use light mode" :
         MODE === "light" ? "Switch to dark mode" : "Switch to light mode";
     };
     paintScheme();
     onRestyle = paintScheme;
     const smp = h(
       "dialog",
-      { class: "smp", "aria-labelledby": smpHead.id },
+      { class: "smp", "aria-labelledby": smpHead.id, "data-organize": "" },
       h(
         "div",
         { class: "smp-bar" },
         smpHead,
+        // which Cracktro runtime this deck runs: the stamped release tag, or "unversioned" (never guessed from HEAD)
+        RELEASE
+          ? h("a", { class: "smp-ver", href: `https://github.com/${RELEASE.repo}/releases/tag/${RELEASE.tag}`, target: "_blank", rel: "noopener", title: `Cracktro ${RELEASE.tag} release notes` }, `cracktro ${RELEASE.tag}`)
+          : h("span", { class: "smp-ver", title: "An unversioned Cracktro runtime: a source checkout or a copy without a release stamp" }, "cracktro unversioned"),
         accessibilityLauncher ? h("button", {
           class: "smp-a11y", type: "button", "aria-haspopup": "dialog", "aria-controls": accessibility.id,
           title: "Open accessibility settings (Enter or Space)", onclick: () => accessibility.showModal(),
@@ -8452,30 +10146,101 @@
     const pdfSettle = async el => {
       for (const a of el.getAnimations({ subtree: true }))
         try {
-          if (a.effect?.getComputedTiming().endTime !== Infinity) a.finish();
+          if (a.effect?.getComputedTiming().endTime !== Infinity && !loopCapped.has(a)) a.finish();
         } catch {}
       await pdfFrame();
     };
-    async function pdfPage(lib, n, out) {
+    // Brings slide n to the frame a forward viewer ends on: entered from its start, every step taken and timed
+    // autoplay run out on an advanced slide clock, a looping or clock-driven slide held at its still(). Says how that
+    // frame is known to be final: "still" (the slide drew it), "steps" (no clock-driven drawing remains) or
+    // "indeterminate" (a tick() without still(), or steps or autoplay that never ran out).
+    /** @returns {Promise<"still" | "steps" | "indeterminate">} */
+    async function finishSlide(n) {
       const s = slides[n];
       pdfStill = false;
-      show(n, true);
+      show(n, true, 1);
       await pdfFrame();
-      for (let k = 0; k < 60 && s.onNext?.(); k++) {
-        clockOff -= 4000;
+      let done = false;
+      for (let k = 0; k < 120; k++) {
+        const r = s.remaining?.() || 0;
+        if (Number.isFinite(r) && r > 0) clockOff -= r + 50;
+        else if (s.onNext?.()) clockOff -= 4000;
+        else {
+          done = true;
+          break;
+        }
         await pdfFrame();
       }
+      /** @type {"still" | "steps" | "indeterminate"} */
+      let final = done && !s.tick ? "steps" : "indeterminate";
       // a looping slide would wrap past its end: it shows its finished frame itself
       if (s.still) {
-        s.still();
         pdfStill = true;
-      } else clockOff -= 60000; // timed steps and tick-driven builds run to their end
+        await s.still();
+        if (done) final = "still";
+      }
       await pdfFrame();
       await pdfSettle(s.el);
       await pdfSettle(wash);
       await pdfFrame(); // the background repaints with the slide's theme
+      return final;
+    }
+    async function pdfPage(lib, n, out) {
+      const s = slides[n];
+      if ((await finishSlide(n)) === "indeterminate" && !s.still) {
+        clockOff -= 60000; // best effort: tick-driven builds run a minute ahead
+        await pdfFrame();
+        await pdfSettle(s.el);
+      }
       await paintSlideFrame(lib, s, out);
       return { jpeg: await lib.jpeg(out, 0.9), width: W, height: H, title: label(s) };
+    }
+    // controller.capture: one slide's final frame, text and optional image, with the shown slide restored after.
+    let capBusy = false;
+    /** @type {CracktroDeck.Controller["capture"]} */
+    async function captureSlide(id, opts = {}) {
+      const { width = W, height = H, image = "image/png", quality = 0.9 } = opts;
+      const n = typeof id === "number" ? id : slides.findIndex(s => s.id === id);
+      if (!slides[n]) throw new Error(`CracktroDeck: no slide ${typeof id === "number" ? id : `#${id}`}`);
+      if (readingMode) throw new Error("CracktroDeck: switch to stage mode to capture a slide");
+      if (capBusy || pdfBusy || vidRun) throw new Error("CracktroDeck: finish the current export or capture first");
+      capBusy = true;
+      const back = cur,
+        loud = config.sound && !sfx.muted;
+      /** @type {HTMLCanvasElement | null} */
+      let out = null;
+      try {
+        const lib = image ? await loadSlideRenderer() : null;
+        if (kiosk) setKiosk(false);
+        setInk(null);
+        setZoom(false);
+        if (loud) applySound(false);
+        pdfBusy = true;
+        const final = await finishSlide(n),
+          s = slides[n];
+        /** @type {CracktroDeck.Capture} */
+        const res = { id: s.id || "", index: n, final, text: s.el.innerText || "" };
+        if (lib && final !== "indeterminate") {
+          out = /** @type {HTMLCanvasElement} */ (h("canvas", { width, height }));
+          await paintSlideFrame(lib, s, out);
+          res.image = out.toDataURL(String(image), quality);
+        }
+        return res;
+      } finally {
+        if (out) out.width = out.height = 0;
+        pdfStill = false;
+        if (pdfBusy) {
+          pdfBusy = false;
+          restoring = true;
+          try {
+            if (back >= 0) show(back, true);
+          } finally {
+            restoring = false;
+          }
+        }
+        if (loud) applySound(true);
+        capBusy = false;
+      }
     }
     /**
      * @param {NonNullable<Window["CracktroPdf"]>} lib
@@ -8869,7 +10634,12 @@
         if (moved) {
           ret = keepRet;
           if (view !== keepView) setView(keepView, true);
-          if (back >= 0) show(back, true);
+          restoring = true;
+          try {
+            if (back >= 0) show(back, true);
+          } finally {
+            restoring = false;
+          }
         }
         if (vidRun === run) vidRun = null;
         shrVidBtn.disabled = false;
@@ -8949,10 +10719,7 @@
     /** @type {{ kiosk?: boolean, sound?: boolean, cc?: boolean, voice?: boolean } | null} */
     let lobby = null;
     const applySound = on => {
-      if (config.sound && on != null && !!sfx.muted === on) {
-        sfx.toggle();
-        paintSound();
-      }
+      if (on != null) setSound(on);
     };
     function launch(o) {
       if (o.cc != null) capPref = o.cc;
@@ -9082,7 +10849,7 @@
     const CAP = config.captions || {},
       CAP_WPS = 3.2, // caption words per second, the pace of live speech-to-text
       CAP_COLS = 40; // characters per caption row
-    const authoredCaptions = id => CAP.scripts?.[id] ?? window.CracktroReading?.[id]?.captions;
+    const authoredCaptions = id => lockedIds.has(id) ? undefined : CAP.scripts?.[id] ?? window.CracktroReading?.[id]?.captions;
     const capLines = i => {
       const s = slides[i],
         lines = authoredCaptions(s.id);
@@ -9189,6 +10956,7 @@
     /** @type {CracktroDeck.StepAnnouncement[]} */
     const stepLog = [];
     const authoredSteps = (/** @type {string} */ id) => {
+      if (lockedIds.has(id)) return null;
       const list = CAP.steps?.[id] ?? window.CracktroReading?.[id]?.steps;
       return Array.isArray(list) ? list : null;
     };
@@ -9334,6 +11102,7 @@
     let va = null;
     /** @returns {string | null} */
     const voiceClip = (/** @type {number} */ i) => {
+      if (locks.has(slides[i])) return null;
       const id = slides[i].id,
         rec = REC && VT.slides[id],
         lines = authoredCaptions(id),
@@ -9370,13 +11139,26 @@
         va.preload = "auto";
       }
       const a = va,
-        fail = () => vc === s && !s.done && (a.pause(), voiceSpeak(s));
+        fail = () => {
+          if (vc !== s || s.done) return;
+          dbgSpeech("recorded clip %s failed; falling back to speech synthesis", src);
+          a.pause();
+          voiceSpeak(s);
+        };
       a.onended = () => vc === s && (s.done = true);
       a.onerror = fail;
       a.src = src;
       const p = a.play();
       // an interrupted load (AbortError) is transient: start the same file once more before speech synthesis takes over
-      if (p?.catch) p.catch(e => (e?.name === "AbortError" && vc === s && !s.done ? a.play()?.catch?.(fail) : fail()));
+      if (p?.catch) {
+        p.catch(e => {
+          dbgSpeech("clip %s play() rejected: %s", src, e?.name);
+          if (e?.name === "AbortError" && vc === s && !s.done) {
+            dbgSpeech("retrying interrupted clip %s once", src);
+            a.play()?.catch?.(fail);
+          } else fail();
+        });
+      }
     }
     const voiceStop = () => {
       TTS?.cancel();
@@ -9391,17 +11173,29 @@
       const s = { done: false };
       vc = s;
       const clip = voiceClip(cur);
-      if (clip) voicePlay(s, clip);
-      else voiceSpeak(s);
+      if (clip) {
+        dbgSpeech("slide %s: playing recorded clip %s", slides[cur].id, clip);
+        voicePlay(s, clip);
+      } else {
+        if (dbgSpeech.enabled) dbgSpeech("slide %s: no recorded clip (%s); using speech synthesis", slides[cur].id, locks.has(slides[cur]) ? "locked" : REC ? voiceStatus(cur) : "no voice track");
+        voiceSpeak(s);
+      }
     }
     function voiceSpeak(/** @type {{ done: boolean }} */ s) {
       // a video recording hears only the recorded track: tab capture never carries the system speech engine
-      if (!TTS || vidRun) return void (s.done = true);
+      if (!TTS || vidRun) {
+        dbgSpeech("speech synthesis skipped for slide %s: %s", slides[cur].id, vidRun ? "video recording" : "unsupported");
+        return void (s.done = true);
+      }
       const lines = capLines(cur).map(String).filter(Boolean),
         voices = voicePick();
-      if (!lines.length) return void (s.done = true);
+      if (!lines.length) {
+        dbgSpeech("slide %s has no caption lines to speak", slides[cur].id);
+        return void (s.done = true);
+      }
       if (!voices[0]) {
         // no local voice: release the slide; voices load asynchronously, so speak this slide once they arrive
+        dbgSpeech("no local voice for slide %s (voiceschanged pending: %s)", slides[cur].id, voiceWait);
         s.done = true;
         if (!voiceWait && !(TTS.getVoices?.() || []).length && TTS.addEventListener) {
           voiceWait = true;
@@ -9409,6 +11203,7 @@
         }
         return;
       }
+      dbgSpeech("slide %s: speaking %d line(s) with %s / %s", slides[cur].id, lines.length, voices[0].name, voices[1]?.name);
       lines.forEach((line, turn) => {
         const u = new SpeechSynthesisUtterance(line);
         const v = voices[turn % 2];
@@ -9429,8 +11224,11 @@
       vcb.title = VOICE ? `${lbl} (V)` : lbl;
     };
     function setVoice(on) {
-      on = !!on && VOICE && !readingMode;
+      const asked = !!on;
+      on = asked && VOICE && !readingMode;
+      if (asked && !on) dbgSpeech("voice request refused: %s", !VOICE ? "unsupported" : "reading mode");
       if (on === voiceOn) return on;
+      dbgSpeech("voice %s", on ? "on" : "off");
       voiceOn = on;
       if (on) {
         if (!kiosk) setKiosk(true);
@@ -9605,6 +11403,7 @@
 
       if (capOn) capFrame();
       if (!lobby && !parked() && !evdOpen() && !pdfStill) slides[cur]?.tick?.(clockPin ?? t - clockOff);
+      if (!lobby && cur >= 0) capLoops(slides[cur].el, t);
       paintSteps();
       if (PRESENTER) pvTick();
       settlement.frame();
@@ -9651,7 +11450,7 @@
     const allReadSlides = slides.map((_, i) => i);
     let readOrder = [], readAt = -1, readCurrent = -1;
     const publishedReading = CAP.reading || window.CracktroReading;
-    const readHeading = s => publishedReading?.[s.id]?.heading || headingText(s) || s.id;
+    const readHeading = s => (!locks.has(s) && publishedReading?.[s.id]?.heading) || headingText(s) || s.id;
     function readGo(n) {
       if (n == null) return;
       go(n);
@@ -9660,7 +11459,7 @@
     /** @param {CracktroDeck.ReadingBlock} block */
     function readBlock(block) {
       if (block.type === "text") return h("p", {}, block.text);
-      if (block.type === "code") return h("pre", {}, h("code", {}, block.text));
+      if (block.type === "code") return h("pre", {}, h("code", {}, ansiParse(block.text).flatMap((runs, i) => (i ? ["\n", ...ansiRuns(runs)] : ansiRuns(runs)))));
       if (block.type === "table")
         return h("table", {},
           h("caption", {}, block.caption),
@@ -9680,6 +11479,17 @@
       readPrev.disabled = readAt <= 0;
       readNext.disabled = readAt === order.length - 1;
       readStatus.textContent = `Slide ${readAt + 1} of ${order.length}`;
+      const rule = locks.get(slides[n]);
+      if (rule) {
+        if (n !== readCurrent) {
+          readTitle.textContent = "Slide locked";
+          readBlocks.replaceChildren(...lockDetails(rule).filter(Boolean));
+          window.scrollTo(0, 0);
+        }
+        readCurrent = n;
+        paintLock(readBlocks, rule);
+        return;
+      }
       if (n === readCurrent) return;
       readCurrent = n;
       const s = slides[n],
@@ -9715,6 +11525,7 @@
       if (on === readingMode) return mode;
       readingMode = on;
       if (on) {
+        liveSlide.stop();
         if (lobby) closeLobby(false);
         if (linked) {
           post({ t: "bye" });
@@ -9745,12 +11556,14 @@
       }
       reader.hidden = !on;
       for (const element of [document.documentElement, document.body]) element.classList.toggle("cracktro-reading", on);
+      window.dispatchEvent(new CustomEvent("cracktro:stage-visibility", { detail: { source: "cracktro", visible: !on } }));
       settlement.invalidate();
       if (on) {
         readCurrent = -1;
         if (cur >= 0) paintReader(cur);
         if (focus) readTitle.focus();
       } else {
+        refreshLiveSlide(cur, false);
         if (readingNeedsEnter) replayEntrance();
         else clockOff += performance.now() - readingPaused;
         readingNeedsEnter = false;
@@ -9770,12 +11583,12 @@
     requestAnimationFrame(frame);
     dismissLoader();
     // tour(name) starts a config.tours entry at its first slide; tour(null) shows every slide again
-    const tour = name => {
+    function tour(name) {
       const v = name == null ? null : viewFrom({ tour: name });
       if (name != null && !v) throw new Error(`CracktroDeck: unknown or empty tour "${name}"`);
       setView(v);
       if (v) go(firstVis());
-    };
+    }
     const skinApi = name => {
       if (name === undefined) return skin;
       if (!skinOk(name)) throw new Error(`CracktroDeck: unknown skin "${name}"`);
@@ -9786,6 +11599,7 @@
     const controller = {
       slides,
       rows,
+      learning: learner,
       list: () =>
         slides.map((s, i) => ({
           index: i,
@@ -9797,7 +11611,7 @@
           voice: voiceStatus(i),
         })),
       voiceSync,
-      go,
+      go: (target, options) => go(slideTarget(slides, target), options),
       next,
       prev,
       band,
@@ -9822,7 +11636,16 @@
       kiosk: on => setKiosk(on ?? !kiosk),
       captions: on => setCap((capPref = on ?? !capOn)),
       voice: on => setVoice((voicePref = (on ?? !voiceOn) && VOICE)),
+      sound: on => setSound(on ?? sfx.muted),
+      soundState: () => ({ available: sfx !== SILENT, on: sfx !== SILENT && !sfx.muted }),
       motion: on => setMotion(on ?? motionOff),
+      motionState: () => ({
+        reduced: reducedMotion(),
+        animationsOff: motionOff,
+        prefersReduced: osReduced.matches,
+        source: motionOff ? "deck" : osReduced.matches ? "system" : "none",
+      }),
+      capture: captureSlide,
       diagnose: () => (diagnoseApi ??= loadDiagnose().catch(e => { diagnoseApi = null; throw e; })),
       announcements: () => stepLog.map(d => ({ ...d, shown: [...d.shown], hidden: [...d.hidden] })),
     };
@@ -10033,16 +11856,17 @@
           }, context?.signal),
         },
       ];
-      const ready = Promise.all(tools.map(async tool => {
+      /** @param {WebMcpTool[]} list */
+      const register = list => Promise.all(list.map(async tool => {
         try {
           await modelContext.registerTool({ ...tool, annotations: { ...tool.annotations, untrustedContentHint: true } }, { signal: registration.signal });
         } catch (error) {
           if (!registration.signal.aborted) console.warn(`CracktroDeck: could not register WebMCP tool "${tool.name}"`, error);
         }
       }));
-      modelContext.waitForToolsUntil?.(ready);
+      modelContext.waitForToolsUntil?.(register(tools));
     }
   }
 
-  window.CracktroDeck = { h: deckElement, s: svgElement, letters, resetIndex, kbd, keys, head, card, reveal, evidence, explain, math, phone, slide, create, synth, deck: () => DECK, font, reducedMotion, now, embed: EMBED, presenter: PRESENTER, aw, fuzzy: Object.freeze({ bounds: fuzzyBounds, score: fuzzyScore }), release: RELEASE && Object.freeze({ ...RELEASE }) };
+  window.CracktroDeck = { h: deckElement, s: svgElement, letters, resetIndex, kbd, keys, head, card, ansi, reveal, stepper, evidence, explain, math, phone, slide, lazyEngine, registerWorker, registerToolbarButton, create, synth, uiSound, interactiveFrame, load, deck: () => DECK, font, reducedMotion, now, animationLoops, embed: EMBED, presenter: PRESENTER, aw, fuzzy: Object.freeze({ bounds: fuzzyBounds, score: fuzzyScore }), release: RELEASE && Object.freeze({ ...RELEASE }) };
 })();

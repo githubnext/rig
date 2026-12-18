@@ -15,7 +15,7 @@ window.CracktroDeck.slide({
     .cx-key { margin-top: 16px; font: 400 21px/1.4 var(--mono); color: #9198a1; }
     .cx-detail { padding-top: 52px; }
     .cx-detail h3 { margin: 0 0 8px; font: 600 32px/1.2 var(--sans); color: #f0f6fc; }
-    .cx-share b { display: block; font: 800 128px/1 var(--display); color: var(--ac); font-variant-numeric: tabular-nums; }
+    .cx-share b { display: block; font: 800 128px/1.375 var(--display); color: var(--ac); font-variant-numeric: tabular-nums; }
     .cx-share span { display: block; margin-top: 12px; font: 500 25px/1.35 var(--sans); color: #c9d1d9; }
     .cx-release { grid-column: 1 / -1; margin: 0; padding-top: 22px; border-top: 1px solid #6e7681; font: 500 31px/1.3 var(--sans); color: #f0f6fc; }
     .cx-release b { color: var(--ac); }

@@ -19,9 +19,12 @@ window.CracktroDeck.slide({
     .hc-caveat { min-height: 92px; border-left: 4px solid #9198a1; padding: 8px 0 8px 22px; display: grid; gap: 4px; }
     .hc-caveat strong { font: 650 29px var(--sans); color: #e6edf3; }
     .hc-caveat span { font: 400 24px var(--sans); color: #9198a1; }
-    .hc-proof { position: relative; font: 500 20px var(--sans); color: #9198a1; }
+    .hc:has(.hc-proof[open]) { gap: 8px; }
+    .hc-proof { font: 500 20px var(--sans); color: #9198a1; }
     .hc-proof summary { cursor: pointer; width: fit-content; }
-    .hc-proof-items { position: absolute; bottom: 36px; left: 0; z-index: 3; display: flex; gap: 20px; flex-wrap: wrap; max-width: 1500px; padding: 18px; border: 1px solid #484f58; border-radius: 12px; background: #0d1117; }
+    .hc-proof:not([open]) .hc-proof-items { display: none; }
+    .hc-proof-items { margin-top: 6px; display: flex; gap: 4px 20px; flex-wrap: wrap; }
+    .hc-proof-items a { color: inherit; }
     .hc-proof-items > span { display: inline-flex; gap: 9px; align-items: center; }
     .hc-proof .cr-evb, .hc-proof .evb { position: static; flex: none; }
     .hc-slide h2 { min-height: 162px; }

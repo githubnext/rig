@@ -1,6 +1,12 @@
 /** Public API of the classic-script cracktro runtime. */
 interface Window {
   CracktroReading?: CracktroDeck.ReadingIndex;
+  cracktroDispose?: (reason: "leave") => void;
+}
+
+interface WindowEventMap {
+  "cracktro:stage-visibility": CustomEvent<CracktroDeck.StageVisibility>;
+  "cracktro:frame-command": CustomEvent<{ source: "cracktro"; command: CracktroDeck.InteractiveFrameCommand }>;
 }
 
 declare namespace CracktroDeck {
@@ -8,23 +14,102 @@ declare namespace CracktroDeck {
   type ElementAttrs = Record<string, any> & { innerHTML?: ""; outerHTML?: "" };
 
   type ReadingBlock =
+    /** A `code` block's text may carry ANSI SGR colour codes (see `ansi`); the reading view renders them. */
     | { type: "text" | "code"; text: string }
     | { type: "table"; caption: string; columns: string[]; rows: (string | number)[][] };
   interface ReadingSlide {
     summary?: string;
     blocks?: ReadingBlock[];
+    learning?: Learning;
+  }
+  interface MetricValue {
+    value: number;
+    /** Display suffix only: 12.5 with unit "%" means 12.5%. */
+    unit?: string;
+    digits?: number;
+  }
+  interface Measurements {
+    format(metric: MetricValue): string;
+    create(config: {
+      kind: "measured" | "illustrative";
+      snapshot?: string;
+      window?: string;
+      metrics: (MetricValue & { label: string })[];
+      evidence?: Evidence;
+    }): {
+      label: string;
+      rows: [string, string][];
+      reading: ReadingSlide;
+      evidenceButton(): HTMLButtonElement | null;
+    };
+  }
+  interface Learning {
+    kind?: "information" | "demonstration" | "quiz" | "exercise" | "simulation" | "discussion" | "classroom-activity" | "reflection";
+    requirement?: "optional" | "recommended" | "required";
+    completion?: "viewed" | "acknowledged" | "attempted" | "passed" | "facilitator-approved";
+    teaches?: string[];
+    assesses?: string[];
+    requires?: string[];
+  }
+  interface LearnerState {
+    visited: string[];
+    completed: string[];
+    competencies: string[];
+  }
+  interface LearningApi {
+    state(): LearnerState;
+    complete(id: string, outcome: NonNullable<Learning["completion"]>): void;
+    demonstrate(competency: string): void;
+    activities(competency?: string): { id: string; learning: Learning; missing: string[]; ready: boolean }[];
   }
   /** `steps[k - 1]` describes in-slide step k (slides.md `#### Steps`), announced when the step settles. */
   type ReadingIndex = Record<string, ReadingSlide & { heading: string; needsDetail?: boolean; captions?: string[]; steps?: string[] }>;
+  interface StageVisibility { source: "cracktro"; visible: boolean }
+  interface InteractiveFrameOptions { src: string; title: string; label?: string }
+  type InteractiveFrameCommand = "next-step" | "previous-step";
+  interface InteractiveFrame {
+    enter(): void;
+    leave(): void;
+    /** Send a command to the loaded child while the stage is visible. Returns true if the child consumed it with preventDefault(). Commands are not queued. */
+    send(command: InteractiveFrameCommand): boolean;
+  }
 
+  /** A presentation gate, not access control. When both fields are set, both must be satisfied. */
+  type SlideLock = { tour?: string; notBefore?: string; afterSlides?: readonly string[] } &
+    ({ tour: string } | { notBefore: string } | { afterSlides: readonly string[] });
+
+  interface LiveSlideData {
+    /** Fixed ID registered on the local preview server. */
+    query: string;
+    /** Validate the query-specific data before synchronously redrawing the existing stage DOM. */
+    render(data: unknown, asOf: string): void;
+    /** Restore the bundled rendering when the stage is left or exported. */
+    reset(): void;
+  }
+
+  type LazyEngineId = "graph" | "kinetic" | "repotown" | "uas";
+  type EngineHooks = Pick<Slide, "enter" | "leave" | "steps" | "onNext" | "onPrev" | "describe" | "remaining" | "still">;
+  interface LazyEngineOptions {
+    el: HTMLElement;
+    wait: HTMLElement;
+    steps: number;
+    prewarm?: "load" | "mount";
+    /** Mount synchronously once the engine is available. The base is the runtime directory. */
+    mount(base: string): EngineHooks & { prefetch?(): void | Promise<unknown> };
+    error(message: string): string;
+  }
   interface Slide {
     group: string;
     el: HTMLElement & { _lt?: ReturnType<typeof setTimeout> };
     /** Stable `#id` link; defaults to a slug of the heading (set it to keep a link after renaming). */
     id?: string;
+    /** Show a lock card until all requirements are met: visit `afterSlides` by id, complete `tour`, and/or reach `notBefore` (YYYY-MM-DD, midnight UTC). Locked slides need a stable id. */
+    lock?: SlideLock;
     notes?: string;
     /** Public, static equivalent for the reading view. Derive tables and text from the data used on stage. */
     reading?: ReadingSlide;
+    /** Optional server snapshot. Does not delay navigation or run in reading view, presenter, embeds, or exports. */
+    liveData?: LiveSlideData;
     experimental?: string;
     /**
      * A Show evidence button the runtime pins top right (below a badge).
@@ -35,8 +120,9 @@ declare namespace CracktroDeck {
     under?: string;
     /** Built-in techno bed level, 0..1 (tempo 128 → 146 BPM and layers); it rolls across slides until one without it. */
     techno?: number;
+    /** May be called consecutively without leave when a peer reconnects or a lobby replays the entrance; keep entry idempotent. */
     enter?(direction: number): void;
-    /** Called on the slide being left, before the next slide enters (also on restart); stop timers and simulators here. The window then fires `cracktro:slide`. */
+    /** Called on the slide being left, before the next slide enters (also on restart); stop timers and simulators here. The window then fires `cracktro:slide` with `detail: { index, id, previous, previousId, total, exporting }` (`exporting` is true while a PDF, capture or video steps through the deck). */
     leave?(direction: number): void;
     tick?(time: number): void;
     onNext?(): boolean | void;
@@ -50,8 +136,8 @@ declare namespace CracktroDeck {
     describe?(step: number, total: number, direction: number): string | void;
     /** Milliseconds a timed slide's autoplay still runs before its next step is due (0 when it rests); settlement, screenshot/video export and embeds wait for a finite positive value to finish, while a manual Next still skips ahead. */
     remaining?(): number;
-    /** Shows a looping or clock-driven slide's finished frame for a still (PDF export), its tick paused until it leaves; without it the clock runs a minute ahead. */
-    still?(): void;
+    /** Shows a looping or clock-driven slide's finished frame for export; return a promise to wait for a worker snapshot. Tick is paused until leave. */
+    still?(): void | Promise<void>;
     header?: boolean;
     parent?: Slide;
     kids?: Slide[];
@@ -146,8 +232,8 @@ declare namespace CracktroDeck {
   /** A data-only look (T, ?skin=<name>): theme overlays in order band < dark or light (by the band's own flag) < bands[group]; `light` itself never changes. In light mode a band authored dark takes its derived light theme, then `light`. A dual skin sets both `dark` and `light`; omit `light` to derive it. */
   interface Skin {
     title?: string;
-    /** "light" forces light mode while the skin is active, in any deck scheme (e.g. a projector or print look). */
-    scheme?: "light";
+    /** "light" forces light mode in any deck; "dark" forces dark mode in an auto deck without changing authored light bands. */
+    scheme?: "dark" | "light";
     /** One line shown in the switch toast and the share dialog. */
     summary?: string;
     band?: Partial<Theme>;
@@ -188,7 +274,7 @@ declare namespace CracktroDeck {
     /** Optional: create or resume the audio context; kiosk mode calls it from the starting gesture while sound is on. */
     unlock?(): unknown;
     /** Optional: button-click feedback; create() calls it after a trusted click on a control that made no other sound. */
-    ui?(kind?: SynthUiKind): void;
+    ui?(kind?: SynthUiKind, opts?: SynthUiOptions): void;
     /** Optional: count of sounds requested so far; create() compares it around a click so feedback never doubles. */
     readonly played?: number;
     /** Optional: apply the active skin's sound style; called on load and on every skin change. */
@@ -249,8 +335,14 @@ declare namespace CracktroDeck {
         always?: boolean;
       };
 
-  /** Button feedback kinds: a press, or a toggle (aria-pressed, aria-checked, checkbox) turned on or off. */
-  type SynthUiKind = "press" | "on" | "off";
+  /**
+   * Button feedback kinds: a press, or a toggle (aria-pressed, aria-checked, checkbox) turned on or off; and the
+   * simulator controls' hardware voices (CracktroKnobs): a knob's detent click, a stepped selector's ratchet (`dial`),
+   * a fader's sliding rub, a band thumb's slide, a toggle switch's snap, a push button's clack and an end stop's thud.
+   */
+  type SynthUiKind = "press" | "on" | "off" | "knob" | "dial" | "fader" | "band" | "switch" | "button" | "stop";
+  /** What moved: `dir` ±1 (up or down), `f` the new position as a fraction of the range, `on` a switch's new state. */
+  interface SynthUiOptions { dir?: number; f?: number; on?: boolean }
 
   /** Declaration for CracktroDeck.synth. */
   interface SynthDef {
@@ -264,7 +356,7 @@ declare namespace CracktroDeck {
     storage?: string;
     /** Set false to drop the slide-change whoosh. */
     whoosh?: boolean;
-    /** Button-click feedback per kind (event lists or `(t, kind)` functions, played on the ui bus; a missing kind uses `press`), or false for none. Default: a soft tick, toggles blip up or down. */
+    /** Button-click feedback per kind (event lists or `(t, kind, opts)` functions, played on the ui bus; a missing kind uses `press`), or false for none. Default: a soft tick, toggles blip up or down, and a mechanical voice per simulator control. */
     ui?: false | Partial<Record<SynthUiKind, SynthBody>>;
     /** Set false to drop the built-in break-timer sounds (`clock.tick`, a tick-tock every second, and `clock.ring`, a chime at zero); `extend` may replace them. */
     clock?: false;
@@ -308,9 +400,34 @@ declare namespace CracktroDeck {
     schedule(events: SynthEvent[], t: number): void;
   }
 
+  interface AnsiOptions {
+    /** Number the lines from this 1-based source line; omitted shows no numbers. */
+    first?: number;
+    /** Line numbers to highlight (each within the excerpt; numbered from `first`, or 1). */
+    mark?: number[];
+    /** Accessible name for the code block, e.g. the file name. */
+    label?: string;
+  }
+
   interface RevealOptions {
-    /** Called with the current step and the total after every change (construction, reset/enter, next, prev): sync step-driven state such as an aria-label or a visualization here instead of wrapping each hook. */
-    onStep?(step: number, total: number): void;
+    /** Accessible name for the figure at each step (0..n), applied before onStep. */
+    figure?: { el: Element; labels: readonly string[] };
+    /** Called with the current step, total, and transition metadata after every change (construction, reset/enter, next, prev, still). */
+    onStep?(step: number, total: number, meta: RevealStepMeta): void;
+    /** Step announcements (`describe[step - 1]` or a callback) attached as `describe()` when provided. */
+    describe?: readonly string[] | ((step: number, total: number, direction: number) => string | void);
+    /** Extra class toggled alongside `cr-still` while `still()` holds the finished frame (e.g. `"still"`). */
+    stillClass?: string;
+  }
+
+  interface StepperOptions extends Omit<RevealOptions, "figure"> {
+    /** Optional slide or container element; mirrors `dataset.step` and toggles `cr-still` (plus `stillClass`) on `still()`. */
+    el?: HTMLElement | null;
+  }
+
+  interface RevealStepMeta {
+    direction: 1 | -1;
+    instant: boolean;
   }
 
   /** Opt-in per-step emphasis; no timers or navigation listeners. */
@@ -319,9 +436,18 @@ declare namespace CracktroDeck {
     reset(dir?: number): void;
     /** Same as reset; wire to the slide's enter hook. */
     enter(dir?: number): void;
+    /** Jump to the final step with `cr-still` set so transitions/animations snap immediately for PDF/still capture. */
+    still(): void;
     steps(): [number, number];
     onNext(): boolean;
     onPrev(): boolean;
+    describe?(step: number, total: number, direction: number): string | void;
+  }
+
+  /** Step state machine for JS/SVG/canvas-driven stepped slides (`...stepper(n, { el, onStep })`). */
+  interface Stepper extends Reveal {
+    /** Current 0-based step index (`0..n`). */
+    current(): number;
   }
 
   interface ConnectOptions {
@@ -352,6 +478,8 @@ declare namespace CracktroDeck {
     letters: API["letters"];
     resetIndex: API["resetIndex"];
     reveal: API["reveal"];
+    registerWorker: API["registerWorker"];
+    stepper: API["stepper"];
     kbd: API["kbd"];
     keys: API["keys"];
     head: API["head"];
@@ -370,6 +498,19 @@ declare namespace CracktroDeck {
     summary?: string;
     bands?: string[];
     slides?: string[];
+    /**
+     * Fixes the agent engine while the deck is opened on this tour: `aw.pickEngine()` returns it whatever the
+     * `engines` mode. Slides draw their engines once, so starting or leaving a tour whose engine differs reloads the deck.
+     */
+    engine?: Engine;
+  }
+
+  /** Per-slide services passed to `CracktroDeck.slide({ build })` in addition to deck-level `Services` and `config.kit`. */
+  interface SlideServices extends Services {
+    /** Deterministic slide-prefixed DOM/SVG `<defs>` ID (`cr-<slide-id>-<name>`). */
+    uid(name?: string): string;
+    /** Deterministic SVG paint/clip/marker reference (`url(#cr-<slide-id>-<name>)`). */
+    url(name?: string): string;
   }
 
   /** One slide in its own file (deck/<id>.js), registered with `CracktroDeck.slide` before deck.js calls `create`. */
@@ -378,8 +519,45 @@ declare namespace CracktroDeck {
     id: string;
     /** This slide's CSS, appended after `config.css`. */
     css?: string;
-    /** Builds the slide from the services, extended by `config.kit`. */
-    build(services: Services & Record<string, any>): Slide;
+    /** Scope `css` selectors and `@keyframes` names to `[data-slide-scope="<id>"]` on the built slide element. */
+    scope?: boolean;
+    /** Builds the slide from the services, extended by `uid`/`url` and `config.kit`. */
+    build(services: SlideServices & Record<string, any>): Slide;
+  }
+
+  /** What `LoadConfig.parse` receives besides the content. */
+  interface LoadContext {
+    /** Ids of the registered `CracktroDeck.slide` modules, in registration order. */
+    modules: string[];
+  }
+
+  /** What `LoadConfig.parse` returns: slides (an array or a factory), a config fragment, or nothing. */
+  type LoadResult = Config["slides"] | (Config & {
+    /** Registered slide module ids to build, in this order. An id with no module, or one listed twice, throws; modules left out are dropped with a warning. */
+    order?: string[];
+  }) | null | undefined | void;
+
+  /** `CracktroDeck.load` options: the content source and its parser, plus any `create` config. */
+  interface LoadConfig extends Config {
+    /** A URL, a list of URLs (fetched in parallel; parse gets the list), or a function returning the content. */
+    content: string | string[] | (() => unknown);
+    /** How fetched URLs are read: "text" (default), "json", "arrayBuffer" or "blob". Ignored when `content` is a function. */
+    as?: "text" | "json" | "arrayBuffer" | "blob";
+    /** Parses the content in whatever format the deck uses; may be async. Its fragment is merged over the rest of this config. */
+    parse(content: any, context: LoadContext): LoadResult | Promise<LoadResult>;
+  }
+
+  interface ToolbarButton {
+    /** Unique among registered toolbar buttons. */
+    id: string;
+    /** Accessible name and tooltip. */
+    label: string;
+    /** A `CracktroDeck.aw.icons` name or filled SVG paths on a 24-unit grid. */
+    icon: string | readonly string[];
+    /** Normal stage only (default), kiosk only, or both. */
+    visibility?: "show" | "kiosk" | "both";
+    /** Runs synchronously in the activating gesture, e.g. to open a deck-owned dialog. */
+    onClick(context: { deck: Controller; button: HTMLButtonElement; mode: "show" | "kiosk" }): void;
   }
 
   interface Config {
@@ -398,8 +576,8 @@ declare namespace CracktroDeck {
     themes?: Record<string, Partial<Theme>>;
     /** Light-mode overrides for bands authored dark, over the light theme derived from each band's dark one. */
     lightThemes?: Record<string, Partial<Theme>>;
-    /** Band title, subtitle and optional header slide id (defaults to the group). */
-    bands?: Record<string, [title: string, subtitle: string, id?: string]>;
+    /** Band header slides: a [title, subtitle, id?] tuple or a {@link BandTemplate} the runtime renders as the band's title slide. */
+    bands?: Record<string, [title: string, subtitle: string, id?: string] | BandTemplate>;
     solo?: Record<string, string>;
     prototypes?: Record<string, string>;
     tours?: Record<string, Tour>;
@@ -419,6 +597,8 @@ declare namespace CracktroDeck {
     sound?: Sound;
     /** Milliseconds each slide stays up in kiosk mode (K) after its in-slide steps, which kiosk plays one every quarter interval; default 15000, minimum 1000. */
     kioskInterval?: number;
+    /** How many times every slide animation loops per visit before holding its finished frame: infinite CSS and Web Animations in the current slide, and `aw.process` / `aw.race` cycles. A positive integer, or `Infinity` to loop forever; default 8. Any other value throws. Slide `tick` loops read it with `CracktroDeck.animationLoops()`. */
+    animationLoops?: number;
     /** Closed captions (C, CC) in kiosk mode: `scripts` maps a slide id to two speakers' alternating lines, captioned as roll-up speech-to-text; slides without one read their heading and slides.md summary. */
     captions?: { scripts?: Record<string, string[]>; steps?: Record<string, string[]>; reading?: ReadingIndex };
     /** Recorded voice track (V) for kiosk mode: per slide id, [caption hash, duration s] of its file `<base><id>.webm` (base "voice/"); a file plays only while the FNV-1a hash of the slide's caption lines matches, else speech synthesis reads them. Generated by .github/skills/cracktro/tts/voice.mjs. */
@@ -430,6 +610,28 @@ declare namespace CracktroDeck {
     height?: number;
     /** Force desktop CSS layout in narrow panes: accessible width/height-px and orientation media queries use the configured design size. `?viewport=1920x1080` supplies an alternate media viewport, never alternate design coordinates. Also updates mobile viewport metadata. Defaults, JavaScript matchMedia and cross-origin stylesheets are otherwise unchanged. */
     forceDesktop?: boolean;
+  }
+
+  /**
+   * A band's title slide, generated before the band's first slide: give the band's context and theme and the runtime
+   * lays it out (part number, gradient title in the band's accents, section map and topic tiles), shrinking the title,
+   * subtitle and question until they fit above the tiles. Unknown keys and wrong types throw in `create()`.
+   */
+  interface BandTemplate {
+    /** The band's visible title; two or three short words read best. */
+    title: string;
+    /** One line naming the band's theme. */
+    subtitle?: string;
+    /** Header slide id; defaults to the title's heading slug. */
+    id?: string;
+    /** A short label shown after "Part NN / NN". */
+    kicker?: string;
+    /** The band's dramatic question, which its last slide answers. */
+    question?: string;
+    /** A `CracktroDeck.aw.icons` name, or SVG path strings on a 24 grid, drawn in the band's accent beside the kicker. */
+    icon?: string | string[];
+    /** Optional ordered [first main-line slide id, label] pairs that reveal the agenda one chapter at a time. */
+    chapters?: readonly (readonly [start: string, label: string])[];
   }
 
   interface Row {
@@ -477,15 +679,51 @@ declare namespace CracktroDeck {
 
   type ColorVision = "off" | "protan" | "deutan" | "tritan";
 
+  interface MotionState {
+    reduced: boolean;
+    animationsOff: boolean;
+    prefersReduced: boolean;
+    source: "deck" | "system" | "none";
+  }
+
+  interface CaptureOptions {
+    /** Image size in px; default the stage size. */
+    width?: number;
+    height?: number;
+    /** Image MIME type for `canvas.toDataURL`, or false for text only (no pdf.js load). Default "image/png". */
+    image?: string | false;
+    /** Encoder quality for lossy types; default 0.9. */
+    quality?: number;
+  }
+
+  interface Capture {
+    id: string;
+    index: number;
+    /** How the frame is known final: the slide's `still()` drew it, no clock-driven drawing remains after its steps, or neither. */
+    final: "still" | "steps" | "indeterminate";
+    /** The slide element's visible text (`innerText`) at that frame. */
+    text: string;
+    /** Data URL of the painted frame (theme background, grid, red wash and slide), absent when indeterminate or `image` is false. */
+    image?: string;
+  }
+
   interface Controller {
     slides: Slide[];
     rows: Row[];
+    /** Local learner progress and competency-linked activities; it never gates presentation navigation. */
+    learning: LearningApi;
     /** Every slide, band headers included, in navigation order, with its id, heading and voice status. */
     list(): SlideInfo[];
     /** Check the recorded voice track (`voice`) against the caption lines (`captions`) for every slide, without playing audio. */
     voiceSync(): VoiceReport;
-    /** Navigate normally, or replay from the forward initial entrance with `restart: true` (also when already current). Useful for complete screenshot step walks in any id order. */
-    go(index: number, options?: { restart?: boolean }): void;
+    /**
+     * Open a slide by stable id (a leading `#` is ignored) or 0-based index; out-of-range integer indexes clamp to the first or last slide.
+     * An unknown id, `NaN`, a fractional index or any other type throws before navigation starts.
+     * Plain navigation keeps the presenter's semantics: going to a later slide enters it at step 0, going back to an earlier slide enters it
+     * at its final step (so `go(i + 1)` then `go(i)` lands on slide `i`'s last step), and going to the current slide does nothing.
+     * Tooling that needs step 0 regardless of direction passes `restart: true`, which replays the forward initial entrance (also when already current).
+     */
+    go(target: string | number, options?: { restart?: boolean }): void;
     next(): void;
     prev(): void;
     band(direction: number): void;
@@ -507,7 +745,7 @@ declare namespace CracktroDeck {
     skin(name?: string): string;
     skins(): string[];
     /**
-     * The colour mode in effect: "light" under scheme "light", scheme "auto" while the viewer prefers (or picks) light, or a skin with scheme "light"; else
+     * The colour mode in effect: "light" under scheme "light", a skin with scheme "light", or scheme "auto" while the viewer prefers (or picks) light and the skin does not force dark; else
      * "dark". Under scheme "auto", `scheme("light")` or `scheme("dark")` picks a mode like the slide map's switch and `scheme(null)` follows the system again;
      * other schemes ignore the argument. A color-vision enhancement forces dark in auto decks unless the skin forces light. Returns the mode now in effect.
      */
@@ -521,8 +759,16 @@ declare namespace CracktroDeck {
     captions(on?: boolean): boolean;
     /** Start (`true`), stop (`false`) or toggle the voice (V): the recorded voice track (`voice`) or browser speech synthesis reads the caption lines aloud; starting it starts kiosk mode, stopping kiosk mode stops it. Always `false` where the browser can play neither. Returns whether it is on. */
     voice(on?: boolean): boolean;
+    /** Turn the deck's sound on (`true`), off (`false`) or toggle it (M, the sound button); the choice is remembered and announced as the window event `cracktro:sound` (`detail.on`). Call it from a user gesture so the browser allows audio. Returns whether sound is on: always `false` in an embed, the presenter window or a deck without sound. */
+    sound(on?: boolean): boolean;
+    /** Read-only: whether the deck has sound here (`available`: not an embed, the presenter window or a deck without sound) and whether it is `on`. */
+    soundState(): { available: boolean; on: boolean };
     /** Turn animations on (`true`), off (`false`) or toggle them (Q); the choice is remembered. Off applies the deck's reduced-motion rules and finishes CSS animations and transitions at once. Returns whether animations are on. */
     motion(on?: boolean): boolean;
+    /** Read-only: why slide code sees reduced motion. `reduced` is what `reducedMotion()` returns; `animationsOff` is the deck's own setting (Q, a link's motion param, `motion()`); `prefersReduced` is the browser's `prefers-reduced-motion: reduce`; `source` names the cause ("deck" wins over "system"). */
+    motionState(): MotionState;
+    /** Brings one slide (id or index) to the frame a forward viewer ends on, the same way PDF export does: entered from its start, every step taken, timed autoplay run out on an advanced slide clock, a looping or clock-driven slide held at its `still()`, finite animations finished. Returns its visible text and, unless `image` is false, an image data URL; an `indeterminate` frame (a `tick()` without `still()`, or steps or autoplay that never run out) gets no image. The shown slide is restored after; rejects in the reading view or during an export or another capture. */
+    capture(id: string | number, options?: CaptureOptions): Promise<Capture>;
     /** Loads engine/diagnose.js beside runtime.js and attaches it; open the deck with `?diagnose` for source locations and early errors. See diagnose.md. */
     diagnose(): Promise<Diagnostics>;
     /** The step descriptions announced so far (last 50), oldest first. */
@@ -576,6 +822,12 @@ declare namespace CracktroDeck {
   /** engine/diagnose.js. Addresses: `slide`, `slide@step`, `slide@step.sub`, `slide@step+ms`. */
   interface Diagnostics {
     version: number;
+    /** Whether the deck was opened with `?diagnose` (or `window.CRACKTRO_DIAGNOSE`): element source locations and errors from page start. */
+    instrumented: boolean;
+    /** The method names below, so a JSON-serialized result still lists them. */
+    methods: string[];
+    /** The next action: how to enable instrumentation when it is off, and how to call a method. */
+    hint: string;
     list(): unknown[];
     timeline(slide: string): Promise<unknown>;
     seek(address: string): Promise<unknown>;
@@ -585,6 +837,11 @@ declare namespace CracktroDeck {
     diff(a: string, b: string): Promise<unknown>;
     scan(slide: string, options?: { samples?: number; maxSteps?: number }): Promise<unknown>;
     describe(slide: string, options?: { maxSteps?: number }): Promise<unknown>;
+    /**
+     * Repository city game state (repotown/repotown.js): every live city without a target; the cities on a slide address,
+     * after seeking it; or one `RepoTown.query()` result, such as `{ what: "npcs" }` or `{ what: "entity", ref: "#12" }`.
+     */
+    city(target?: string | null, query?: { what?: string; city?: string; ref?: string; kind?: string; state?: string; script?: string; type?: string; match?: string; limit?: number }, advance?: { wall: number; game?: never } | { game: number; wall?: never }): Promise<unknown>;
     release(): Promise<void>;
     position(): unknown;
   }
@@ -639,7 +896,7 @@ declare namespace CracktroDeck {
     title: string;
     /** Source shown under the heading, e.g. `.github/workflows/example.md` or `Issue #123 body`. */
     file?: string;
-    /** The excerpt, one string per source line, bundled in the deck so opening the panel makes no network request. A generated item's lines render as light Markdown. */
+    /** The excerpt, one string per source line, bundled in the deck so opening the panel makes no network request. A generated item's lines render as light Markdown; other lines may carry ANSI SGR colour codes (see `ansi`), which `refresh/evidence.mjs` ignores when it compares lines with the source. */
     lines: string[];
     /** 1-based source line number of `lines[0]`. */
     first: number;
@@ -825,12 +1082,13 @@ declare namespace CracktroDeck {
     readonly end: number;
     /** Cycle length (end + hold). */
     readonly cycle: number;
-    /** Call from the slide's `tick(t)`. */
+    /** Call from the slide's `tick(t)`. After `CracktroDeck.animationLoops()` cycles (default 8) it holds the last frame of the final one. */
     tick(t: number): void;
     /** Lights node(s) and their lanes. */
     light(nodes: string | readonly string[]): void;
     /** Call from the slide's `enter`: restarts at cycle 0. */
     reset(): void;
+    /** Current cycle, from 0 to `animationLoops() - 1` (unbounded when it is Infinity). */
     readonly cycleIndex: number;
   }
 
@@ -858,6 +1116,65 @@ declare namespace CracktroDeck {
     el: HTMLElement;
     reset?(): void;
     tick?(time: number): void;
+  }
+
+  /** One agent of `aw.flock`: its target (`tx`, `ty`), position, velocity (px/s), release time (ms) and whether it has landed. */
+  interface AwBoid {
+    readonly i: number;
+    tx: number;
+    ty: number;
+    x: number;
+    y: number;
+    vx: number;
+    vy: number;
+    at: number;
+    seated: boolean;
+  }
+
+  interface AwFlockOptions {
+    /** Where each agent lands, in the box's coordinates, and when it is released (ms after the first tick, default 0). */
+    targets: readonly { x: number; y: number; at?: number }[];
+    /** The box agents fly into; `reset()` spawns them just outside it. */
+    width: number;
+    height: number;
+    /** Edges agents spawn beyond, taken in turn by consecutive flights of `flight` agents (default bottom, left, right; 24). */
+    edges?: readonly ("bottom" | "left" | "right" | "top")[];
+    flight?: number;
+    /** How far outside the box each flight's pack spawns (px, default 0.35x the box's longer side, plus up to half that at
+     * random); packs start loose and travel together, so the social forces show on the way in. */
+    margin?: number;
+    /** Top speed (px/s, default 760), steering force (px/s^2, 2600) and the distance inside which agents slow down to land (px, 260). */
+    speed?: number;
+    force?: number;
+    slow?: number;
+    /** Personal space (px, default 46), neighbour radius for alignment (default max(2.2x separation, 90)) and the
+     * distance from the target over which separation and alignment fade out (default 4x separation). */
+    separation?: number;
+    neighbour?: number;
+    fade?: number;
+    /** Steering weights: seek the target (1), separation (1.8), heading alignment (0.7) and speed alignment (0.5). */
+    weights?: Partial<Record<"seek" | "separation" | "alignment" | "speed", number>>;
+    /** Seed of the spawn scatter (default 7). */
+    seed?: number;
+    /** Draw an agent after it moves (and when `reset()` spawns it). */
+    onMove?(b: AwBoid): void;
+    /** An agent landed on its target. */
+    onSeat?(b: AwBoid): void;
+  }
+
+  /** A seeded boids simulation with no DOM; it starts settled until `reset()`. */
+  interface AwFlock {
+    readonly boids: readonly AwBoid[];
+    readonly seated: number;
+    readonly done: boolean;
+    /** Spawn every agent outside the box and restart the release clock. */
+    reset(): void;
+    /** Advance by `dt` seconds at `ms` since the start (release times are compared with `ms`). */
+    step(ms: number, dt: number): void;
+    /** Advance to slide time `t` (ms) in 1/60 s steps; a gap over a second lands everyone. True once all have landed. */
+    tick(t: number): boolean;
+    /** Land every agent now. */
+    settle(): void;
   }
 
   /** A concept slide: a kicker, a neutral problem line, the green answer line(s) and one live visual, moving horizontally. */
@@ -961,17 +1278,25 @@ declare namespace CracktroDeck {
 
   interface AwCrewOptions {
     groups: readonly AwCrewGroup[];
-    /** `clusters` (default): one tinted box per group, side by side; `rows`: one labelled row per group, top to bottom. */
-    layout?: "clusters" | "rows";
+    /** `clusters` (default): one tinted box per group, side by side; `rows`: one labelled row per group, top to bottom;
+     * `community`: a README-style contributor wall, one labelled block of round avatars per group, top to bottom.
+     * Community ignores `weight`, `colors`, `host`, `cols`, `stack` and `legend`; avatars keep at least `min` pixels and
+     * overlap when they would not fit, and their images load only on the first `reset()` or `tick()`. Members flock in
+     * (`aw.flock`) from the bottom, left and right edges in list order while the group counts climb (from `tick()`);
+     * with reduced motion the wall is still and the counts full. */
+    layout?: "clusters" | "rows" | "community";
     /** Clusters: consecutive one-person groups share a column, stacked (default false). */
     stack?: boolean;
     /** Key for member ring colours, drawn above the top right corner. */
     legend?: readonly { label: string; color: string }[];
-    /** Size of the visual (default 1680x620), gap between group boxes (36) and the largest cell (210). */
+    /** Size of the visual (default 1680x620), gap between group boxes (36; community 28) and the largest cell (210;
+     * community: the largest avatar, 96). */
     width?: number;
     height?: number;
     gap?: number;
     cell?: number;
+    /** Community: the smallest avatar in pixels (default 40); more members overlap instead of shrinking. */
+    min?: number;
     /** Seed of the entrance scatter and wobble phases. */
     seed?: number;
   }
@@ -1088,10 +1413,12 @@ declare namespace CracktroDeck {
     mark(engine: string): string;
     /** Inline style (`background`, `boxShadow`) for an HTML engine avatar. */
     avatarStyle(engine: string): { background: string; boxShadow: string };
-    /** An engine picker; pass each call the workflow's declared engine. `workflow` mode returns it (copilot when omitted); `random` mode draws the next engine of a seeded sequence (default seed `0x6a77`, all engines). */
+    /** An engine picker; pass each call the workflow's declared engine. `workflow` mode returns it (copilot when omitted); `random` mode draws the next engine of a seeded sequence (default seed `0x6a77`, all engines). A deck opened on a tour with an `engine` returns that engine in either mode. */
     pickEngine(seed?: number, list?: readonly string[]): (engine?: string) => string;
     /** The deck's engines mode, from `<meta name="cracktro-engines">`; anything but `random` is `workflow`. */
     enginesMode(): EnginesMode;
+    /** The engine fixed by the tour the deck was opened on (`Tour.engine`), which `pickEngine` returns; `null` when none. */
+    tourEngine(): Engine | null;
     /** Path grid of an icon (24, `merge` 16). */
     grid(name: AwIconName): number;
     /** An icon centred at `x`,`y`, `size` units square (default fill `#f0f6fc`; `null` or `""` inherits). Throws on an unknown icon. */
@@ -1150,6 +1477,8 @@ declare namespace CracktroDeck {
     who(p: AwWho, i?: number): AwWhoFace;
     /** A seeded random source (mulberry32) on [0, 1). */
     rand(seed: number): () => number;
+    /** Boids: agents fly in from the box edges to their targets, with separation, heading and speed alignment (see AwFlock). */
+    flock(o: AwFlockOptions): AwFlock;
     /** A horizontal, scrolling timeline of dated events with a big outlined month, stepped by the slide. */
     history(o: AwHistoryOptions): AwHistory;
     /** A GitHub Insights-style contribution grid (one square per day) that fills up to a date, e.g. following `history`'s `onProgress`. */
@@ -1159,6 +1488,12 @@ declare namespace CracktroDeck {
   }
 
   interface API {
+    /** Attach workers/<name>.js to a slide before entry. Calls run serially; leave aborts pending calls. */
+    registerWorker<Args extends unknown[] = unknown[], Result = unknown>(slide: Slide, name: string): {
+      (...args: Args): Promise<Awaited<Result>>;
+      /** Number of calls awaiting replies, including the running call. */
+      pending(): number;
+    };
     /** Create an SVG root. Use s() for its SVG children. */
     h(tag: "svg", attrs?: ElementAttrs, ...children: Child[]): SVGSVGElement;
     /** Append children in order, recursively flattening arrays and omitting null and undefined. */
@@ -1176,8 +1511,14 @@ declare namespace CracktroDeck {
     head(kicker: Child, title: Child, lede?: Child): HTMLElement;
     /** A card, `div.cr-card`: an optional `.cr-card-label`, an optional `h3` title, then the body. */
     card(label: Child, title: Child, ...body: Child[]): HTMLElement;
-    /** Manage descendant data-step items (integer 0..n) with cr-reveal-item and exactly one cr-reveal-future/current/previous class, and toggle cr-reveal-lit on descendants whose data-lit lists the current step ("1 3"). Mirrors the step on `el.dataset.step` and calls `options.onStep(step, n)` after every change. n is the consumable press count; omitted/0 keeps every item current and visible. Items are captured at construction. Throws on invalid counts, markers or onStep. */
+    /** Manage descendant data-step items (integer 0..n) with cr-reveal-item and exactly one cr-reveal-future/current/previous class, and toggle cr-reveal-lit on descendants whose data-lit lists the current step ("1 3"). Mirrors the step on `el.dataset.step`, snaps to step `n` with `cr-still` on `still()`, and calls `options.onStep(step, n, meta)` after every change. n is the consumable press count; omitted/0 keeps every item current and visible. Items are captured at construction. Throws on invalid counts, markers or options. */
     reveal(el: HTMLElement, n?: number, options?: RevealOptions): Reveal;
+    /** Step state machine for slides driven by JS/SVG/canvas updates: manages `0..n` steps, `enter(dir)`, `reset(dir)`, `onNext()`, `onPrev()`, `still()` (toggling `cr-still` on `options.el`), and optional `describe`. */
+    stepper(n?: number, options?: StepperOptions): Stepper;
+    /** Create one inert same-origin iframe on enter and load src only after activation; repeated entry is idempotent. leave invokes window.cracktroDispose once before removal. Shift+Esc returns focus to the deck. */
+    interactiveFrame(host: HTMLElement, options: InteractiveFrameOptions): InteractiveFrame;
+    /** Agentic source highlighting: renders code the agent coloured with terminal ANSI SGR escape codes (`\x1b[…m`: bold 1, dim 2, italic 3, underline 4, inverse 7, strike 9, their resets, colours 30-37/90-97 and backgrounds 40-47/100-107, `38;5;n` and `38;2;r;g;b`, 39/49 defaults, 0 reset) as a `pre.cr-ansi` of `.cr-ansi-l` lines of styled spans (never markup). Other escape sequences are dropped; SGR state carries across lines. Colours 0-15 use the `--cr-ansi-0`…`--cr-ansi-15` CSS variables (GitHub dark terminal palette). Throws on invalid `src`, `first` or `mark`. `ansi.strip(text)` removes the codes. */
+    ansi: ((src: string | readonly string[], options?: AnsiOptions) => HTMLPreElement) & { strip(text: string): string };
     /** A Show evidence button for a slide: it opens `cfg` in a modal panel and holds the slide (clock, tick, CSS animations) until Esc or Close returns focus to it; a linked presenter or audience window opens and closes the same panel. Throws on an invalid config. */
     evidence(cfg: Evidence): HTMLButtonElement;
     /** A Show the math button for a number on a slide: it opens the same panel as `evidence`, with `cfg.title` and native MathML. Use `steps` to interleave explanatory paragraphs with formulas in result-first order; functions are called when the panel opens, so live values can be shown. Throws on an invalid config or formula. */
@@ -1186,17 +1527,27 @@ declare namespace CracktroDeck {
     math(src: string, options?: { display?: boolean }): MathMLElement;
     /** Opens `cfg` in a modal phone dialog over the deck (replacing an open one) and returns its close function. While open the page is inert and deck keys, clicks and swipes are swallowed; Esc, Done or a backdrop click closes it and returns focus. */
     phone: ((cfg: Phone) => () => void) & { close(): void; isOpen(): boolean };
+    /** Share built-in script loads and forward visits to one mounted set of slide hooks. */
+    lazyEngine(id: LazyEngineId, options: LazyEngineOptions): Required<EngineHooks>;
     /** Registers a slide module (deck/<id>.js) for the next `create` without `slides`; load order is deck order. Throws on a missing id or build, or a duplicate id. */
     slide(module: SlideModule): void;
+    /** Add a top-level dock button before or after create/load. Returns a function that removes this registration. */
+    registerToolbarButton(options: ToolbarButton): () => void;
     create(config?: Config): Controller;
+    /** Reads `config.content`, passes it to `config.parse` (which owns the format) and calls `create` with the result merged over the rest of `config`. Rejects, and dispatches the window event `cracktro:error` (`detail.error`), when reading, parsing or creating fails; a fetch from a `file://` page names HTTP serving as the fix. */
+    load(config: LoadConfig): Promise<Controller>;
     /** A WebAudio synth for `config.sound` from a declaration of band music and in-slide sounds (or a function of the voice kit returning one). */
     synth(def?: SynthDef | ((kit: SynthKit) => SynthDef)): Sound & Record<string, any>;
+    /** Plays a ui sound through the running deck's `config.sound` (silent before `create`, when muted, embedded or in the presenter view); simulator controls use it for their mechanical feedback. */
+    uiSound(kind: SynthUiKind, opts?: SynthUiOptions): void;
     /** The controller the last `create()` returned, or `null` before one ran; scripts and tests reach the running deck here. */
     deck(): Controller | null;
     /** The resolved family list for a type role, for canvas text (ctx.font cannot read CSS variables). */
     font(role?: "sans" | "display" | "mono"): string;
     /** True when the viewer turned animations off (Q, a link's `motion=0`) or the system asks for reduced motion; slide code checks it instead of `matchMedia`. */
     reducedMotion(): boolean;
+    /** The deck's `config.animationLoops` (default 8; `Infinity` means never capped). A slide's own `tick` loop clamps with it: `Math.min(t - start, CracktroDeck.animationLoops() * cycle - 1)`. */
+    animationLoops(): number;
     /** The current slide's clock in ms, `performance.now()` less the time it spent parked by a jump out of a tour (the clock `tick(t)` gets); slide code times its steps with it so a resumed tour continues from the exact step it left. */
     now(): number;
     /** True when the page loaded as an embedded slide (`?slide=<id>&embed=1`): one slide, no chrome, input or sound. */
@@ -1205,7 +1556,7 @@ declare namespace CracktroDeck {
     readonly presenter: boolean;
     /** Helpers for drawing agentic workflows: engines, Octicons and flow nodes (agents, people, outputs, wires). */
     readonly aw: AW;
-    /** The deck's fuzzy matcher, shared by the slide search and the graph viewer's node search. Both functions are self-contained so they can be stringified into a worker. */
+    /** The deck's fuzzy matcher, shared by the slide search and the graph viewer's node search. engine/graph.js keeps an identical copy for its search worker. */
     readonly fuzzy: Readonly<{
       /** Tightest window `[start, end)` of `text` holding the characters of `term` in order (at most 1.5× the term's length), or `null`. */
       bounds(text: string, term: string): [number, number] | null;
@@ -1537,7 +1888,7 @@ declare namespace CracktroDeck.Sim {
   /** proto3 field: [field number, scalar | enum | message | "google.protobuf.Any", label?]. */
   type Field = [number, string, ("repeated" | "optional")?];
   interface Position { time: number; step: number }
-  interface Capabilities { model: string; backwardSeek: boolean; checkpointing: boolean; deterministic: boolean; replay: boolean; maxSpeed: number }
+  interface Capabilities { model: string; backwardSeek: boolean; checkpointing: boolean; deterministic: boolean; replay: boolean; maxSpeed: number; dt?: number }
   interface Snapshot<S = any> {
     instanceId: string; runId: string; sequence: number; position: Position; status: Status; state: S;
     /** Snapshots merged into this one since the last delivery (COALESCE) or dropped from the queue (QUEUE). */
@@ -1617,11 +1968,253 @@ declare namespace CracktroDeck.Sim {
     dispose?(internal: I): void | Promise<void>;
     commands?: Record<string, Command<I>>;
   }
+  interface Pde1dField {
+    name: string;
+    /** Uniform initial value (default zero) or one value per cell. */
+    initial?: number; values?: number[];
+    velocity?: number; quadratic?: number; diffusion?: number;
+    /** Constant forcing and a row of the linear reaction matrix, in declaration order. */
+    source?: number; reaction?: number[];
+    /** Fixed ghost values for open boundaries; omitted ends copy their adjacent cell. */
+    left?: number; right?: number;
+  }
+  interface Pde1dTraffic {
+    /** Ramp starts are fractions of the domain; rampWidth is in cells. */
+    ramps?: number[]; rampWidth?: number; metered?: boolean;
+    soundSpeed?: number; viscosity?: number; criticalDensity?: number; transitionWidth?: number;
+    relaxation?: number; inflow?: number; rampSpeed?: number; demand?: number; cycle?: number;
+    duty?: number; target?: number; freeRate?: number; gain?: number; maxRate?: number;
+  }
+  type DurationDistribution =
+    | { kind: "constant"; value: number }
+    | { kind: "uniform"; min: number; max: number }
+    | { kind: "triangular"; min: number; mode: number; max: number }
+    | { kind: "exponential"; rate: number }
+    | { kind: "lognormal"; mean: number; sd: number };
+  type Distribution = DurationDistribution | { kind: "bernoulli"; p: number } | { kind: "normal"; mean: number; sd: number };
+  interface PipelineConfig {
+    arrivalInterval?: number;
+    stages: { name: string; serviceTime: number; workers?: number }[];
+  }
+  interface PipelineState {
+    arrived: number;
+    completed: number;
+    stages: { name: string; workers: number; queued: number; busy: number; completed: number }[];
+  }
+  interface WorkflowConfig {
+    graph: {
+      entry: string;
+      arrival?: DurationDistribution;
+      nodes: {
+        name: string; service: DurationDistribution; workers?: number; capacity?: number;
+        next?: string[]; routing?: "roundRobin" | "shortest" | "random" | "all"; join?: string;
+        retry?: { to: string; p: number; limit: number };
+      }[];
+    };
+  }
+  interface WorkflowState extends PipelineState {
+    rejected: number; failed: number; retries: number; pendingRetries: number;
+    throughput: number; meanLatency: number;
+    stages: (PipelineState["stages"][number] & { blocked: number; utilization: number; meanWait: number })[];
+  }
+  interface AgentRule {
+    from?: string; to?: string; chance?: number; neighborType?: string; neighborState?: string;
+    resource?: string; cost?: number; attribute?: string; min?: number; add?: number; move?: boolean;
+  }
+  interface AgentsConfig {
+    types: {
+      name: string; count: number; state: string; x?: number; y?: number;
+      attributes?: { name: string; value: number }[]; rules?: AgentRule[];
+    }[];
+    resources?: { name: string; capacity: number; initial?: number; refill?: number }[];
+    grid?: { width: number; height: number }; sampleSize?: number;
+  }
+  interface AgentsState {
+    count: number;
+    types: {
+      name: string; count: number; states: { name: string; count: number }[];
+      attributes: { name: string; total: number }[];
+    }[];
+    resources: { name: string; available: number; consumed: number }[];
+    sample: {
+      id: number; type: string; state: string; x?: number; y?: number;
+      attributes: { name: string; value: number }[];
+    }[];
+  }
+  type DynamicsExpression =
+    | { value: number }
+    | { ref: string; lag?: number }
+    | { op: "add" | "sub" | "mul" | "div" | "min" | "max"; args: [DynamicsExpression, DynamicsExpression] };
+  interface DynamicsConfig {
+    interval?: number; historyLimit?: number;
+    stocks: { name: string; initial: number; capacity?: number }[];
+    auxiliaries?: { name: string; equation: DynamicsExpression }[];
+    flows: { name: string; from?: string; to?: string; rate: DynamicsExpression }[];
+  }
+  interface DynamicsState {
+    time: number;
+    stocks: { name: string; value: number }[];
+    auxiliaries: { name: string; value: number }[];
+    flows: { name: string; value: number }[];
+    history: { time: number; stocks: number[]; auxiliaries: number[]; flows: number[] }[];
+  }
+  type Variable = { name: string; values: number[]; labels?: never }
+    | { name: string; labels: string[]; values?: never };
+  interface Dataset { columns: Variable[] }
+  interface Population { size: number; data?: Dataset }
+  interface Sample { data: Dataset; indices: number[] }
+  interface StatisticalResult { name: string; estimate: number; stderr?: number; low?: number; high?: number }
+  type PopulationAttribute = { name: string } & (
+    | { distribution: Distribution; expression?: never }
+    | { expression: StatisticalExpression; distribution?: never }
+  );
+  interface PopulationConfig {
+    population: Population;
+    mixture?: { data: Dataset; weights: number[] };
+    attributes?: PopulationAttribute[];
+    outcome: string;
+    cohort?: string;
+    count: number;
+    method?: "random" | "weighted" | "biased" | "cluster" | "stratified";
+    replacement?: boolean;
+    weight?: string;
+  }
+  interface PopulationState {
+    size: number;
+    draws: number;
+    sample: Sample;
+    populationMean: number;
+    populationVariance: number;
+    sampleMean?: number;
+    sampleVariance?: number;
+    error?: number;
+    bias?: StatisticalResult;
+    cohorts: { label: string; populationCount: number; sampleCount: number }[];
+    distance?: number;
+  }
+  type InferenceConfig = { batch?: number; alpha?: number; comparisons?: number } & (
+    | { method: "sampling"; data: Dataset; column: string; size: number }
+    | { method: "independent" | "paired"; data: Dataset; a: string; b: string }
+    | { method: "power"; size: number; effect: number }
+  );
+  interface InferenceState {
+    samples: number;
+    cutoff: number;
+    result?: StatisticalResult;
+    theoreticalSE?: number;
+    standardizedEffect?: number;
+    extreme?: number;
+    pValue?: number;
+    reject?: boolean;
+    falsePositive?: number;
+    familyError?: number;
+    adjustedFamilyError?: number;
+    power?: number;
+    falseNegative?: number;
+  }
+  type BayesConfig = (
+    | { family: "beta"; alpha: number; beta: number }
+    | { family: "normal"; mean: number; sd: number; noise: number }
+    | { family: "binary"; baseRate: number; sensitivity: number; falsePositive: number }
+  ) & (
+    | { data: Dataset; column: string; truth?: never; count?: never }
+    | { truth: number; count: number; data?: never; column?: never }
+  ) & { level?: number };
+  interface BayesDistribution extends StatisticalResult {
+    sd: number; alpha?: number; beta?: number;
+  }
+  interface BayesState {
+    family: BayesConfig["family"]; observations: number; last?: number; level: number;
+    prior: BayesDistribution; posterior: BayesDistribution; predictive: BayesDistribution;
+    likelihood: { successes?: number; mean?: number; sd?: number; logTrue?: number; logFalse?: number };
+  }
+  interface RegressionConfig {
+    data: Dataset;
+    predictors: string[];
+    response: string;
+    family?: "linear" | "logistic";
+    ridge?: number;
+    validation?: number;
+    test?: number;
+    predict?: number[];
+  }
+  interface RegressionScore {
+    name: string;
+    count: number;
+    rmse: number;
+    r2?: number;
+    logLoss?: number;
+  }
+  interface RegressionObservation {
+    index: number;
+    split: string;
+    fitted: number;
+    residual: number;
+    leverage?: number;
+    standardized?: number;
+    cook?: number;
+  }
+  interface RegressionState {
+    fits: number;
+    associations: { name: string; covariance: number; correlation: number }[];
+    coefficients: StatisticalResult[];
+    scores: RegressionScore[];
+    observations: RegressionObservation[];
+    prediction?: StatisticalResult;
+  }
+  type StatisticalExpression =
+    | { value: number }
+    | { ref: string; lag?: never }
+    | { op: "add" | "sub" | "mul" | "div" | "min" | "max"; args: [StatisticalExpression, StatisticalExpression] };
+  interface CausalConfig {
+    nodes: ({ name: string } & (
+      | { draw: Distribution; equation?: never; probability?: never }
+      | { equation: StatisticalExpression; draw?: never; probability?: never }
+      | { probability: StatisticalExpression; draw?: never; equation?: never }
+    ))[];
+    treatment: string; outcome: string; assumptions: string;
+    stratum?: string; selection?: string; batch?: number;
+  }
+  interface CausalState {
+    samples: number; assumptions: string; data: Dataset;
+    groups: {
+      name: string; counts: number[];
+      observed: StatisticalResult[]; interventions: StatisticalResult[];
+      association?: StatisticalResult; effect?: StatisticalResult;
+    }[];
+    standardized?: StatisticalResult;
+  }
+  interface MonteCarloConfig {
+    batch?: number; quantiles?: number[]; histogram?: { min: number; max: number; bins: number };
+    experiments: {
+      name: string; inputs: Distribution[]; operation?: "sum" | "sumSquares" | "product" | "min" | "max";
+      threshold?: number; scale?: number; offset?: number;
+    }[];
+  }
+  interface MonteCarloState {
+    samples: number;
+    results: {
+      name: string; mean: number; variance: number; stderr: number; ciLow: number; ciHigh: number;
+      deltaMean: number; deltaStderr: number; quantiles: number[]; histogram: number[];
+    }[];
+  }
+  type Pde1dConfig = { cells: number; length?: number } & (
+    | { fields: Pde1dField[]; boundary?: "periodic" | "closed" | "open"; traffic?: never }
+    | { traffic: Pde1dTraffic; boundary?: "open"; fields?: never }
+  );
+  interface Pde1dState {
+    dx: number;
+    fields: { name: string; values: number[]; integral: number; inlet: number; outlet: number }[];
+    traffic?: {
+      speed: number; throughput: number; backlog: number; metered: boolean;
+      ramps: { queue: number; merged: number; arrived: number; meter: number }[];
+    };
+  }
   interface CreateOptions {
     name?: string;
     slide?: string;
-    /** Simulator script URL (loaded with importScripts) or a self-contained function `(CracktroSim) => void`. */
-    model?: string | ((sim: API) => void);
+    /** URL of a same-origin `.js` model file, loaded in the worker with importScripts. Functions and blob:, data: or cross-origin URLs are refused. */
+    model?: string;
     /** Custom worker factory (CSP-restricted pages, tests); still a worker, never the main thread. */
     worker?: () => any;
     config?: any;
@@ -1660,18 +2253,41 @@ declare namespace CracktroDeck.Sim {
     /** Builds an accessible, unstyled native range slider for a declared RANGE input. */
     slider(name: string, o?: SliderOptions): Slider;
     widget(names?: string[]): HTMLElement;
+    /** knobs.js control for a declared input, by its `control` hint unless `o.as` overrides it. Needs `await CracktroSim.knobs()`. */
+    knob(name: string, o?: Knobs.BindOptions): Knobs.Control;
+    /** knobs.js two-thumb band over two RANGE inputs [low, high]. Needs `await CracktroSim.knobs()`. */
+    band(names: [string, string], o?: Knobs.BandOptions): Knobs.Control<[number, number]>;
+    /** knobs.js enclosure of wired controls (one per input when `layout` is omitted) plus a RESET button. */
+    panel(layout?: Knobs.Layout | null, o?: Knobs.SimPanelOptions): Knobs.Panel;
     close(o?: { timeout?: number }): Promise<void>;
     stats(): any;
   }
   interface AttachSpec {
     sims: Record<string, CreateOptions>;
     autostart?: boolean;
+    /** Drive fixed-step workers together instead of starting their independent clocks. */
+    sync?: boolean;
     closeTimeout?: number;
-    ready?(sims: Record<string, Handle>, slide: Slide): void;
+    ready?(sims: Record<string, Handle>, slide: Slide, clock?: GroupClock): void;
+    /** Initialization or runtime failure of a synchronized group. */
+    onError?(error: SimError): void;
+  }
+  interface GroupClock {
+    /** Common checkpoints per logical second. Position and controls count these checkpoints. */
+    readonly hz: number;
+    readonly running: boolean;
+    readonly position: Position;
+    start(): void;
+    pause(): Promise<void>;
+    step(count?: number): Promise<void>;
+    seek(step: number): Promise<void>;
+    onFrame(fn: (snapshots: Record<string, Snapshot>, position: Position) => void): () => void;
   }
   interface Group {
     /** Live handles while the slide is active, null otherwise. */
     readonly sims: Record<string, Handle> | null;
+    /** Only for sync groups; use after ready. */
+    readonly clock: GroupClock | null;
     open(): Promise<void>;
     close(): Promise<void>;
   }
@@ -1681,6 +2297,35 @@ declare namespace CracktroDeck.Sim {
     CancelToken: new (parents?: CancelToken[]) => CancelToken;
     SERVICE: string;
     simulator<I, C>(def: Definition<I, C>): any;
+    distributionType: Record<string, Field>;
+    statistics: {
+      types: Record<string, Record<string, Field>>;
+      validate(data: Dataset): number;
+      column(data: Dataset, name: string): number[];
+      update(m: { mean: number; m2: number }, x: number, n: number): void;
+      moments(values: number[], indices?: number[]): { mean: number; m2: number };
+      readonly reservoirSize: number;
+      slot(n: number, random: () => number): number;
+      quantile(sorted: ArrayLike<number>, p: number): number;
+      normalQuantile(p: number): number;
+      validateExpression(expr: StatisticalExpression, limit: number, visit: (ref: string) => void): number;
+      expression(expr: StatisticalExpression, resolve: (ref: string) => number): number;
+    };
+    operator(op: string): (x: number, y: number) => number;
+    validateDistribution(d: Distribution): void;
+    sample(d: Distribution, random: () => number): number;
+    pipeline(config: PipelineConfig): { model: string; config: PipelineConfig };
+    pipeline(config: WorkflowConfig): { model: string; config: WorkflowConfig };
+    agents(config: AgentsConfig): { model: string; config: AgentsConfig };
+    dynamics(config: DynamicsConfig): { model: string; config: DynamicsConfig };
+    population(config: PopulationConfig): { model: string; config: PopulationConfig };
+    inference(config: InferenceConfig): { model: string; config: InferenceConfig };
+    bayes(config: BayesConfig): { model: string; config: BayesConfig };
+    regression(config: RegressionConfig): { model: string; config: RegressionConfig };
+    causal(config: CausalConfig): { model: string; config: CausalConfig };
+    monteCarlo(config: MonteCarloConfig): { model: string; config: MonteCarloConfig };
+    /** Declare a worker-backed 1D finite-volume model for create() or attach(). */
+    pde1d(config: Pde1dConfig): { model: string; config: Pde1dConfig };
     create<S = any>(opts: CreateOptions): Handle<S>;
     /** Wraps slide.enter/leave so the slide's simulators start on enter and are closed (then terminated) on leave. */
     attach<T extends Slide>(slide: T, spec: AttachSpec): T & { sims: Group };
@@ -1689,7 +2334,138 @@ declare namespace CracktroDeck.Sim {
     find(locator: string): any;
     goto(locator: string): Promise<any>;
     instrument(on?: boolean): boolean;
+    /** Loads knobs.js from beside sim.js once and resolves with window.CracktroKnobs. */
+    knobs(): Promise<Knobs.API>;
+    /** Valid `inputs.x.control` hints per input kind. */
+    CONTROLS: Record<"RANGE" | "TOGGLE" | "CHOICE" | "TRIGGER", string[]>;
     [key: string]: any;
+  }
+}
+
+/** Fixed-step 2D motion (engine/physics2d.js). See simulator.md, "2D physics". */
+declare namespace CracktroDeck.Physics2D {
+  interface Body {
+    x: number; y: number; vx: number; vy: number; ax: number; ay: number;
+    /** Zero for a point that ignores circle collisions but can still be linked. */
+    radius: number;
+    /** Prescribed motion, unaffected by gravity, walls or other bodies. */
+    kinematic: boolean;
+  }
+  interface Joint {
+    /** Distinct body indices. At least one endpoint must be free. */
+    a: number; b: number;
+    /** Defaults to the initial center distance or weighted rope length. */
+    length?: number;
+  }
+  interface Anchor { x: number; y: number }
+  interface Pulley extends Joint {
+    anchorA: Anchor; anchorB: Anchor;
+    /** distanceA + ratio * distanceB = length. Defaults to 1. */
+    ratio?: number;
+  }
+  interface Config {
+    bodies: Partial<Body>[];
+    joints?: Joint[]; pulleys?: Pulley[];
+    width?: number; height?: number; gravityX?: number; gravityY?: number; restitution?: number;
+  }
+  interface State { bodies: Body[] }
+  interface World extends State {
+    joints: Required<Joint>[]; pulleys: Required<Pulley>[];
+    width?: number; height?: number; gravityX: number; gravityY: number; restitution: number;
+  }
+  type Law = "dt" | "position" | "velocity" | "clearance" | "rebound" | "closing" | "impulse" | "correction" | "shift" | "rope" | "project";
+  interface API {
+    /** Lean definition name and matching formula for CracktroDeck.math or explain. */
+    laws: Record<Law, { lean: string; math: string }>;
+    clearance(height: number, y: number, radius: number): number;
+    createWorld(config: Config): World;
+    /** Advance in place by 1/60 second. */
+    step(world: World): void;
+  }
+}
+
+/** Hardware-style simulator controls (engine/knobs.js, window.CracktroKnobs). See simulator.md, "Knob control kit". */
+declare namespace CracktroDeck.Knobs {
+  type Icon = "sun" | "moon" | "reset" | "play" | "pause" | "bolt";
+  interface Control<V = any> {
+    el: HTMLElement;
+    readonly value: V;
+    /** The value double-click and a panel's RESET restore. */
+    default: V;
+    /** Sets the value; `silent` repaints without notifying listeners. */
+    set(v: V, o?: { silent?: boolean }): Control<V>;
+    /** Listens for user edits; returns an unsubscribe function. */
+    on(fn: (v: V) => void): () => void;
+    /** True while dragging or within `ms` (default 500) of a user edit. */
+    editing(ms?: number): boolean;
+    disable(off?: boolean): Control<V>;
+    close(): void;
+  }
+  interface Common {
+    label?: string; className?: string; unit?: string; readout?: boolean; resettable?: boolean;
+    /** Set false to silence the control's mechanical sound (played through CracktroDeck.uiSound). */
+    sound?: boolean;
+  }
+  interface RangeOptions extends Common {
+    min?: number; max?: number; step?: number; value?: number; default?: number;
+    format?(v: number): string;
+    /** Pixels of drag for the full range (faders, and knobs with `drag: "linear"`). */
+    sensitivity?: number;
+  }
+  interface KnobOptions extends Omit<RangeOptions, "value" | "default" | "format"> {
+    /** Stepped selector: detents, with the first and last labels at the ends (`ends: false` hides them). */
+    choices?: (string | { value: any; label: string })[];
+    value?: any; default?: any; format?(v: any): string;
+    ring?: "ticks" | "level" | "spectrum";
+    ticks?: number;
+    size?: "lg" | "sm";
+    ends?: boolean;
+    /** "angle" (default): dragging points the knob at the pointer. "linear": drag up or right turns clockwise. */
+    drag?: "angle" | "linear";
+    /** Set false to stop a click left or right of centre stepping one tick down or up. */
+    clickStep?: boolean;
+  }
+  interface BandOptions extends Omit<RangeOptions, "value" | "default"> {
+    value?: [number, number]; default?: [number, number];
+    /** CSS image for the track (default: the visible spectrum). */
+    gradient?: string;
+    thumbs?: [string, string];
+  }
+  interface SwitchOptions extends Common {
+    options?: (string | boolean | { value: any; label: string; icon?: Icon })[];
+    value?: any; default?: any;
+    /** Show labels beside icons. */
+    labels?: boolean;
+  }
+  interface ButtonOptions { label?: string; icon?: Icon; value?: any; className?: string }
+  interface Button extends Control { button: HTMLButtonElement; press(): void }
+  interface Panel { el: HTMLElement; controls: Control[]; add(row: (Control | Element)[]): Panel; close(): void }
+  interface BindOptions extends KnobOptions, Omit<SwitchOptions, keyof KnobOptions> {
+    /** Overrides the descriptor's control hint. */
+    as?: "knob" | "dial" | "fader" | "slider" | "switch" | "checkbox" | "select" | "button";
+    /** Display labels for enum values. */
+    labels?: any;
+    icon?: Icon;
+  }
+  type Entry = string | Control | (BindOptions & { name: string }) | (BandOptions & { band: [string, string] });
+  type Layout = Entry[][];
+  interface SimPanelOptions { title?: string; grille?: boolean; className?: string; reset?: boolean }
+  interface API {
+    knob(o?: KnobOptions): Control;
+    dial(o?: KnobOptions): Control<number>;
+    fader(o?: RangeOptions): Control<number>;
+    band(o?: BandOptions): Control<[number, number]>;
+    switch(o?: SwitchOptions): Control;
+    toggle(o?: SwitchOptions): Control;
+    button(o?: ButtonOptions): Button;
+    panel(o?: { rows?: (Control | Element)[][]; title?: string; grille?: boolean; className?: string; label?: string }): Panel;
+    icon(name: Icon): SVGSVGElement;
+    /** Injects the kit stylesheet (idempotent; controls call it). */
+    style(): void;
+    bind(handle: Sim.Handle, name: string, o?: BindOptions): Control;
+    simBand(handle: Sim.Handle, names: [string, string], o?: BandOptions): Control<[number, number]>;
+    simPanel(handle: Sim.Handle, layout?: Layout | null, o?: SimPanelOptions): Panel;
+    ICONS: Icon[];
   }
 }
 
@@ -1814,11 +2590,20 @@ declare namespace CracktroDeck.UASExplorer {
 }
 
 declare const CracktroDeck: CracktroDeck.API;
+/** Only available in a slide worker source file, not on the window. */
+declare const CracktroWorker: {
+  register<Args extends unknown[], Result>(handler: (...args: Args) => Result): void;
+  /** Return this from the handler to transfer ownership instead of copying buffers. */
+  transfer<T>(result: T, transferables: Transferable[]): T;
+};
 
 interface Window {
   /** Brand Grid engine (engine/brand-grid.js), when a deck loads it. */
   CracktroBrandGrid?: CracktroDeck.BrandGrid.API;
   CracktroSim?: CracktroDeck.Sim.API;
+  CracktroPhysics2D?: CracktroDeck.Physics2D.API;
+  CracktroKnobs?: CracktroDeck.Knobs.API;
+  CracktroMeasurements?: CracktroDeck.Measurements;
   /** UAS parser and replay model (engine/uas.js), when a slide loads it. */
   CracktroUAS?: CracktroDeck.UAS.API;
   /** UAS explorer (engine/uas-explorer.js); engine/uas-modules.js registers the built-in views and tracks. */

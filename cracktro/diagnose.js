@@ -382,6 +382,39 @@
       }
       return box;
     };
+    /** @type {CanvasRenderingContext2D | null | undefined} */
+    let inkContext;
+    // Range includes the font's ascent/descent whitespace, not just ink. Tight headings can share that whitespace.
+    const textInkRect = (/** @type {Element} */ el, /** @type {{left: number, top: number, right: number, bottom: number}} */ raw) => {
+      if (inkContext === undefined) inkContext = document.createElement("canvas").getContext("2d");
+      if (!inkContext || el instanceof SVGElement) return raw;
+      const s = style(el), nodes = [...el.childNodes].filter(n => n.nodeType === 3 && n.textContent?.trim());
+      if (s.writingMode !== "horizontal-tb" || nodes.length !== 1 || s.textTransform !== "none") return raw;
+      const range = document.createRange();
+      range.selectNodeContents(nodes[0]);
+      if (range.getClientRects().length !== 1) return raw;
+      // Only axis-aligned HTML text has a single vertical baseline in its screen-space rectangle.
+      for (let a = el; a; a = a.parentElement) {
+        const cs = style(a);
+        if (cs.rotate !== "none" || cs.scale !== "none" || cs.perspective !== "none") return raw;
+        if (cs.transform !== "none") {
+          const m = new DOMMatrixReadOnly(cs.transform);
+          if (!m.is2D || m.b || m.c || m.a <= 0 || m.d <= 0) return raw;
+        }
+      }
+      inkContext.font = `${s.fontStyle} ${s.fontWeight} ${s.fontSize} ${s.fontFamily}`;
+      const m = inkContext.measureText(nodes[0].textContent || "");
+      const height = m.fontBoundingBoxAscent + m.fontBoundingBoxDescent;
+      if (!(height > 0) || !(m.actualBoundingBoxAscent + m.actualBoundingBoxDescent > 0)) return raw;
+      const scale = (raw.bottom - raw.top) / height;
+      // Keep a small ink fringe for antialiasing and font-axis differences; never expand beyond the original range.
+      const fringe = parseFloat(s.fontSize) * 0.05;
+      return {
+        ...raw,
+        top: raw.top + Math.max(0, m.fontBoundingBoxAscent - m.actualBoundingBoxAscent - fringe) * scale,
+        bottom: raw.bottom - Math.max(0, m.fontBoundingBoxDescent - m.actualBoundingBoxDescent - fringe) * scale,
+      };
+    };
     const MEDIA = /^(img|svg|canvas|video|iframe|picture|object|embed)$/;
     const painted = (/** @type {Element} */ el, /** @type {CSSStyleDeclaration} */ s) =>
       !transparent(s.backgroundColor) || s.backgroundImage !== "none" || ["Top", "Right", "Bottom", "Left"].some(e => parseFloat(/** @type {any} */ (s)[`border${e}Width`]) > 0 && /** @type {any} */ (s)[`border${e}Style`] !== "none");
@@ -584,6 +617,18 @@
       const list = root.CracktroSim?.diagnostics?.().instances.filter((/** @type {any} */ s) => s.slide === id) ?? [];
       return list.length ? { simulators: list.map((/** @type {any} */ s) => ({ locator: s.locator, status: s.status, position: s.position, runId: s.runId })) } : {};
     };
+    // Repository city games (repotown/repotown.js) on this slide: one-line game state each; see city() for queries.
+    const citiesOn = (/** @type {number} */ index) => {
+      const C = root.RepoTown;
+      if (typeof C?.diagnostics !== "function") return [];
+      const s = slideOf(index);
+      const hosts = root.CracktroRepotown?.backdropHosts(s.el) ?? [];
+      return [s.el, ...hosts].flatMap(within => C.diagnostics({ within }).cities);
+    };
+    const cities = (/** @type {number} */ index) => {
+      const list = citiesOn(index);
+      return list.length ? { cities: list.map((/** @type {any} */ c) => ({ id: c.id, game: c.game, time: c.time, npcs: c.npcs, entities: c.entities, errors: c.errors, selected: c.selected })) } : {};
+    };
     const snapshot = async (o = {}) => {
       const p = /** @type {NonNullable<typeof pos>} */ (pos);
       const sl = slideEl(), sb = stageBox(), T = p.T;
@@ -630,6 +675,7 @@
         ...(shown.length > limit && { more: shown.length - limit }),
         findings,
         ...simulators(slideOf(p.index).id),
+        ...cities(p.index),
         ...(slideErrors().length && { errors: slideErrors().slice(0, 20).map((/** @type {any} */ e) => ({ ...e, ...(e.source && { source: rel(e.source) }), ...(e.url && { url: rel(e.url) }) })) }),
         ...(!bridge.enabled && { note: "open the deck with ?diagnose for element source locations and early errors" }),
       };
@@ -673,7 +719,7 @@
           if (!m) add({ kind: "clipped", severity: settled && !/auto|scroll/.test(sc.overflowX + sc.overflowY) ? "error" : "warning", element: eid(el), text: text.slice(0, 40), by: eid(v.clippedBy), visibleFraction: v.partial, overflow: `${sc.overflowX}/${sc.overflowY}`, source: site(v.clippedBy), hint: HINT.clipped });
         }
         // text overflowing its own fixed-size box
-        if (text && !/^(inline|contents)$/.test(s.display) && !ignored(el, "overflow")) {
+        if (text && !(el instanceof SVGElement) && !/^(inline|contents)$/.test(s.display) && !ignored(el, "overflow")) {
           // layout overflow, not glyph ink: descenders and tight line-heights are not defects
           const h = /** @type {HTMLElement} */ (el);
           const box = el.getBoundingClientRect(), slack = parseFloat(s.fontSize) * 0.25;
@@ -681,7 +727,18 @@
           if (spill > 2 && !anyMotion(el)) add({ kind: "text-overflow", severity: settled ? "error" : "warning", element: eid(el), text: text.slice(0, 40), spill: round(spill), source: site(el), hint: "text spills out of its box; shorten it, reduce font-size or let the box grow" });
         }
         if (text) {
-          texts.push({ el, rect: clipRect(el, raw).rect, text, op: v.opacity });
+          if (settled && el instanceof SVGTextContentElement && !ignored(el, "text-distortion") && !anyMotion(el)) {
+            const m = el.getScreenCTM();
+            if (m) {
+              const x = Math.hypot(m.a, m.b), y = Math.hypot(m.c, m.d);
+              // Uniform scaling and rotation preserve glyph proportions and perpendicular axes.
+              if (x > 0 && y > 0 && (Math.max(x, y) / Math.min(x, y) > 1.05 ||
+                  Math.abs(m.a * m.c + m.b * m.d) / (x * y) > 0.05)) {
+                add({ kind: "svg-text-distortion", severity: "warning", element: eid(el), text: text.slice(0, 40), source: site(el), hint: "keep SVG text in an aspect-ratio-preserving viewport, or move labels outside the stretched SVG into HTML" });
+              }
+            }
+          }
+          texts.push({ el, rect: clipRect(el, textInkRect(el, raw)).rect, text, op: v.opacity });
           const k = contrast(el);
           const large = parseFloat(s.fontSize) >= 24 || (parseFloat(s.fontSize) >= 18.66 && +s.fontWeight >= 700);
           if (settled && k && k.ratio < (large ? 3 : 4.5) && v.opacity > 0.9 && !fading(el)) add({ kind: "a11y", rule: "contrast", severity: "warning", element: eid(el), text: text.slice(0, 40), contrast: k.ratio, need: large ? 3 : 4.5, source: site(el) });
@@ -729,6 +786,25 @@
         if (out.some(f => f.url === name)) continue;
         const user = [...sl.querySelectorAll("*")].find(n => { const bg = style(n).backgroundImage; return bg.includes(e.name) || n.getAttribute("src") === name; });
         if (user) add({ kind: "missing-asset", severity: "error", element: eid(user), url: name, status: e.responseStatus, source: site(user) });
+      }
+      // source code shown in one colour: ask for agent-written ANSI highlighting (CracktroDeck.ansi)
+      if (settled) for (const el of sl.querySelectorAll("pre, code")) {
+        if (el.localName === "code" && el.parentElement?.closest("pre")) continue;
+        if (!vis.get(el)?.visible || ignored(el, "highlight")) continue;
+        // innerText, not textContent: block-level line elements (.cr-ansi-l) carry no newline characters
+        const lines = (/** @type {HTMLElement} */ (el).innerText ?? el.textContent ?? "").split("\n").filter(l => l.trim()).length;
+        if (lines < 2) continue;
+        const colors = new Set();
+        let first = "";
+        const walker = document.createTreeWalker(el, NodeFilter.SHOW_TEXT);
+        for (let n = walker.nextNode(); n; n = walker.nextNode()) {
+          const p = n.parentElement;
+          // skip line-number gutters and other non-code decoration
+          if (!p || !n.textContent?.trim() || p.closest(".cr-ansi-n, [aria-hidden=true]") || style(p).userSelect === "none") continue;
+          first ||= n.textContent.trim();
+          colors.add(style(p).color);
+        }
+        if (colors.size === 1) add({ kind: "unhighlighted-code", severity: "warning", element: eid(el), text: first.slice(0, 40), lines, source: site(el), hint: 'colour the code with ANSI SGR escapes and render it with CracktroDeck.ansi (mechanics.md "Agentic source highlighting"); mark non-code text data-cracktro-highlight="ignore"' });
       }
       // runtime exceptions
       for (const e of bridge.errors) if (e.kind !== "resource") add({ kind: "runtime-error", severity: "error", message: String(e.message).slice(0, 200), ...(e.source && { source: rel(e.source) }) });
@@ -1018,8 +1094,45 @@
       }
       return { slide: id, index, steps: steps.length, errors: findings.filter(f => f.severity === "error").length, warnings: findings.filter(f => f.severity !== "error").length, timeline: steps, findings };
     };
+    /**
+     * Game state of the repository cities on a slide. With an address, seeks it first (so city(<slide>@2) reads the
+     * game after step 2) and waits for the city to mount; with a live city id, reads that city as it is; with nothing,
+     * lists every live city. query is a RepoTown.query() object ({ what: "npcs" }, { what: "entity", ref: "#12" }, …).
+     * @param {string} [target] @param {any} [query] @param {any} [advance] Optional City time travel increment before querying.
+     */
+    const city = async (target, query, advance) => {
+      const C = root.RepoTown;
+      const read = (/** @type {string | null} */ id) => {
+        // Seeking can load the city engine for the first time.
+        const engine = root.RepoTown;
+        if (advance != null) engine.advanceTime(id, advance);
+        return engine.query(id, query ?? { what: "state" });
+      };
+      const none = "this page has no repository city; load the repotown.js adapter and open a game slide";
+      if (target == null || target === "") {
+        if (typeof C?.diagnostics !== "function") return { cities: [], hint: none };
+        return query || advance != null ? read(query?.city ?? null) : C.diagnostics();
+      }
+      const a = parseAddress(target);
+      if (typeof C?.diagnostics === "function" && !deck.slides.some((/** @type {any} */ s) => s.id === a.slide) && C.diagnostics().cities.some((/** @type {any} */ c) => c.id === a.slide))
+        return read(a.slide);
+      await seek(target);
+      const at = here();
+      /** @type {any[]} */
+      let found = [];
+      for (const until = Date.now() + 5000; Date.now() < until; await new Promise(r => setTimeout(r, 50))) if ((found = citiesOn(at.index)).length) break;
+      if (!found.length) return { address: at.address, cities: [], hint: typeof root.RepoTown?.diagnostics === "function" ? `no live city on slide ${at.slide}` : none };
+      if (!query && advance == null) return { address: at.address, cities: found };
+      const id = query?.city ?? found[0].id;
+      if (!found.some(c => c.id === id)) throw new Error(`No city ${id} on slide ${at.slide}; cities: ${found.map(c => c.id).join(", ")}`);
+      return { address: at.address, ...read(id) };
+    };
     const api = {
       version: 1,
+      // plain data so a JSON-serialized result (an agent's evaluate tool) still says what it is and what to do next
+      instrumented: !!bridge.enabled,
+      methods: ["list", "timeline", "seek", "snapshot", "inspect", "explain", "diff", "scan", "describe", "city", "release", "position"],
+      hint: `${bridge.enabled ? "" : "Reload the deck with ?diagnose for element source locations and early runtime errors. "}Call a method on the resolved object, e.g. (await CracktroDeck.deck().diagnose()).scan("<slide-id>"); see diagnose.md.`,
       list,
       timeline,
       seek,
@@ -1035,6 +1148,7 @@
       },
       scan,
       describe,
+      city,
       release,
       position: () => (pos ? here() : null),
     };

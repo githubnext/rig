@@ -43,13 +43,13 @@ devices: direct-labels, highlight
 
 #### Rank
 
-total: 95.5
-scores: thesis 3, arc 3, focus 2, encoding 3, evidence 3, voice 3, memorability 3
+total: 78.8
+scores: thesis 2, arc 3, focus 2, encoding 2, evidence 2, voice 3, memorability 3
 fingerprint: b9ff98c84681
 rubric: 1
-ranked: 2026-12-10
-why: A run-level unit ring builds from 506 runs to role groups to clean finishes and peaks on repair at 14%, with source and caveats.
-fix: Remove the duplicate repair sublabel at the peak so the center line carries the message alone.
+ranked: 2026-12-17
+why: The ring makes one success in seven memorable, but the oversized name dwarfs the finding. Faint arcs make rates hard to compare, and the measured logs lack a Show evidence link.
+fix: Use a directly labeled unit chart with three aligned rows and highlight Repair on the final reveal. Title: “Only 21 of 150 runs of Rig’s GitHub repair workflow finished cleanly.”
 
 ### What is Rig {#what-is-rig}
 
@@ -92,12 +92,12 @@ devices: annotation, highlight, direct-labels
 #### Rank
 
 total: 84.8
-scores: thesis 3, arc 2, focus 3, encoding 2, evidence 3, voice 3, memorability 2
+scores: thesis 3, arc 3, focus 2, encoding 3, evidence 2, voice 2, memorability 2
 fingerprint: d8520502553a
 rubric: 1
-ranked: 2026-12-10
-why: Action title holds while the prose-versus-checked-value contrast peaks on Triage and releases to four correctly titled chapter cards.
-fix: Add a build step giving the repair-then-error branch equal weight before the release.
+ranked: 2026-12-17
+why: The same issue yields prose or a checked Triage value. The four chapter cards compete with that contrast and introduce a count before its source.
+fix: “Rig returns a checked triage result or an error” — use juxtaposition and fade the chapter cards until the error path lands.
 
 ### Install the instructions. Get the harness. {#rig-skill}
 
@@ -134,13 +134,13 @@ devices: highlight, evidence-drill
 
 #### Rank
 
-total: 80.3
-scores: thesis 3, arc 2, focus 2, encoding 2, evidence 3, voice 3, memorability 2
+total: 89.4
+scores: thesis 3, arc 3, focus 2, encoding 2, evidence 3, voice 3, memorability 3
 fingerprint: c9441f1b0ea0
 rubric: 1
-ranked: 2026-12-10
-why: Clear two-part thesis; flow arc lands on the manual-ships-with-the-machine peak; evidence labelled as a schematic with stated limits.
-fix: Draw review.ts outside the installed folder frame and reveal the provisioning caveat as a separate release step.
+ranked: 2026-12-17
+why: The manual and machine payoff makes the bundle memorable, but the installed-folder outline encloses review.ts even though the agent writes it elsewhere.
+fix: “One skill installs both guidance and runtime” — use a flow diagram with separate folder and workspace boundaries for review.ts.
 
 ### 13 of 16 workflows install Rig or may edit it {#rig-in-workflows}
 
@@ -177,13 +177,13 @@ devices: predict-reveal, direct-labels, highlight, perspective, evidence-drill
 
 #### Rank
 
-total: 80.3
-scores: thesis 2, arc 2, focus 2, encoding 3, evidence 3, voice 3, memorability 2
+total: 92.4
+scores: thesis 3, arc 3, focus 2, encoding 3, evidence 3, voice 2, memorability 3
 fingerprint: a2bd657b2925
 rubric: 1
-ranked: 2026-12-10
-why: Accurate sourced predict-reveal unit chart sorts 16 workflows to 13 that install or may edit Rig; title merges two relations and the peak and engine callout land together.
-fix: Split the five-engine callout into its own release step and drop the duplicate big number.
+ranked: 2026-12-17
+why: Sorting named tiles rewards the prediction, and the pinned configuration count is explicit. Calling all 13 users blurs permission to edit with installation.
+fix: “10 of 16 workflows install Rig; five use it to test itself” — use a predict-reveal unit chart and bracket the five tests within the installers.
 
 ### Only a reply that matches reaches your code {#rig-agent}
 
@@ -218,13 +218,13 @@ devices: highlight, evidence-drill
 
 #### Rank
 
-total: 86.4
-scores: thesis 3, arc 3, focus 2, encoding 2, evidence 3, voice 3, memorability 2
-fingerprint: b288dee22491
+total: 90.9
+scores: thesis 3, arc 3, focus 1, encoding 3, evidence 3, voice 3, memorability 3
+fingerprint: a668c1805bf6
 rubric: 1
-ranked: 2026-12-10
-why: Schema, two rejected replies, one typed reply and repair form an accurate arc matching rig.ts.
-fix: Draw replies through a schema gate with a repair loop and trim the final step below 120 words.
+ranked: 2026-12-17
+why: Rejecting valid JSON with an invalid risk makes shape versus truth click, but the full program, diagnostics and retry note crowd the decisive enum comparison.
+fix: “Rig rejects valid JSON when risk falls outside your enum” — use progressive reveal and highlight severe beside the allowed values; move full errors to an evidence drill.
 
 ### Grow the program. Keep every contract. {#rig-parts}
 
@@ -259,13 +259,13 @@ devices: annotation, direct-labels, highlight
 
 #### Rank
 
-total: 84.8
-scores: thesis 3, arc 2, focus 3, encoding 2, evidence 3, voice 3, memorability 2
-fingerprint: c40e6c51a9f1
+total: 81.8
+scores: thesis 3, arc 2, focus 3, encoding 2, evidence 3, voice 2, memorability 2
+fingerprint: b7dc6fb8d27d
 rubric: 1
-ranked: 2026-12-10
-why: Clear thesis, restrained live rendering, visible schematic/source attribution, and captions articulating the invariant; final topology asserts rather than demonstrates enforcement.
-fix: Retain typed-input and checked-output labels on one enlarged boundary, then repeat its check across the composition.
+ranked: 2026-12-17
+why: Repeated ports suggest a shared rule, but their labels disappear and the detached specialist leaves the narrated failure boundary hard to locate.
+fix: “Each agent catches malformed replies before the next call” — use a flow diagram with a dashed delegation link and highlight one failed output at its port.
 
 ### Know what's guaranteed {#rig-samples}
 
@@ -333,13 +333,13 @@ devices: direct-labels, highlight, evidence-drill
 
 #### Rank
 
-total: 86.4
-scores: thesis 3, arc 3, focus 2, encoding 2, evidence 3, voice 3, memorability 2
+total: 63.6
+scores: thesis 2, arc 2, focus 1, encoding 2, evidence 3, voice 2, memorability 1
 fingerprint: eae7142c4f97
 rubric: 1
-ranked: 2026-12-10
-why: Accurate guaranteed-versus-requested ledger builds row by row to the await researcher peak.
-fix: Accent only the split specialist row at the peak and replace release tiles with one line.
+ranked: 2026-12-17
+why: The ledger previews all three lessons twice, with navigation and repeated titles competing for space. The distinction between registering and calling a specialist gets buried.
+fix: “Trust the review’s shape, not its verdict” — Use a two-column comparison table with one highlighted row at a time; drop the duplicate lesson titles.
 
 ### Declare the shape. Get checked data. {#sample-contract}
 
@@ -376,13 +376,13 @@ devices: evidence-drill
 
 #### Rank
 
-total: 86.4
-scores: thesis 3, arc 3, focus 2, encoding 2, evidence 3, voice 3, memorability 2
+total: 89.4
+scores: thesis 3, arc 3, focus 2, encoding 2, evidence 3, voice 3, memorability 3
 fingerprint: b75d86ae7076
 rubric: 1
-ranked: 2026-12-10
-why: Action title holds as the code builds to a matching checked result, then a mismatch that throws, then the shape-is-not-correctness limit, with labelled illustrative replies and evidence; dense listing.
-fix: Dim all but the schema line and connect it to the mismatch card.
+ranked: 2026-12-17
+why: The optional line number makes a memorable failure case, but the passing reply has no findings, so readers cannot compare the same field directly.
+fix: “An optional line number still has to be a number” — Use juxtaposed code listings with aligned highlights on 12 and "twelve" in otherwise identical findings.
 
 ### Request shell work without running it {#sample-intents}
 
@@ -417,13 +417,13 @@ devices: annotation, direct-labels, evidence-drill
 
 #### Rank
 
-total: 81.8
-scores: thesis 3, arc 3, focus 2, encoding 2, evidence 2, voice 3, memorability 2
+total: 80.3
+scores: thesis 2, arc 3, focus 2, encoding 2, evidence 3, voice 2, memorability 3
 fingerprint: f3c73ae93009
 rubric: 1
-ranked: 2026-12-10
-why: Steps build from code to rendered instruction to the engine boundary peak that the template requests but does not execute; subtitle pre-states the peak and only one request is shown rendered.
-fix: Show both requests rendered, draw the engine lane past a solid boundary, and drop the subtitle.
+ranked: 2026-12-17
+why: Seeing git diff turn into words clarifies p.bash, but the title suggests no execution at all and the single arrow suggests an inevitable tool call.
+fix: “p.bash writes a request; the engine may run it” — Use a branching flow diagram with direct labels for tool execution and no execution.
 
 ### Await research when order matters. {#sample-compose}
 
@@ -461,13 +461,13 @@ continuity: The band keeps runnable catalog code visible; this release contrasts
 
 #### Rank
 
-total: 86.4
-scores: thesis 3, arc 3, focus 2, encoding 2, evidence 3, voice 3, memorability 2
+total: 71.2
+scores: thesis 3, arc 2, focus 1, encoding 2, evidence 2, voice 3, memorability 2
 fingerprint: f08196f277fe
 rubric: 1
-ranked: 2026-12-10
-why: Clean progression from shared definitions to optional delegation to explicit await, peaking at Available is not required; evidence buttons back the code.
-fix: Fold shared definitions into a muted stub and draw the researcher-to-planner handoff as an arrow.
+ranked: 2026-12-17
+why: Shared definitions dominate the first frame and shrink the decisive call sites. Only the narration explains that failed research stops planning.
+fix: “Use await to block planning until research succeeds” — Juxtapose the two call sites, highlight the shared result, and annotate the stopping point on error.
 
 ### The setting {#the-setting}
 
@@ -511,13 +511,13 @@ devices: annotation, direct-labels, highlight, evidence-drill
 
 #### Rank
 
-total: 95.5
-scores: thesis 3, arc 3, focus 2, encoding 3, evidence 3, voice 3, memorability 3
+total: 65.2
+scores: thesis 3, arc 2, focus 1, encoding 2, evidence 2, voice 2, memorability 1
 fingerprint: c72ae081d369
 rubric: 1
-ranked: 2026-12-10
-why: Offset bars on one 506 scale decompose total into Repair, others and the accented 90 pre-agent failures, then release on the finding.
-fix: Move the Gemini coda into the inventory card to cut the last step below 140 words.
+ranked: 2026-12-17
+why: The header gives away all three reveals. Splitting 506 by workflow and failure stage at once makes it hard to see that the 90 came from the other workflows.
+fix: “506 runs don’t mean 506 agent starts” — use a single stacked bar with direct labels, highlighting only the 90 known installation failures.
 
 ### One repair loop outran every other workflow {#context}
 
@@ -554,13 +554,13 @@ devices: highlight, direct-labels, perspective, evidence-drill
 
 #### Rank
 
-total: 83.3
-scores: thesis 2, arc 3, focus 2, encoding 3, evidence 3, voice 2, memorability 2
-fingerprint: 75b987627bef
+total: 71.2
+scores: thesis 2, arc 2, focus 2, encoding 2, evidence 3, voice 2, memorability 2
+fingerprint: 2e99482fc909
 rubric: 1
-ranked: 2026-12-10
-why: Ranked unit chart builds from fleet to Repair share to its 21 successful runs with labelled evidence; title states volume while the point is busy-is-not-fixed.
-fix: Title the peak, reserve the accent for successful cells, and give captions perspective instead of numbers.
+ranked: 2026-12-17
+why: The ranked rows show volume well, but the giant 29.6% overshadows the surprise: only 21 runs succeeded. A successful run still doesn’t prove a fix.
+fix: “Repair ran 150 times but logged only 21 successes” — use a progressive unit-chart reveal to highlight those 21 cells in the longest row.
 
 ### 90 runs failed before any agent started {#outage}
 
@@ -597,13 +597,13 @@ devices: annotation, highlight, direct-labels, evidence-drill
 
 #### Rank
 
-total: 92.4
-scores: thesis 3, arc 3, focus 2, encoding 3, evidence 3, voice 2, memorability 3
-fingerprint: 1167d1e05ec9
+total: 87.9
+scores: thesis 3, arc 3, focus 2, encoding 3, evidence 2, voice 2, memorability 3
+fingerprint: 64314feb7b1d
 rubric: 1
-ranked: 2026-12-10
-why: Daily bars build to the orange install-failure wall at 90 of 124 failures, then a caveated recovery card.
-fix: Cut the peak card to the big number plus one line and keep the Codex explanation in narration.
+ranked: 2026-12-17
+why: The orange streak and lone daily Codex success make the install failure memorable. The narration implies only Codex was tested, though 34 other failures remain unexplained.
+fix: “CLI installation stopped 90 of the first 138 runs” — directly label the other 34 failures on the stacked timeline and describe Codex as the only daily success.
 
 ### 15 of 16 workflows ran; nobody started the 16th {#inventory}
 
@@ -638,13 +638,13 @@ devices: highlight, annotation, direct-labels, predict-reveal, evidence-drill
 
 #### Rank
 
-total: 80.3
-scores: thesis 3, arc 2, focus 2, encoding 2, evidence 3, voice 3, memorability 2
+total: 71.2
+scores: thesis 3, arc 2, focus 1, encoding 2, evidence 2, voice 3, memorability 2
 fingerprint: a10ea10d3541
 rubric: 1
-ranked: 2026-12-10
-why: Finding heading with accented peak clause; temporal small multiples truthfully encode the never-ran lane; dense grid and gated gaps compete with the anomaly.
-fix: Grey strips first, then trigger marks, then accent only the empty manual lane; mute gated gaps with one legend.
+ranked: 2026-12-17
+why: Sixteen calendars and trigger tags crowd out the telling comparison across columns: both workflows need a person, yet Release ran seven times and Gemini never ran.
+fix: “Nobody triggered the manual Gemini test” — use paired calendar small multiples for Gemini and Release, with the 14 automatic workflows summarized in one line.
 
 ### Give each agent one file and one job {#spark}
 
@@ -679,13 +679,13 @@ devices: direct-labels, highlight, annotation
 
 #### Rank
 
-total: 84.2
-scores: thesis 3, arc 2, focus 2, encoding 3, evidence -, voice 2, memorability 3
+total: 73.7
+scores: thesis 3, arc 1, focus 2, encoding 2, evidence -, voice 3, memorability 3
 fingerprint: de1baaf3645c
 rubric: 1
-ranked: 2026-12-10
-why: Actionable thesis and memorable taut/slack juxtaposition communicate scope visually; explanatory text repeats the metaphor. Explicitly illustrative.
-fix: Shorten subtitle, reveal outcome labels as release, and bridge captions into selftest.
+ranked: 2026-12-17
+why: Both outcomes are printed before the briefs are revealed, so the falling review is memorable but the second step only explains a verdict we already know.
+fix: “Give each Rig agent one file and one review task” — use a staged transition: label the scopes first, hang identical reviews on the lines, then reveal the diff and report as the slack line hits the floor.
 
 ### Rig tests itself {#rig-tests-itself}
 
@@ -726,13 +726,13 @@ devices: direct-labels, highlight, evidence-drill
 
 #### Rank
 
-total: 81.8
-scores: thesis 3, arc 3, focus 2, encoding 2, evidence 2, voice 3, memorability 2
+total: 68.2
+scores: thesis 3, arc 2, focus 1, encoding 2, evidence 2, voice 2, memorability 2
 fingerprint: 6c1116c8ad00
 rubric: 1
-ranked: 2026-12-10
-why: Evidence staircase builds from check to output to the human-action peak with current chapter headings.
-fix: Add a measured count to Check and label the stairs as ordinal evidence strength.
+ranked: 2026-12-17
+why: The staircase makes the evidence hierarchy clear, but five chapter links compete with the two counts and send readers from chapter 21 back to 20.
+fix: “Rig can verify a test pass, not a reader” — use a progressive-reveal staircase with one directly labelled example per step and move navigation below it.
 
 ### Models vote; code judges the test {#run-flow}
 
@@ -769,13 +769,13 @@ devices: highlight, annotation, direct-labels, evidence-drill
 
 #### Rank
 
-total: 92.4
-scores: thesis 3, arc 3, focus 2, encoding 3, evidence 3, voice 2, memorability 3
+total: 86.4
+scores: thesis 3, arc 3, focus 2, encoding 2, evidence 3, voice 2, memorability 3
 fingerprint: f78ccd180d33
 rubric: 1
-ranked: 2026-12-10
-why: One idea per step builds to the cut reply wire in the code lane, then releases on 15 of 16 measured runs.
-fix: Mute finished lanes at the final step and give captions perspective beyond visible labels.
+ranked: 2026-12-17
+why: The crossed-out reply makes the trust boundary memorable. Tiny threshold text and a separate run history distract from what Node actually checks.
+fix: “Node checks result.json, not the agent’s reply” — use a swimlane with the vote threshold beside the file and highlight only the path into Node.
 
 ### One fixture, four engines: only Codex ran green from day one {#engine-race}
 
@@ -810,13 +810,13 @@ devices: direct-labels, evidence-drill
 
 #### Rank
 
-total: 81.8
-scores: thesis 3, arc 2, focus 2, encoding 3, evidence 2, voice 2, memorability 3
+total: 68.2
+scores: thesis 2, arc 2, focus 3, encoding 2, evidence 2, voice 1, memorability 2
 fingerprint: 6f64318e3439
 rubric: 1
-ranked: 2026-12-10
-why: Daily cells and all-run totals silently use different denominators.
-fix: Side-by-side race: Only Codex passed in the first 14 days of the same test.
+ranked: 2026-12-17
+why: The first fortnight stands out, but 30 daily cells sit beside 31 Codex runs. The narration implies the shared fixture rules out Rig without showing failure causes.
+fix: “Only Codex passed on each of the first 14 days” — use calendar-heatmap small multiples with separate labels for daily last results and all-run totals.
 
 ### The agent exited cleanly. No report followed. {#decomp-bench}
 
@@ -851,13 +851,13 @@ devices: direct-labels, annotation, evidence-drill
 
 #### Rank
 
-total: 95.5
-scores: thesis 3, arc 3, focus 2, encoding 3, evidence 3, voice 3, memorability 3
+total: 84.8
+scores: thesis 3, arc 3, focus 2, encoding 2, evidence 2, voice 3, memorability 3
 fingerprint: f9495a40bf2d
 rubric: 1
-ranked: 2026-12-10
-why: The timeline distinguishes clean exit, report delivery and actual comparison with measured scope and limitations; issue details slightly dilute focus.
-fix: Direct-label hierarchy: Validate the report, not the exit code.
+ranked: 2026-12-17
+why: The exit-zero reversal gives developers a concrete check to add. Checkmarks on the two empty comparisons suggest success until the fine print explains them.
+fix: “32 benchmark runs produced no comparison” — use an annotated unit chart with issue icons for filings and a separate row for usable comparisons.
 
 ### A person got to 2 of 14 tracked reports first {#sample-report}
 
@@ -893,13 +893,13 @@ devices: highlight, direct-labels, annotation, evidence-drill
 
 #### Rank
 
-total: 95.5
-scores: thesis 3, arc 3, focus 2, encoding 3, evidence 3, voice 3, memorability 3
+total: 78.8
+scores: thesis 2, arc 3, focus 2, encoding 2, evidence 2, voice 3, memorability 3
 fingerprint: d48a83211aeb
 rubric: 1
-ranked: 2026-12-10
-why: Filing-order unit strip builds from 16 filed to 14 tracked to 11 superseded to the 2 of 14 a person completed first, with measured period and evidence; final step stacks many labels.
-fix: Cut the repeated subtitle and quiet the untracked and open brackets.
+ranked: 2026-12-17
+why: The two breaks in automatic closure lead to actual releases, but the final regrouping hides when they happened and relegates the release links to tiny type.
+fix: “Two of 14 tracked reports led to releases” — retain chronological order in the unit chart and directly label the two broken arcs with PR and version.
 
 ### Filing is proven. Reading is unknown. {#summaries}
 
@@ -936,13 +936,13 @@ continuity: the preceding sample-report unit chart asks who closed each report; 
 
 #### Rank
 
-total: 92.4
-scores: thesis 3, arc 3, focus 2, encoding 3, evidence 3, voice 3, memorability 2
+total: 78.8
+scores: thesis 3, arc 3, focus 2, encoding 2, evidence 2, voice 2, memorability 2
 fingerprint: 30c18431b2bc
 rubric: 1
-ranked: 2026-12-10
-why: The staged reveal distinguishes zero completions from unmeasured readership with visible sources, denominators and limits; repeated caveats dilute focus.
-fix: Consolidate annotations: Filing proves production, not readership.
+ranked: 2026-12-17
+why: Zero completions versus unknown readership is a useful distinction, but a full-width hatched bar can look like 16 readers and the closing line repeats the header.
+fix: “All 15 tracked digests closed as not planned; readership went unmeasured” — use a horizontal bar chart for counts and put the missing readership signal in an unscaled callout.
 
 ### Rig improves itself {#rig-improves-itself}
 
@@ -969,13 +969,13 @@ slide-type: header
 
 #### Rank
 
-total: 81.8
-scores: thesis 3, arc 3, focus 2, encoding 2, evidence 2, voice 3, memorability 2
+total: 53
+scores: thesis 2, arc 2, focus 2, encoding 1, evidence 1, voice 1, memorability 2
 fingerprint: 69a056301e62
 rubric: 1
-ranked: 2026-12-10
-why: Action title holds while the stage grid builds to where each loop is limited, then releases to chapter cards; final step is wordy and one limit is encoded off-track.
-fix: Strip numbers from the release cards and give token cost its own column.
+ranked: 2026-12-17
+why: The stage map puts token cost at merge. Narration credits deliberate restraint and a review pause where the case studies report missing history and only a coincident gap.
+fix: “Judge Rig’s agents by what lands and what it costs” — use a comparison matrix with separate columns for observed outcomes and possible limits.
 
 ### Seven patches merged in hours; one took 151.9h {#claude-compat}
 
@@ -1014,9 +1014,9 @@ total: 89.4
 scores: thesis 3, arc 3, focus 2, encoding 2, evidence 3, voice 3, memorability 3
 fingerprint: ba81dbc3671f
 rubric: 1
-ranked: 2026-12-10
-why: Steps build from seven fast merges with n and median to the 151.9h #1012 wait and the run gap beneath it, with measured source and evidence; last step carries two messages.
-fix: Draw every merge duration as a bar and trim the run-gap step.
+ranked: 2026-12-17
+why: The six empty dates make the wait tangible without asserting causation, but the seven short durations require reading tiny labels.
+fix: “Seven patches merged in under four hours; one waited six days” — use a timeline with a directly labelled fast-cohort inset above the run strip.
 
 ### All three patches merged. Four noops need an audit. {#header-chain}
 
@@ -1050,13 +1050,13 @@ animation: progressive-reveal
 
 #### Rank
 
-total: 80.3
-scores: thesis 3, arc 2, focus 2, encoding 2, evidence 3, voice 3, memorability 2
-fingerprint: 41827ac75f0d
+total: 92.4
+scores: thesis 3, arc 3, focus 2, encoding 3, evidence 3, voice 3, memorability 2
+fingerprint: 00776bfe946f
 rubric: 1
-ranked: 2026-12-10
-why: Accurate action titles and measured funnel from 9 runs to 3 merged patches, with the noop split relabelled as run outcome; peak jumps back after the merge step with no separate release.
-fix: Put the noop row before merges so the missing-SHA segment lands as the accent peak.
+ranked: 2026-12-17
+why: The aligned bars trace every proposal to merge, but purple still highlights those successes when the story turns to four unexplained skips.
+fix: “Four skipped updates reported missing Git history” — use a staged stacked bar that shifts the accent from merged PRs to the missing-history segment.
 
 ### 2% of runs spent 69% of the fleet's tokens {#task-generator}
 
@@ -1091,13 +1091,13 @@ devices: highlight, direct-labels, annotation, evidence-drill
 
 #### Rank
 
-total: 95.5
-scores: thesis 3, arc 3, focus 2, encoding 3, evidence 3, voice 3, memorability 3
-fingerprint: 70a984ada843
+total: 87.9
+scores: thesis 3, arc 3, focus 2, encoding 3, evidence 2, voice 2, memorability 3
+fingerprint: 10729c485a6d
 rubric: 1
-ranked: 2026-12-10
-why: Run-share to token-share ribbon reveals that 2% of runs spent 69% of tokens, then what it bought, with measured provenance and baseline; step 1 adds a second ratio.
-fix: Move the per-run ratio to captions and shorten the cost line.
+ranked: 2026-12-18
+why: The widening purple share makes the token imbalance unmistakable, then the PR groups show what merged. The dated MEASURED footer answers the flag, but no Show evidence is detected, several ratios compete, and ‘acceptance was never the problem’ overstates four merges with one PR still open.
+fix: Use stacked-bar direct labels under ‘Rig’s sample generator used 69% of tokens in just 2% of runs’; move the per-run means into Show evidence and let the final reveal emphasize tokens per merged sample.
 
 ### The guardrail worked. The improvement loop did not. {#rule-miner}
 
@@ -1134,13 +1134,13 @@ devices: annotation, direct-labels, evidence-drill
 
 #### Rank
 
-total: 86.4
-scores: thesis 3, arc 3, focus 2, encoding 2, evidence 3, voice 3, memorability 2
+total: 95.5
+scores: thesis 3, arc 3, focus 2, encoding 3, evidence 3, voice 3, memorability 3
 fingerprint: b714bad27292
 rubric: 1
-ranked: 2026-12-10
-why: Action titles build from the log-reading contract to six safe NOOP stops and zero rules, with measured unit cells and visible evidence; code panel and footnotes add text load.
-fix: Shrink the contract to the highlighted noop clause linked to the unit chart.
+ranked: 2026-12-17
+why: Changing OK to NOOP makes the difference between successful execution and useful output unmistakable. The proxy and byte limit distract from the stop condition.
+fix: “Six runs succeeded without producing a lint rule” — use code highlighting on the stop condition as the six unit-chart cells flip to NOOP.
 
 ### Rig keeps itself running {#rig-keeps-itself-running}
 
@@ -1166,13 +1166,13 @@ slide-type: header
 
 #### Rank
 
-total: 81.8
-scores: thesis 3, arc 3, focus 2, encoding 2, evidence 2, voice 3, memorability 2
+total: 53
+scores: thesis 2, arc 1, focus 1, encoding 2, evidence 2, voice 2, memorability 1
 fingerprint: 91d620d78b97
 rubric: 1
-ranked: 2026-12-10
-why: Finding title builds from agents to sourced outcomes to the accented setup causes, releasing to chapter cards; still a text table without baselines.
-fix: Give each outcome a small mark so position carries the contrast.
+ranked: 2026-12-17
+why: The table gives away every outcome before the question lands, then repeats the four agent names in navigation without singling out the release exception.
+fix: “Three Rig workflows hit obstacles; releases stayed predictable” — use progressive reveal by column, highlighting the release row last.
 
 ### Every refused repair lacked one permission {#repair-loop}
 
@@ -1207,13 +1207,13 @@ devices: annotation, direct-labels, highlight, evidence-drill
 
 #### Rank
 
-total: 90.9
-scores: thesis 3, arc 3, focus 2, encoding 3, evidence 2, voice 3, memorability 3
+total: 92.4
+scores: thesis 3, arc 3, focus 2, encoding 3, evidence 3, voice 2, memorability 3
 fingerprint: 36077adb0005
 rubric: 1
-ranked: 2026-12-10
-why: Four clear steps from 3 of 18 merged to 15 refused to one missing workflows permission, carried by unit squares and a retry arc.
-fix: Reveal only the flow and neutral squares at step 0 and add a one-line limit beside the source.
+ranked: 2026-12-17
+why: The nine identical refusals and return arrow explain repeated work vividly, but calling all 18 attempts pushes suggests branches actually reached GitHub.
+fix: “GitHub blocked 15 of 18 repair attempts before review” — use direct labels on the flow diagram to distinguish attempted pushes from created PRs.
 
 ### 36 of 39 outputs arrived after the PR closed {#reviewer}
 
@@ -1249,11 +1249,11 @@ devices: annotation, direct-labels, highlight, evidence-drill
 
 total: 95.5
 scores: thesis 3, arc 3, focus 2, encoding 3, evidence 3, voice 3, memorability 3
-fingerprint: 6bc58b612488
+fingerprint: 361b82695cc1
 rubric: 1
-ranked: 2026-12-10
-why: Measured step titles race PR close against a 12.2 min median review on one axis, then a 49-run unit chart and the /matt trigger release, with source, period and limits; last step is wordy.
-fix: Dim the timeline at the release step and move the subtitle to captions.
+ranked: 2026-12-18
+why: The shared clock distinguishes the 90-second bound from the median run, and the crossed squares make 36 discarded reviews tangible. The title, subtitle and chart annotation repeat the trigger change.
+fix: Use progressive reveal and direct labels: reserve the trigger change for the final title, “Run the reviewer on request with /matt,” and replace the repeated subtitle with “Only 3 of 39 completed reviews posted.”
 
 ### Seven strategies, zero verdicts, no winner {#pr-clusters}
 
@@ -1288,13 +1288,13 @@ devices: direct-labels, annotation, highlight, evidence-drill
 
 #### Rank
 
-total: 86.4
-scores: thesis 3, arc 2, focus 2, encoding 3, evidence 3, voice 3, memorability 2
+total: 72.7
+scores: thesis 3, arc 2, focus 2, encoding 2, evidence 2, voice 2, memorability 2
 fingerprint: 65b06d692960
 rubric: 1
-ranked: 2026-12-10
-why: Action titles end on zero verdicts; zero-based dot plot, coverage bars and verdict grid encode honestly with measured provenance; Dec 5 coverage step is a second peak.
-fix: Fold the Dec 5 outlier into the dot step and give the empty verdict column the single peak.
+ranked: 2026-12-17
+why: The empty verdict column makes the feedback gap clear, but the final plot loses the 26/49 coverage caveat and the caption treats incomplete coverage as the proven cause of fewer clusters.
+fix: “No one rated any of the seven PR grouping strategies” — keep a direct label on the Dec 5 dot for 26/49 classified and link the verdict counts to an evidence drill.
 
 ### Six releases, all within 270 tokens {#release-train}
 
@@ -1329,13 +1329,13 @@ devices: annotation, direct-labels, reference-line, perspective, evidence-drill
 
 #### Rank
 
-total: 81.8
-scores: thesis 3, arc 2, focus 2, encoding 3, evidence 2, voice 3, memorability 2
+total: 75.8
+scores: thesis 1, arc 3, focus 2, encoding 3, evidence 2, voice 2, memorability 3
 fingerprint: 45dfa43965c5
 rubric: 1
-ranked: 2026-12-10
-why: True measured finding with zero-baseline bars then a zoom on the 270-token spread and a one-turn mechanism; subtitle spoils the zoom and limits are unstated.
-fix: Hold the range until the zoom, add flow icons and a limits line.
+ranked: 2026-12-17
+why: “Within 270 tokens” sounds like a per-release budget, not the spread around 8,800; the zoom clarifies the difference but six runs cannot establish why usage stayed steady.
+fix: “Token use varied by just 3% across six releases” — use an overview-to-detail strip plot with a range bracket and label version selection as the agent’s only task.
 
 ### The fleet {#the-fleet}
 
@@ -1372,13 +1372,13 @@ devices: direct-labels, annotation, highlight, evidence-drill
 
 #### Rank
 
-total: 84.8
-scores: thesis 3, arc 2, focus 3, encoding 2, evidence 3, voice 3, memorability 2
+total: 66.7
+scores: thesis 3, arc 2, focus 2, encoding 1, evidence 2, voice 3, memorability 1
 fingerprint: 08157e732786
 rubric: 1
-ranked: 2026-12-10
-why: Action title holds as the finished receipt raises follow-up questions and lands on the measured 31 of 85 peak with source and limit; release swaps the visual for text cards.
-fix: Keep the receipt and bar beside the chapter claims at the release.
+ranked: 2026-12-17
+why: The finished-run receipt sets up a useful distinction, but three equal text links bury the acceptance count and repeat the chapters without a memorable visual contrast.
+fix: “A finished GitHub run tells you nothing about adoption” — juxtapose the completion receipt with a big-number 31 of 85 tracked outputs accepted; label the populations separately.
 
 ### Agents worked minutes; hand-offs waited hours for a person {#handoffs}
 
@@ -1415,13 +1415,13 @@ devices: direct-labels, annotation, perspective, evidence-drill
 
 #### Rank
 
-total: 95.5
-scores: thesis 3, arc 3, focus 2, encoding 3, evidence 3, voice 3, memorability 3
+total: 84.8
+scores: thesis 3, arc 2, focus 1, encoding 3, evidence 3, voice 3, memorability 3
 fingerprint: f75040079e61
 rubric: 1
-ranked: 2026-12-10
-why: Relay swimlane builds per step to 36 agent minutes against 50 hours waiting on the maintainer, with measured n and an at-most limit; dense interval labels.
-fix: Mute swimlane interval labels after step 0.
+ranked: 2026-12-17
+why: The tiny agent segments make the speed limit striking, but the full swimlane, four timelines, interval labels and total compete from the first frame.
+fix: “Instant agents would save just 36 minutes across four releases” — progressively reveal one swimlane, then the four timelines, ending on the aggregate stacked bar.
 
 ### Guardrails checked authority, not usefulness {#guardrails}
 
@@ -1456,13 +1456,13 @@ devices: direct-labels, annotation, evidence-drill
 
 #### Rank
 
-total: 80.3
-scores: thesis 3, arc 2, focus 2, encoding 2, evidence 3, voice 3, memorability 2
+total: 69.7
+scores: thesis 2, arc 2, focus 2, encoding 2, evidence 2, voice 3, memorability 2
 fingerprint: 33f173f1be58
 rubric: 1
-ranked: 2026-12-10
-why: Measured gate outcomes and caveats are well supported, but two dense cases divide attention and lack one dominant peak.
-fix: Data-comic gate sequence: Passing guardrails does not prove useful work.
+ranked: 2026-12-17
+why: The matched rows explain two different checks, but the title misses freshness and equally prominent 15 and 36 invite comparison of pushes with runs.
+fix: “GitHub blocked a workflow edit and a merged PR made a review obsolete” — use paired data-comic panels with direct labels for 9 of 15 pushes and 36 of 39 runs.
 
 ### 31 of 85 outputs were kept; most rejections were yesterday's reports {#results}
 
@@ -1499,13 +1499,13 @@ devices: direct-labels, annotation, highlight, evidence-drill
 
 #### Rank
 
-total: 95.5
-scores: thesis 3, arc 3, focus 2, encoding 3, evidence 3, voice 3, memorability 3
+total: 87.9
+scores: thesis 3, arc 3, focus 2, encoding 3, evidence 2, voice 2, memorability 3
 fingerprint: d667721f74ae
 rubric: 1
-ranked: 2026-12-10
-why: Unit chart builds from 85 outputs to status split to 26 of 33 rejections being superseded digests, with measured footer and evidence; final callout repeats the headline.
-fix: Mark the 21 person-actioned kept squares and replace the duplicate callout.
+ranked: 2026-12-17
+why: Striking out superseded reports changes how readers interpret rejection, but the large one-in-three callout repeats the title and downplays that only 21 acceptances show human action.
+fix: “Rig logged 31 acceptances; 26 of 33 rejections were replaced reports” — annotate the struck units directly on the unit chart and mark the 21 documented human actions.
 
 ### A finished run is not a finished hand-off {#finale}
 
@@ -1540,10 +1540,10 @@ devices: direct-labels, annotation, evidence-drill
 
 #### Rank
 
-total: 90.9
-scores: thesis 3, arc 3, focus 3, encoding 2, evidence 3, voice 3, memorability 2
+total: 93.9
+scores: thesis 3, arc 3, focus 3, encoding 2, evidence 3, voice 3, memorability 3
 fingerprint: 3357b818fe18
 rubric: 1
-ranked: 2026-12-10
-why: Establishes the hand-off, reveals the measured gap, then releases into a bounded design takeaway; spatial gap supports meaning but prose carries most explanation.
-fix: Use a broken-flow visual technique to make the failed transfer unmistakable.
+ranked: 2026-12-17
+why: The gap between output and action makes the 36 lost reviews memorable. The dated logs and caveat support the takeaway, but the dashed line leaves PR closure implicit in the flow.
+fix: “Plan who can act on a Rig review before the PR closes.” Use progressive reveal and direct labels to mark PR closure on a timeline, then place the 36 late reviews beyond it.
