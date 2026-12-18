@@ -1,0 +1,167 @@
+{
+ "repository": "githubnext/rig",
+ "window": {
+  "start": "2026-11-18T09:02:05.924Z",
+  "end": "2026-12-18T09:02:05.924Z"
+ },
+ "runId": "50262072137",
+ "runAttempt": "1",
+ "runUrl": "https://github.com/githubnext/rig/actions/runs/50262072137",
+ "strategy": "hdbscan-mutual-reachability-stability-selection",
+ "strategyDescription": "TypeScript builds word+bigram TF-IDF cosine distances, converts to mutual reachability (core distance k=3), builds MST/single-linkage hierarchy, condenses with min cluster size 3 and picks clusters by excess-of-mass stability; PRs outside selected clusters are density noise (unclassified). Model only names clusters (4 calls).",
+ "nearestPriorStrategy": "tfidf-average-linkage-clustering / affinity-propagation-exemplar-message-passing (50015897394-1)",
+ "noveltyRationale": "No prior run used density-based clustering: no preset k, no preference scan, no cut threshold; cluster count and noise emerge from stability of the condensed density hierarchy, and outliers are explicitly noise rather than singletons.",
+ "historyConsulted": [
+  "all records via grep of strategy/status/description",
+  "full records read: 50015897394-1, 49759183937-1",
+  "sources of 49503261130-1, 49249859855-1, 49090277814-1 not fully read (deviation)"
+ ],
+ "attempts": [
+  {
+   "attempt": 1,
+   "file": "/tmp/gh-aw/agent/pr-hdbscan.ts",
+   "source": "import { agent, s, workflow } from \"rig\";\nimport { readFileSync } from \"node:fs\";\n\ntype Pr = { number: number; title: string; body?: string; labels?: unknown[] };\ntype Node = { node: number; birth: number; stab: number; kids: Node[] };\n\n// Agent role: name one density-based cluster of merged PRs from its member titles.\nconst nameCluster = agent({\n  name: \"nameCluster\",\n  model: \"small\",\n  input: s.object({ members: s.string }),\n  output: s.object({ label: s.string, summary: s.string }),\n  instructions:\n    \"Each line is 'number | title' for PRs in one density cluster. Return a short thematic label (max 6 words) and a one-sentence summary grounded only in these members.\",\n});\n\nconst STOP = new Set(\"the a an and or of to in for on with from by is are was be this that it as at we not no into via new use used using add added adds update updates updated pr generated https github com run runs summary\".split(\" \"));\n\nconst words = (p: Pr): string[] => {\n  const body = (p.body ?? \"\").replace(/<!--[\\s\\S]*?-->/g, \" \").replace(/https?:\\/\\/\\S+/g, \" \").replace(/[0-9a-f]{7,40}/g, \" \").slice(0, 600);\n  const w = `${p.title} ${p.title} ${body}`.toLowerCase().split(/[^a-z0-9]+/).filter((t) => t.length > 2 && !STOP.has(t));\n  const bi: string[] = [];\n  for (let i = 0; i + 1 < w.length; i++) bi.push(`${w[i]}_${w[i + 1]}`);\n  return [...w, ...bi];\n};\n\n// Workflow role: HDBSCAN-style clustering (mutual reachability MST, condensed tree, stability selection) with model naming only.\nexport default workflow({\n  meta: {\n    name: \"hdbscan-stability\",\n    description: \"Mutual-reachability single-linkage hierarchy, condensed by min cluster size, excess-of-mass selection; density noise is unclassified\",\n    phases: [\"Distance\", \"Hierarchy\", \"Name\", \"Validate\"],\n  },\n  body: async ({ call, phase }) => {\n    const started = Date.now();\n    const corpus = JSON.parse(readFileSync(\"/tmp/gh-aw/agent/merged-prs.json\", \"utf8\"));\n    const prs: Pr[] = [...corpus.prs].sort((a: Pr, b: Pr) => a.number - b.number);\n    const n = prs.length;\n    const byNum = new Map(prs.map((p) => [p.number, p]));\n    if (n < 6 || byNum.size !== n) throw new Error(\"bad corpus\");\n    const MCS = 3;\n    const K = 3;\n    let calls = 0;\n\n    phase(\"Distance\");\n    const toks = prs.map(words);\n    const df = new Map<string, number>();\n    toks.forEach((t) => new Set(t).forEach((x) => df.set(x, (df.get(x) ?? 0) + 1)));\n    const vecs = toks.map((t) => {\n      const tf = new Map<string, number>();\n      t.forEach((x) => tf.set(x, (tf.get(x) ?? 0) + 1));\n      const v = new Map<string, number>();\n      tf.forEach((c, k) => {\n        const d = df.get(k) ?? 1;\n        if (d >= 2 && d <= n * 0.4) v.set(k, (1 + Math.log(c)) * Math.log(1 + n / d));\n      });\n      const nrm = Math.sqrt([...v.values()].reduce((a, x) => a + x * x, 0)) || 1;\n      v.forEach((x, k) => v.set(k, x / nrm));\n      return v;\n    });\n    const D = prs.map((_, i) =>\n      prs.map((__, j) => {\n        if (i === j) return 0;\n        let d = 0;\n        vecs[i].forEach((x, k) => {\n          d += x * (vecs[j].get(k) ?? 0);\n        });\n        return 1 - Math.min(1, d);\n      }),\n    );\n    const core = D.map((row, i) => [...row.filter((_, j) => j !== i)].sort((a, b) => a - b)[K - 1]);\n    const M = D.map((row, i) => row.map((d, j) => (i === j ? 0 : Math.max(d, core[i], core[j]))));\n\n    phase(\"Hierarchy\");\n    const inTree = new Array<boolean>(n).fill(false);\n    const best = M[0].slice();\n    const from = new Array<number>(n).fill(0);\n    inTree[0] = true;\n    const edges: { a: number; b: number; w: number }[] = [];\n    for (let step = 1; step < n; step++) {\n      let u = -1;\n      for (let j = 0; j < n; j++) if (!inTree[j] && (u < 0 || best[j] < best[u])) u = j;\n      inTree[u] = true;\n      edges.push({ a: from[u], b: u, w: best[u] });\n      for (let j = 0; j < n; j++) {\n        if (!inTree[j] && M[u][j] < best[j]) {\n          best[j] = M[u][j];\n          from[j] = u;\n        }\n      }\n    }\n    edges.sort((x, y) => x.w - y.w);\n    const uf = Array.from({ length: 2 * n }, (_, i) => i);\n    const find = (x: number): number => (uf[x] === x ? x : (uf[x] = find(uf[x])));\n    const L: number[] = [];\n    const R: number[] = [];\n    const W: number[] = [];\n    const size: number[] = new Array<number>(n).fill(1);\n    edges.forEach((e, t) => {\n      const id = n + t;\n      const ra = find(e.a);\n      const rb = find(e.b);\n      L[id] = ra;\n      R[id] = rb;\n      W[id] = e.w;\n      size[id] = size[ra] + size[rb];\n      uf[ra] = id;\n      uf[rb] = id;\n    });\n    const root = 2 * n - 2;\n    const leaves = (x: number): number[] => (x < n ? [x] : [...leaves(L[x]), ...leaves(R[x])]);\n    const lam = (x: number): number => 1 / Math.max(W[x], 1e-6);\n    const build = (x: number, c: Node): void => {\n      const l = L[x];\n      const r = R[x];\n      const lm = lam(x);\n      if (size[l] >= MCS && size[r] >= MCS) {\n        c.stab += size[x] * (lm - c.birth);\n        for (const ch of [l, r]) {\n          const k: Node = { node: ch, birth: lm, stab: 0, kids: [] };\n          c.kids.push(k);\n          build(ch, k);\n        }\n      } else if (size[l] < MCS && size[r] < MCS) {\n        c.stab += size[x] * (lm - c.birth);\n      } else {\n        const big = size[l] >= MCS ? l : r;\n        const small = size[l] >= MCS ? r : l;\n        c.stab += size[small] * (lm - c.birth);\n        build(big, c);\n      }\n    };\n    const top: Node = { node: root, birth: 0, stab: 0, kids: [] };\n    build(root, top);\n    const pick = (c: Node, isRoot: boolean): { stab: number; sel: Node[] } => {\n      if (!c.kids.length) return { stab: c.stab, sel: [c] };\n      const ks = c.kids.map((k) => pick(k, false));\n      const sum = ks.reduce((a, k) => a + k.stab, 0);\n      return isRoot || sum > c.stab ? { stab: sum, sel: ks.flatMap((k) => k.sel) } : { stab: c.stab, sel: [c] };\n    };\n    const selected = pick(top, true).sel.filter((c) => c.node !== root);\n    if (selected.length < 1) throw new Error(\"no stable density clusters\");\n    if (selected.length > 38) throw new Error(\"call budget exceeded\");\n    const groups = selected.map((c) => leaves(c.node).sort((a, b) => a - b));\n    const placed = new Set(groups.flat());\n    const unclassified = prs\n      .map((p, i) => ({ pr: p.number, i }))\n      .filter((x) => !placed.has(x.i))\n      .map((x) => ({ pr: x.pr, reason: `Density noise: core distance ${core[x.i].toFixed(2)} (k=${K}) outside every stability-selected cluster` }));\n\n    phase(\"Name\");\n    const names: { label: string; summary: string }[] = [];\n    for (let g = 0; g < groups.length; g += 3) {\n      if (Date.now() - started > 18 * 60_000) throw new Error(\"time budget exceeded\");\n      const out = await Promise.all(\n        groups.slice(g, g + 3).map((idx, k) => {\n          calls++;\n          const members = idx.map((i) => `${prs[i].number} | ${prs[i].title.slice(0, 120)}`).join(\"\\n\");\n          return call(nameCluster, { members }, { label: `name${g + k}` });\n        }),\n      );\n      out.forEach((r, k) => {\n        if (!r || !r.label.trim() || !r.summary.trim()) throw new Error(`bad naming response ${g + k}`);\n        names.push({ label: r.label.trim(), summary: r.summary.trim() });\n      });\n    }\n    const clusters = groups.map((idx, q) => {\n      const members = idx.map((i) => prs[i].number);\n      return { id: `h-${members[0]}`, label: names[q].label, summary: names[q].summary, prs: members, size: members.length };\n    });\n    clusters.sort((x, y) => y.size - x.size || x.id.localeCompare(y.id));\n\n    phase(\"Validate\");\n    const seen = new Set<number>();\n    for (const x of [...clusters.flatMap((c) => c.prs), ...unclassified.map((u) => u.pr)]) {\n      if (!byNum.has(x) || seen.has(x)) throw new Error(`invalid or duplicate PR ${x}`);\n      seen.add(x);\n    }\n    if (seen.size !== n) throw new Error(\"incomplete coverage\");\n    if (clusters.some((c) => c.size < 1)) throw new Error(\"empty cluster\");\n    if (new Set(clusters.map((c) => c.id)).size !== clusters.length) throw new Error(\"duplicate cluster id\");\n\n    return {\n      repository: corpus.repository,\n      window: corpus.window,\n      strategy: \"HDBSCAN-style: TF-IDF word+bigram cosine distance, mutual reachability (k=3), MST single-linkage hierarchy, condensed tree (min size 3), excess-of-mass stability selection; noise unclassified; model only names\",\n      totalPrs: n,\n      modelCalls: calls,\n      clusters,\n      topThree: clusters.slice(0, 3).map((c) => c.id),\n      unclassified,\n    };\n  },\n});\n",
+   "sha256": "ea70642d99ee68565f827d5df11a6aa5e15841b4f79a52c6b5e85bf761ab42ff",
+   "lint": "passed",
+   "typecheck": "passed",
+   "execution": "succeeded (run_rig, 4 model calls)",
+   "errors": []
+  }
+ ],
+ "finalStatus": "success",
+ "validation": "Independent node check: window equals corpus, 55/55 PRs covered once (43 clustered, 12 noise), known numbers, unique ids, size ranking with id tiebreak.",
+ "totalPrs": 55,
+ "clusters": [
+  {
+   "id": "h-886",
+   "label": "CI, integration, and runtime fixes",
+   "summary": "These PRs mostly fix and harden CI workflows, Copilot and provider integrations, and agentic Actions repair, alongside SDK and runtime upgrades, dependency setup, and related documentation.",
+   "prs": [
+    886,
+    888,
+    890,
+    891,
+    892,
+    893,
+    894,
+    905,
+    910,
+    914,
+    915,
+    916,
+    917,
+    934,
+    935,
+    938,
+    946,
+    947,
+    948,
+    950,
+    977,
+    978,
+    993,
+    1111
+   ],
+   "size": 24
+  },
+  {
+   "id": "h-927",
+   "label": "Claude dynamic-workflow compatibility improvements",
+   "summary": "All nine PRs (927, 941, 955, 965, 973, 981, 990, 1012, 1054) share the same title, \"[rig-claude] Improve Claude dynamic-workflow compatibility for rig\", which suggests repeated automated attempts at the same compatibility work.",
+   "prs": [
+    927,
+    941,
+    955,
+    965,
+    973,
+    981,
+    990,
+    1012,
+    1054
+   ],
+   "size": 9
+  },
+  {
+   "id": "h-734",
+   "label": "Automated rig-tasks sample additions",
+   "summary": "All six PRs are automated [rig-tasks] submissions that add batches of 3 to 6 new rig samples, dated between 2026-10-27 and 2026-12-01.",
+   "prs": [
+    734,
+    926,
+    945,
+    954,
+    964,
+    1014
+   ],
+   "size": 6
+  },
+  {
+   "id": "h-744",
+   "label": "rig.ts file-summary header updates",
+   "summary": "These four PRs (744, 906, 961, 998) are successive automated updates to the agentic file-summary header in rig.ts, each moving it from one commit hash to the next.",
+   "prs": [
+    744,
+    906,
+    961,
+    998
+   ],
+   "size": 4
+  }
+ ],
+ "unclassified": [
+  {
+   "pr": 751,
+   "reason": "Density noise: core distance 0.95 (k=3) outside every stability-selected cluster"
+  },
+  {
+   "pr": 754,
+   "reason": "Density noise: core distance 0.92 (k=3) outside every stability-selected cluster"
+  },
+  {
+   "pr": 770,
+   "reason": "Density noise: core distance 0.93 (k=3) outside every stability-selected cluster"
+  },
+  {
+   "pr": 923,
+   "reason": "Density noise: core distance 0.86 (k=3) outside every stability-selected cluster"
+  },
+  {
+   "pr": 924,
+   "reason": "Density noise: core distance 0.87 (k=3) outside every stability-selected cluster"
+  },
+  {
+   "pr": 931,
+   "reason": "Density noise: core distance 0.90 (k=3) outside every stability-selected cluster"
+  },
+  {
+   "pr": 932,
+   "reason": "Density noise: core distance 0.91 (k=3) outside every stability-selected cluster"
+  },
+  {
+   "pr": 933,
+   "reason": "Density noise: core distance 0.86 (k=3) outside every stability-selected cluster"
+  },
+  {
+   "pr": 940,
+   "reason": "Density noise: core distance 0.86 (k=3) outside every stability-selected cluster"
+  },
+  {
+   "pr": 949,
+   "reason": "Density noise: core distance 0.88 (k=3) outside every stability-selected cluster"
+  },
+  {
+   "pr": 1057,
+   "reason": "Density noise: core distance 0.86 (k=3) outside every stability-selected cluster"
+  },
+  {
+   "pr": 1070,
+   "reason": "Density noise: core distance 0.87 (k=3) outside every stability-selected cluster"
+  }
+ ],
+ "lessonsForNextRun": [
+  "HDBSCAN produced only 4 clusters; one 24-PR cluster merges all CI/integration/runtime fixes (chaining effect of single linkage), while 12 PRs incl. dependency bumps (751,754,770) became noise despite being a clear family: min size 3 with k=3 core distance penalizes small tight groups.",
+  "Bot-title families (9 rig-claude, 6 rig-tasks, 4 rig-header) stayed intact. Consider recursive re-clustering of the large cluster or smaller k/min size.",
+  "Bash only allows single node commands; create .cjs helper with the create tool. Existing stale pr-clusters-result.json cannot be overwritten with create, so write it from a node script.",
+  "No measured comparison with other strategies was made."
+ ]
+}
