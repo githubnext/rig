@@ -53,9 +53,9 @@ window.CracktroDeck.slide({
     const w = DATA.wf.reviewer;
     const CLOSE = 1.5, REV = w.reviewMinutes, MAX = 13, GAP = +(REV - CLOSE).toFixed(1);
     const X0 = 300, X1 = 1600, PY = 120, RY = 240, BH = 50, AY = 300, CY = 470, CS = 24, CG = 6;
-    const x = m => X0 + (X1 - X0) * (m / MAX);
+    const { position: x, ticks } = window.CracktroPlot.linear([0, MAX], [X0, X1]);
     const dropped = w.skipped, posted = w.landed.length, none = w.runs - w.ran;
-    const UX = 126, cx = k => UX + k * (CS + CG);
+    const UX = 126, { position: cx } = window.CracktroPlot.linear([0, w.runs], [UX, UX + w.runs * (CS + CG)]);
 
     const prBar = s("rect", { class: "rv-pr", x: X0, y: PY - BH / 2, width: 0, height: BH, rx: 6 });
     const rvBar = s("rect", { class: "rv-rv", x: X0, y: RY - BH / 2, width: 0, height: BH, rx: 6 });
@@ -64,9 +64,9 @@ window.CracktroDeck.slide({
 
     const axis = [
       s("text", { class: "rv-cap", x: X0, y: AY + 64 }, "MINUTES AFTER THE PR IS MARKED READY · 90 S BOUND VS MEDIAN RUN, NOT PER-RUN PAIRS"),
-      Array.from({ length: MAX + 1 }, (_, m) => [
-        s("line", { class: "rv-grid", x1: x(m), x2: x(m), y1: 64, y2: AY }),
-        s("text", { class: "rv-tk", x: x(m), y: AY + 28 }, String(m)),
+      ticks(MAX).map(({ value, position }) => [
+        s("line", { class: "rv-grid", x1: position, x2: position, y1: 64, y2: AY }),
+        s("text", { class: "rv-tk", x: position, y: AY + 28 }, String(value)),
       ]),
       s("line", { class: "rv-ax", x1: X0, x2: X1, y1: AY, y2: AY }),
       s("rect", { class: "rv-track", x: X0, y: PY - BH / 2, width: X1 - X0, height: BH, rx: 6 }),
@@ -136,9 +136,8 @@ window.CracktroDeck.slide({
     if (lede) at(3, lede);
     const el = h("section", { class: "slide ct g-ops" }, header, body, measured());
 
-    const TARGET = [CLOSE, REV, REV, REV], DUR = [1100, 2600, 0, 0];
-    const N = 3;
-    let i = 0, m = 0, from = 0, to = 0, t0 = null, dur = 0, live = true;
+    const N = TITLES.length - 1;
+    let m = 0, from = 0, painted;
     const draw = v => {
       m = v;
       prBar.setAttribute("width", Math.max(0, x(Math.min(v, CLOSE)) - X0));
@@ -149,24 +148,29 @@ window.CracktroDeck.slide({
       clock.setAttribute("x", Math.max(X0 + 40, px));
       clock.textContent = `${v.toFixed(1)} min`;
     };
-    const paint = () => {
-      body.dataset.step = String(i);
+    const paint = i => {
       el.querySelectorAll("[data-at]").forEach(n => n.classList.toggle("on", Number(n.getAttribute("data-at")) <= i));
       fsvg.setAttribute("aria-label", describe(i));
       if (h2) h2.replaceChildren(...TITLES[i].map(n => (typeof n === "string" ? n : n.cloneNode(true))));
     };
-    const settle = () => { t0 = null; dur = 0; draw(TARGET[i]); };
-    const go = d => {
-      const j = i + d;
-      if (j < 0 || j > N) return false;
-      i = j;
-      paint();
-      if (d > 0 && live && DUR[i]) { from = m; to = TARGET[i]; dur = DUR[i]; t0 = window.CracktroDeck.now(); }
-      else settle();
-      if (d > 0) sfx(i === 2 ? "thud" : i === 3 ? "chime" : "tick");
-      return true;
-    };
-    paint();
+    const scenes = window.CracktroScenes.create([
+      { race: { duration: 1100 } },
+      { race: { duration: 2600 } },
+      {},
+      {},
+    ], {
+      el: body,
+      render(i, { race: u = 1 }) {
+        if (painted !== i) {
+          painted = i;
+          paint(i);
+        }
+        if (u === 0) from = i === 0 ? 0 : m;
+        const to = i === 0 ? CLOSE : REV;
+        const e = u < .5 ? 2 * u * u : 1 - (-2 * u + 2) ** 2 / 2;
+        draw(u === 1 ? to : from + (to - from) * e);
+      },
+    });
     draw(CLOSE);
 
     return {
@@ -174,24 +178,12 @@ window.CracktroDeck.slide({
       group: "ops",
       notes: `What: A race on one clock, minutes after a PR is marked ready for review. The PR lane closes at its 90 s bound as the slide opens. → the review lane runs to the median, ${REV} minutes; the dashed bracket is the gap between the median run and that bound. → one square per run: ${none} produced no output, ${dropped} reviews dropped, ${posted} posted (the last step marks the trigger at 0 and names the fix from the workflow's own YAML: keep the /matt slash command, drop ready_for_review). Headings change per step and land on the finding.\nWhy: The workflow fires on ready_for_review, and in this repository a PR marked ready usually closes within 90 seconds. The safe-outputs freshness check did its job (the guardrails slide covers it); the trigger was wrong for how quickly PRs close here. Any reviewer, however good, loses this race.\nWhen: Second slide of the "Rig keeps itself running" band. Measured with gh aw logs, ${DATA.window[0]} to ${DATA.window[1]}, snapshot ${DATA.snapshot}: ${w.runs} runs; in ${w.mergedWithin90s} of ${w.runs} the PR closed within 90 s of the trigger; median run ${REV} min; ${w.ran} runs produced review output (${w.reviews} reviews and ${w.comments} line comments written), ${dropped} skipped as obsolete ("${w.skipMsg}", run 45622941066), ${posted} landed on #${w.landed.join(", #")}. The ${GAP}-minute gap compares the median run with the 90-second bound; per-run timings are not shown. Verdicts written: ${w.verdicts.APPROVE} approve, ${w.verdicts.COMMENT} comment, ${w.verdicts.REQUEST_CHANGES} request changes.`,
       el,
-      steps: () => [i, N],
-      onNext: () => go(1),
-      onPrev: () => go(-1),
-      enter(dir) {
-        live = !window.CracktroDeck.reducedMotion();
-        i = dir < 0 ? N : 0;
-        paint();
-        if (live && dir > 0) { from = 0; to = CLOSE; dur = DUR[0]; t0 = window.CracktroDeck.now(); draw(0); }
-        else settle();
+      ...scenes,
+      onNext() {
+        if (!scenes.onNext()) return false;
+        sfx([null, "tick", "thud", "chime"][scenes.current()]);
+        return true;
       },
-      tick(t) {
-        if (t0 == null || !dur) return;
-        const u = Math.min(1, Math.max(0, (window.CracktroDeck.now() - t0) / dur)), e = u < .5 ? 2 * u * u : 1 - (-2 * u + 2) ** 2 / 2;
-        draw(from + (to - from) * e);
-        if (u >= 1) settle();
-      },
-      remaining: () => (t0 == null || !dur ? 0 : Math.max(1, dur - (window.CracktroDeck.now() - t0))),
-      still: () => ((i = N), paint(), settle()),
       reading: {
         blocks: [
           { type: "text", text: `${describe(N)} Measured with gh aw logs, ${DATA.window[0]} to ${DATA.window[1]}, snapshot ${DATA.snapshot}. The Matt Pocock Skills Reviewer ran ${w.runs} times; ${w.runs - w.ran} runs produced no output. The safe-outputs job skipped ${dropped} reviews with "${w.skipMsg}" (wording from run 45622941066).` },

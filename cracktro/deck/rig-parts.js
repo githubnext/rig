@@ -49,13 +49,18 @@ window.CracktroDeck.slide({
     svg.setAttribute("class", "rp-edges");
     svg.setAttribute("viewBox", "0 0 1640 430");
     svg.setAttribute("aria-hidden", "true");
-    svg.innerHTML = [
-      '<path class="s1" d="M402 156 C 550 156, 550 76, 683 76"/>',
-      '<path class="s1" d="M402 156 C 550 156, 550 246, 683 246"/>',
-      '<path class="s1" d="M957 76 C 1100 76, 1100 156, 1238 156"/>',
-      '<path class="s1" d="M957 246 C 1100 246, 1100 156, 1238 156"/>',
-      '<path class="s2 del" d="M265 202 L 265 300"/>',
-    ].join("");
+    for (const [cls, d] of [
+      ["s1", "M402 156 C 550 156, 550 76, 683 76"],
+      ["s1", "M402 156 C 550 156, 550 246, 683 246"],
+      ["s1", "M957 76 C 1100 76, 1100 156, 1238 156"],
+      ["s1", "M957 246 C 1100 246, 1100 156, 1238 156"],
+      ["s2 del", "M265 202 L 265 300"],
+    ]) {
+      const path = document.createElementNS(svg.namespaceURI, "path");
+      path.setAttribute("class", cls);
+      path.setAttribute("d", d);
+      svg.appendChild(path);
+    }
     const node = (cls, label) => h("div", { class: `rp-n ${cls}` }, label);
     const body = h("div", { class: "rp" },
       h("div", { class: "rp-stage" },

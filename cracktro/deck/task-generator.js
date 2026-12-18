@@ -46,13 +46,13 @@ window.CracktroDeck.slide({
     .tg-proof { display: inline-flex; gap: 10px; align-items: center; }
     .tg-proof .cr-evb, .tg-proof .evb { position: static; flex: none; }
     .tg-blank { display: inline-block; border-bottom: 6px dashed transparent; transition: color .45s .55s, border-color .3s; }
-    .ct[data-tgs="0"] .tg-blank { color: transparent; border-bottom-color: var(--ac); }
+    .ct[data-step="0"] .tg-blank { color: transparent; border-bottom-color: var(--ac); }
     .tg-per { font: 500 26px var(--sans); fill: #e6edf3; }
     .tg-per tspan.n { font-weight: 700; fill: var(--ac); }
     .tg-per.tg-fade { transition-delay: 1.1s; }
     @media (prefers-reduced-motion: reduce) { .tg-seg, .tg-rib, .tg-fade, .tg-q, .tg-buy, .tg-pr .u i, .tg-blank { transition: none; } }
   `,
-  build: ({ h, head, em, DATA, measured, table, steps, sfx, mtok, pct, fmt }) => {
+  build: ({ h, head, em, DATA, measured, table, sfx, mtok, pct, fmt }) => {
     const { s, evidence } = window.CracktroDeck;
     const w = DATA.wf.tasks, T = DATA.totals;
     const others = Object.keys(DATA.wf).length - 1;
@@ -60,7 +60,16 @@ window.CracktroDeck.slide({
     if (w.perPr.reduce((a, [, n]) => a + n, 0) !== w.samples) throw new Error("task-generator: samples per PR must sum to samples");
     const X = 250, BW = 1390, R1 = 52, H1 = 60, R2 = 262, H2 = 100;
     const xr = X + (BW * w.runs) / T.runs, xt = X + (BW * w.tokens) / T.tokens;
-    const runShare = pct(w.runs, T.runs), tokShare = pct(w.tokens, T.tokens);
+    const shares = window.CracktroMeasurements.create({
+      kind: "measured",
+      snapshot: DATA.snapshot,
+      window: `${DATA.window.join(" to ")} UTC · gh aw logs`,
+      metrics: [
+        { label: `Task generator runs (${fmt(w.runs)} of ${fmt(T.runs)})`, value: 100 * w.runs / T.runs, unit: "%", digits: 0 },
+        { label: `Task generator tokens (${fmt(w.tokens)} of ${fmt(T.tokens)})`, value: 100 * w.tokens / T.tokens, unit: "%", digits: 0 },
+      ],
+    });
+    const [[, runShare], [, tokShare]] = shares.rows;
     const perT = w.tokens / w.runs, perO = oTok / oRuns;
     const svg = s("svg", { class: "tg-svg", viewBox: "0 0 1640 380", "aria-hidden": "true" },
       s("text", { class: "tg-row", x: 0, y: R1 + 4 }, "Runs"),
@@ -103,38 +112,35 @@ window.CracktroDeck.slide({
     );
     const body = h("div", { class: "tg", role: "img" }, svg, buy, foot);
     const ARIA = [
-      `Heading: 2% of runs spent a still-hidden share of the fleet's tokens. Two 100% bars on one scale for the fleet's 30 days. Runs: ${fmt(T.runs)} runs of ${T.ran} workflows; the task generator's ${w.runs} runs are a ${runShare} sliver at the left, the other ${others} workflows ran ${fmt(oRuns)}. The tokens bar below is still empty.`,
+      `Two 100% bars on one scale for the fleet's 30 days. Runs: ${fmt(T.runs)} runs of ${T.ran} workflows; the task generator's ${w.runs} runs are a ${runShare} sliver at the left, the other ${others} workflows ran ${fmt(oRuns)}. The tokens bar below is still empty.`,
       `The tokens bar fills: of ${fmt(T.tokens)} tokens, the task generator used ${fmt(w.tokens)}, ${tokShare}; the other ${others} workflows used ${fmt(oTok)}, ${pct(oTok, T.tokens)}. A ribbon fans the ${runShare} run sliver out to the ${tokShare} token share. Mean tokens per run: ${mtok(perT)} for the task generator against ${Math.round(perO / 1e3)}K for the rest, about ${Math.round(perT / perO)} times.`,
       `Those tokens bought ${w.samples} merged samples: ${w.perPr.map(([pr, n]) => `${pr} with ${n}`).join(", ")}; ${w.merged} of ${w.prs} draft PRs merged and ${w.open} is still open. ${mtok(w.tokens)} tokens divided by ${w.samples} merged samples is about ${mtok(w.tokens / w.samples)} per sample, counting all ${w.runs} runs.`,
     ];
-    let el;
-    const st = steps(body, 2, i => {
-      body.setAttribute("aria-label", ARIA[i]);
-      if (el) el.dataset.tgs = String(i);
-      if (i && body.closest(".active")) sfx(i === 2 ? "chime" : "tick");
-    });
-    el = h(
+    const el = h(
       "section",
-      { class: "slide ct g-improve", "data-tgs": "0" },
+      { class: "slide ct g-improve" },
       head("Daily Rig Task Generator", [em(`${runShare} of runs`), " spent ", h("span", { class: "tg-blank" }, tokShare), " of the fleet's tokens"], "Each bar is the whole fleet's month; the accent is the task generator."),
       body,
       measured()
     );
+    const st = window.CracktroDeck.reveal(el, 2, {
+      figure: { el: body, labels: ARIA },
+      onStep(i, total, { instant }) {
+        body.dataset.step = String(i);
+        if (!instant && i && body.closest(".active")) sfx(i === total ? "chime" : "tick");
+      },
+    });
     return {
       id: "task-generator",
       group: "improve",
       notes: `What: The heading leaves the token share blank. Two bars on one scale, each the fleet's whole month. Runs first: the task generator's ${w.runs} of ${fmt(T.runs)} runs are a ${runShare} sliver. → fills the tokens bar and the blank: that sliver fans out to ${tokShare} of ${mtok(T.tokens)} tokens, and a mean run costs about ${Math.round(perT / perO)} runs of the rest. → shows what it bought: ${w.samples} samples in ${w.merged} merged PRs, ${w.open} still open.\nWhy: Cost concentrates in one workflow because each run expands up to ten tasks through a subagent and typechecks them. ${mtok(w.tokens / w.samples)} per merged sample is all ${w.runs} runs' tokens divided by ${w.samples} samples, not a per-sample measurement; the per-run means (about 2.34M vs 25K, about 93 times) are means, not a distribution.\nWhen: After the header chain in the "Rig improves itself" band; its PRs merged, so the open question is price, not acceptance. Measured: ${fmt(w.tokens)} of ${fmt(T.tokens)} tokens, ${w.runs} of ${fmt(T.runs)} runs, ${w.merged} of ${w.prs} PRs merged (gh aw logs, November 8 to December 7, 2026, snapshot December 8).`,
       el,
-      enter: st.enter,
-      steps: st.steps,
-      onNext: st.onNext,
-      onPrev: st.onPrev,
-      still() {
-        while (st.onNext());
-      },
+      ...st,
+      enter(dir) { st.enter(window.CracktroDeck.reducedMotion() ? -1 : dir); },
       reading: {
         blocks: [
-          { type: "text", text: `Daily Rig Task Generator ran ${w.runs} of the fleet's ${fmt(T.runs)} runs (${runShare}) and used ${fmt(w.tokens)} of its ${fmt(T.tokens)} tokens (${tokShare}) between November 8 and December 7, 2026. The other ${others} workflows ran ${fmt(oRuns)} times on ${fmt(oTok)} tokens. ${w.merged} of its ${w.prs} draft PRs merged, adding ${w.samples} samples; ${w.open} was still open (gh aw logs, snapshot December 8).` },
+          ...shares.reading.blocks,
+          { type: "text", text: `The other ${others} workflows ran ${fmt(oRuns)} times on ${fmt(oTok)} tokens. ${w.merged} of the task generator's ${w.prs} draft PRs merged, adding ${w.samples} samples; ${w.open} was still open. Counting all ${w.runs} runs, that averages about ${mtok(w.tokens / w.samples)} tokens per merged sample.` },
           table("Merged sample PRs (gh aw logs adoption)", ["PR", "Samples"], w.perPr),
         ],
       },

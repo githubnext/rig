@@ -77,33 +77,43 @@ window.CracktroDeck.slide({
     const W = X0 + D.length * PITCH;
     const max = Math.max(...D.map(d => d[1] + d[2]));
     const chart = svg("", `0 0 ${W} 606`, "");
-    let m = "";
-    for (let v = 10; v <= max; v += 10) m += `<text class="ax" x="${X0 - 14}" y="${Y0 - v * K + 7}" text-anchor="end">${v}</text>`;
-    m += `<text class="axl" x="${X0 - 14}" y="${Y0 - 40 * K - 34}" text-anchor="end">RUNS/DAY</text>`;
+    const { s } = window.CracktroDeck;
+    for (let v = 10; v <= max; v += 10) chart.append(s("text", { class: "ax", x: X0 - 14, y: Y0 - v * K + 7, "text-anchor": "end" }, String(v)));
+    chart.append(s("text", { class: "axl", x: X0 - 14, y: Y0 - 40 * K - 34, "text-anchor": "end" }, "RUNS/DAY"));
     D.forEach(([day, ok, fail, o], i) => {
       const x = X0 + i * PITCH;
       let y = Y0;
       const seg = (n, cls) => {
-        if (!n) return "";
+        if (!n) return;
         y -= n * K;
-        return `<rect class="${cls}" x="${x}" y="${y + 1}" width="${BW}" height="${n * K - 2}" rx="3"/>`;
+        chart.append(s("rect", { class: cls, x, y: y + 1, width: BW, height: n * K - 2, rx: 3 }));
       };
-      m += seg(ok, "s") + seg(fail - o, "f") + seg(o, "o");
-      if (i % 7 === 0) m += `<text class="ax" x="${x + BW / 2}" y="${Y0 + 34}" text-anchor="middle">${day}</text>`;
+      seg(ok, "s");
+      seg(fail - o, "f");
+      seg(o, "o");
+      if (i % 7 === 0) chart.append(s("text", { class: "ax", x: x + BW / 2, y: Y0 + 34, "text-anchor": "middle" }, day));
     });
-    m += `<line class="base" x1="${X0 - 6}" x2="${W}" y1="${Y0}" y2="${Y0}"/>`;
+    chart.append(s("line", { class: "base", x1: X0 - 6, x2: W, y1: Y0, y2: Y0 }));
     const bracket = (i0, i1, y, cls, k, lines) => {
       const x1 = X0 + i0 * PITCH - 2,
         x2 = X0 + i1 * PITCH + BW + 2;
-      return `<g data-k="${k}"><path class="br ${cls}" d="M${x1} ${y + 12}V${y}H${x2}V${y + 12}"/><text class="bt ${cls}" x="${x1}" y="${y - 40}">${lines[0]}</text><text class="bt" x="${x1}" y="${y - 12}"><tspan class="m">${lines[1]}</tspan></text></g>`;
+      return s("g", { "data-k": k },
+        s("path", { class: `br ${cls}`, d: `M${x1} ${y + 12}V${y}H${x2}V${y + 12}` }),
+        s("text", { class: `bt ${cls}`, x: x1, y: y - 40 }, lines[0]),
+        s("text", { class: "bt", x: x1, y: y - 12 }, s("tspan", { class: "m" }, lines[1]))
+      );
     };
     const bTop = Y0 - Math.max(...out.map(d => d[1] + d[2])) * K - 30;
     const aTop = Y0 - Math.max(...after.map(d => d[1] + d[2])) * K - 30;
     const bY = Math.min(bTop, Y0 - 12 * K - 30);
-    m += bracket(0, out.length - 1, bY, "", 1, [`${bOk} of ${bAll} runs succeeded`, `${first} → ${lastOut}`]);
-    m += `<g data-k="2"><text class="bt hot" x="${X0 - 2}" y="${bY - 112}">failed at “${stepName}”</text><text class="bt" x="${X0 - 2}" y="${bY - 84}"><tspan class="m">before any agent started</tspan></text></g>`;
-    m += bracket(out.length, D.length - 1, aTop, "", 3, [`${aOk} of ${aAll} runs succeeded`, `${firstAfter} → ${lastDay}`]);
-    chart.innerHTML = m;
+    chart.append(
+      bracket(0, out.length - 1, bY, "", 1, [`${bOk} of ${bAll} runs succeeded`, `${first} → ${lastOut}`]),
+      s("g", { "data-k": 2 },
+        s("text", { class: "bt hot", x: X0 - 2, y: bY - 112 }, `failed at “${stepName}”`),
+        s("text", { class: "bt", x: X0 - 2, y: bY - 84 }, s("tspan", { class: "m" }, "before any agent started"))
+      ),
+      bracket(out.length, D.length - 1, aTop, "", 3, [`${aOk} of ${aAll} runs succeeded`, `${firstAfter} → ${lastDay}`])
+    );
     const evidence = window.CracktroDeck.evidence({
       kind: "markdown",
       title: "Historical run ledger: the CLI-install outage",

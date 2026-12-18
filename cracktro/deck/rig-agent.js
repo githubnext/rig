@@ -53,13 +53,13 @@ window.CracktroDeck.slide({
       '  instructions: "Review the proposed change. Summarize it and assess its risk.",',
       "});",
     ];
-    const esc = t => t.replace(/&/g, "&amp;").replace(/</g, "&lt;");
-    const shown = [src[0], "", ...src.slice(3, 6), "@@OUT@@", src[10].replace('change. ', 'change.\n    '), src[11]];
-    const code = h("pre", { class: "ct-code", "aria-label": "review.ts from Rig's README. The output field declares an object with a summary string and a risk of low, medium or high." });
-    code.innerHTML = shown
-      .map(l => (l === "@@OUT@@" ? "@@OUT@@" : esc(l).replace(/\b(agent|s\.string)\b/g, "<b>$1</b>")))
-      .join("\n")
-      .replace("@@OUT@@", `<span class="ra-out"><u>output</u>: s.object({\n    summary: s.string,\n    risk: s.enum("low", "medium", "high"),\n  }),</span>`);
+    const prefix = [src[0], "", ...src.slice(3, 6)].join("\n");
+    const highlighted = prefix.split(/\b(agent|s\.string)\b/g)
+      .map((part, i) => i % 2 ? h("b", {}, part) : part);
+    const output = h("span", { class: "ra-out" }, h("u", {}, "output"),
+      src.slice(6, 10).join("\n").replace(/^  output/, ""));
+    const code = h("pre", { class: "ct-code", "aria-label": "review.ts from Rig's README. The output field declares an object with a summary string and a risk of low, medium or high." },
+      ...highlighted, "\n", output, "\n", src[10].replace('change. ', 'change.\n    '), "\n", src[11]);
     const readme = window.CracktroDeck.evidence({
       kind: "markdown",
       title: "README: the first Rig program",
