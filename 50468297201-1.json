@@ -1,0 +1,117 @@
+{
+ "repository": "githubnext/rig",
+ "window": {
+  "start": "2026-11-19T09:02:12.585Z",
+  "end": "2026-12-19T09:02:12.585Z"
+ },
+ "runId": "50468297201",
+ "runAttempt": "1",
+ "runUrl": "https://github.com/githubnext/rig/actions/runs/50468297201",
+ "strategy": "bernoulli-mixture-em-bic-model-selection",
+ "strategyDescription": "Bernoulli mixture model: binary presence of 60 terms, EM per K=2..12, BIC selects K=2; PRs with max posterior < 0.70 or singleton components are unclassified; model only names components",
+ "nearestPriorStrategy": "nmf-topic-model-dominant-topic-assignment (49759183937-1) / abstract-normalization-pam-kmedoids-silhouette",
+ "noveltyRationale": "No prior run fitted a generative probabilistic model: this fits Bernoulli mixtures by EM over binary term presence with farthest-first Jaccard seeding, selects K by BIC (a likelihood criterion, not silhouette/eigengap/threshold), and derives unclassified PRs from low posterior probability instead of distance noise or singletons. Unlike NMF, it is a hard-probabilistic model with explicit penalized likelihood.",
+ "historyConsulted": [
+  "strategy/finalStatus of all 32 records via grep",
+  "full read: 50262072137-1 (most recent HDBSCAN)",
+  "other recent sources not fully read (deviation)"
+ ],
+ "attempts": [
+  {
+   "attempt": 1,
+   "file": "/tmp/gh-aw/agent/pr-bmm.ts",
+   "source": "import { agent, s, workflow } from \"rig\";\nimport { readFileSync } from \"node:fs\";\n\ntype Pr = { number: number; title: string; body?: string };\n\n// Agent role: name one mixture component of merged PRs from its member titles and top terms.\nconst nameCluster = agent({\n  name: \"nameCluster\",\n  model: \"small\",\n  input: s.object({ members: s.string, terms: s.string }),\n  output: s.object({ label: s.string, summary: s.string }),\n  instructions:\n    \"Lines are 'number | title' for PRs in one probabilistic mixture component, plus its most characteristic terms. Return a short thematic label (max 6 words) and a one-sentence summary grounded only in these members.\",\n});\n\nconst STOP = new Set(\"the a an and or of to in for on with from by is are was be this that it as at we not no into via new use used using add added adds update updates updated pr generated https github com run runs summary all can will when also more only has have its our their these those than then\".split(\" \"));\n\nconst toks = (p: Pr): Set<string> => {\n  const body = (p.body ?? \"\").replace(/<!--[\\s\\S]*?-->/g, \" \").replace(/https?:\\/\\/\\S+/g, \" \").replace(/[0-9a-f]{7,40}/g, \" \").slice(0, 500);\n  return new Set(`${p.title} ${p.title} ${body}`.toLowerCase().split(/[^a-z0-9]+/).filter((t) => t.length > 2 && !STOP.has(t)));\n};\n\nconst jac = (a: Set<string>, b: Set<string>): number => {\n  let i = 0;\n  a.forEach((x) => {\n    if (b.has(x)) i++;\n  });\n  return i / (a.size + b.size - i || 1);\n};\n\n// Workflow role: Bernoulli mixture model fitted by EM with BIC selection of component count; model only names components.\nexport default workflow({\n  meta: {\n    name: \"bernoulli-mixture-bic\",\n    description: \"EM-fitted Bernoulli mixture over binary term presence, BIC picks K, low-posterior PRs are unclassified\",\n    phases: [\"Features\", \"EM\", \"Name\", \"Validate\"],\n  },\n  body: async ({ call, phase }) => {\n    const started = Date.now();\n    const corpus = JSON.parse(readFileSync(\"/tmp/gh-aw/agent/merged-prs.json\", \"utf8\"));\n    const prs: Pr[] = [...corpus.prs].sort((a: Pr, b: Pr) => a.number - b.number);\n    const n = prs.length;\n    const byNum = new Map(prs.map((p) => [p.number, p]));\n    if (n < 6 || byNum.size !== n) throw new Error(\"bad corpus\");\n    let calls = 0;\n\n    phase(\"Features\");\n    const sets = prs.map(toks);\n    const df = new Map<string, number>();\n    sets.forEach((t) => t.forEach((x) => df.set(x, (df.get(x) ?? 0) + 1)));\n    const vocab = [...df.entries()]\n      .filter(([, d]) => d >= 3 && d <= n * 0.5)\n      .sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0]))\n      .slice(0, 60)\n      .map(([w]) => w);\n    const F = vocab.length;\n    if (F < 5) throw new Error(\"too few features\");\n    const X: number[][] = sets.map((t) => vocab.map((w) => (t.has(w) ? 1 : 0)));\n\n    phase(\"EM\");\n    const fit = (K: number) => {\n      const seeds: number[] = [0];\n      while (seeds.length < K) {\n        let bi = -1;\n        let bd = -1;\n        for (let i = 0; i < n; i++) {\n          if (seeds.includes(i)) continue;\n          const d = Math.min(...seeds.map((j) => 1 - jac(sets[i], sets[j])));\n          if (d > bd) {\n            bd = d;\n            bi = i;\n          }\n        }\n        seeds.push(bi);\n      }\n      let R = X.map((_, i) => {\n        const near = seeds.map((j) => jac(sets[i], sets[j]));\n        const m = near.indexOf(Math.max(...near));\n        return seeds.map((_, k) => (k === m ? 0.9 : 0.1 / (K - 1)));\n      });\n      let pi: number[] = [];\n      let th: number[][] = [];\n      let ll = 0;\n      for (let it = 0; it < 80; it++) {\n        pi = seeds.map((_, k) => (R.reduce((a, r) => a + r[k], 0) + 1) / (n + K));\n        th = seeds.map((_, k) => {\n          const nk = R.reduce((a, r) => a + r[k], 0);\n          return vocab.map((_, f) => (R.reduce((a, r, i) => a + r[k] * X[i][f], 0) + 0.5) / (nk + 1));\n        });\n        ll = 0;\n        R = X.map((x) => {\n          const lp = seeds.map((_, k) => Math.log(pi[k]) + x.reduce((a, v, f) => a + (v ? Math.log(th[k][f]) : Math.log(1 - th[k][f])), 0));\n          const mx = Math.max(...lp);\n          const e = lp.map((v) => Math.exp(v - mx));\n          const z = e.reduce((a, v) => a + v, 0);\n          ll += mx + Math.log(z);\n          return e.map((v) => v / z);\n        });\n      }\n      const bic = -2 * ll + (K * F + K - 1) * Math.log(n);\n      return { K, bic, R, th };\n    };\n    const fits = [];\n    for (let K = 2; K <= 12; K++) {\n      if (Date.now() - started > 15 * 60_000) throw new Error(\"time budget exceeded\");\n      fits.push(fit(K));\n    }\n    const best = fits.reduce((a, b) => (b.bic < a.bic ? b : a));\n    const assign = best.R.map((r) => {\n      const m = Math.max(...r);\n      return { k: r.indexOf(m), p: m };\n    });\n    const groups = new Map<number, number[]>();\n    const unclassified: { pr: number; reason: string }[] = [];\n    assign.forEach((a, i) => {\n      if (a.p < 0.7) unclassified.push({ pr: prs[i].number, reason: `Ambiguous mixture posterior ${a.p.toFixed(2)} < 0.70 for best of K=${best.K} components` });\n      else groups.set(a.k, [...(groups.get(a.k) ?? []), i]);\n    });\n    const kept: number[][] = [];\n    groups.forEach((idx) => {\n      if (idx.length >= 2) kept.push(idx);\n      else unclassified.push({ pr: prs[idx[0]].number, reason: \"Sole confident member of its mixture component (singleton)\" });\n    });\n    if (kept.length < 1 || kept.length > 38) throw new Error(\"no usable components\");\n\n    phase(\"Name\");\n    const termsOf = (idx: number[]): string => {\n      const sc = vocab.map((w, f) => ({ w, c: idx.filter((i) => X[i][f]).length / idx.length - (df.get(w) ?? 0) / n }));\n      return sc.sort((a, b) => b.c - a.c).slice(0, 8).map((x) => x.w).join(\", \");\n    };\n    const names: { label: string; summary: string }[] = [];\n    for (let g = 0; g < kept.length; g += 3) {\n      const out = await Promise.all(\n        kept.slice(g, g + 3).map((idx, k) => {\n          calls++;\n          const members = idx.map((i) => `${prs[i].number} | ${prs[i].title.slice(0, 120)}`).join(\"\\n\");\n          return call(nameCluster, { members, terms: termsOf(idx) }, { label: `name${g + k}` });\n        }),\n      );\n      out.forEach((r, k) => {\n        if (!r || !r.label.trim() || !r.summary.trim()) throw new Error(`bad naming response ${g + k}`);\n        names.push({ label: r.label.trim(), summary: r.summary.trim() });\n      });\n    }\n    const clusters = kept.map((idx, q) => {\n      const members = idx.map((i) => prs[i].number);\n      return { id: `bm-${members[0]}`, label: names[q].label, summary: names[q].summary, prs: members, size: members.length };\n    });\n    clusters.sort((x, y) => y.size - x.size || x.id.localeCompare(y.id));\n\n    phase(\"Validate\");\n    const seen = new Set<number>();\n    for (const x of [...clusters.flatMap((c) => c.prs), ...unclassified.map((u) => u.pr)]) {\n      if (!byNum.has(x) || seen.has(x)) throw new Error(`invalid or duplicate PR ${x}`);\n      seen.add(x);\n    }\n    if (seen.size !== n) throw new Error(\"incomplete coverage\");\n    if (new Set(clusters.map((c) => c.id)).size !== clusters.length) throw new Error(\"duplicate cluster id\");\n\n    return {\n      repository: corpus.repository,\n      window: corpus.window,\n      strategy: `Bernoulli mixture model: binary presence of ${F} terms, EM per K=2..12, BIC selects K=${best.K}; PRs with max posterior < 0.70 or singleton components are unclassified; model only names components`,\n      totalPrs: n,\n      modelCalls: calls,\n      bicByK: fits.map((f) => ({ k: f.K, bic: Math.round(f.bic) })),\n      clusters,\n      topThree: clusters.slice(0, 3).map((c) => c.id),\n      unclassified,\n    };\n  },\n});\n",
+   "sha256": "d067575f9d22c4d2b5b92b4ef2367fedc6a78101135609e99aa84b81b3e83007",
+   "note": "Source archived is the final version; initial draft differed only by missing 'number[][]' annotation on X, which failed typecheck (TS2769 reduce overload) and was fixed before any execution.",
+   "lint": "passed",
+   "typecheck": "failed once (TS2769), fixed, then passed",
+   "execution": "succeeded (run_rig, 2 model calls)",
+   "errors": [
+    "TS2769 No overload matches reduce on (1|0)[] in EM step"
+   ]
+  }
+ ],
+ "finalStatus": "success",
+ "validation": "Independent node check: 55/55 PRs covered once, known numbers, unique ids, sizes match, ranking by size desc.",
+ "totalPrs": 55,
+ "clusters": [
+  {
+   "id": "bm-751",
+   "label": "Copilot integrations, CI and workflow fixes",
+   "summary": "Most members are dependency bumps and repairs to Copilot SDK, agent runtime, integration-sample and agentic-workflow failures, including CI coverage and model updates, with a few Cracktro deck updates.",
+   "prs": [
+    751,
+    754,
+    770,
+    886,
+    888,
+    890,
+    891,
+    892,
+    893,
+    894,
+    905,
+    910,
+    914,
+    915,
+    916,
+    917,
+    923,
+    924,
+    931,
+    932,
+    933,
+    934,
+    935,
+    938,
+    940,
+    946,
+    947,
+    948,
+    949,
+    950,
+    977,
+    978,
+    993,
+    1057,
+    1070,
+    1111
+   ],
+   "size": 36
+  },
+  {
+   "id": "bm-734",
+   "label": "Automated rig maintenance PRs",
+   "summary": "Recurring bot-generated PRs for rig that add new samples, update the rig.ts file-summary header, and improve Claude dynamic-workflow compatibility.",
+   "prs": [
+    734,
+    744,
+    906,
+    926,
+    927,
+    941,
+    945,
+    954,
+    955,
+    961,
+    964,
+    965,
+    973,
+    981,
+    990,
+    998,
+    1012,
+    1014,
+    1054
+   ],
+   "size": 19
+  }
+ ],
+ "unclassified": [],
+ "lessonsForNextRun": [
+  "BIC selected the minimum K=2 (BIC rose with K), giving only two clusters and a 36-PR catch-all; BIC over 60 binary features overpenalizes components for n=55.",
+  "Posterior threshold 0.7 left zero unclassified since EM posteriors are near-hard in high dimensions.",
+  "Bot-title families (rig-tasks, rig-claude, rig-header) merged into one cluster; use fewer features or a hierarchical second pass on large components.",
+  "Bash heredocs and some commands are denied; use create tool for .cjs helpers. No measured comparison with other strategies was made."
+ ]
+}
