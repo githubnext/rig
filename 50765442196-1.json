@@ -1,0 +1,232 @@
+{
+ "repository": "githubnext/rig",
+ "window": {
+  "start": "2026-11-21T09:01:45.844Z",
+  "end": "2026-12-21T09:01:45.844Z"
+ },
+ "runId": "50765442196",
+ "runAttempt": "1",
+ "runUrl": "https://github.com/githubnext/rig/actions/runs/50765442196",
+ "strategy": "kwik-pivot-model-judged-correlation-clustering",
+ "strategyDescription": "TypeScript builds sublinear TF-IDF vectors (title x2 + 400-char cleaned body), repeatedly picks the most central unassigned PR (highest sum of top-3 cosine) as pivot, shows a model the pivot plus its 25 nearest unassigned PRs, and the model selects which candidates share the pivot's concern and names the group (one call per pivot, sequential). Pivot with no picks is unclassified; leftovers after the 30-call cap are unclassified. TypeScript validates candidate membership, partition, ranking.",
+ "nearestPriorStrategy": "similarity-proposed-model-gated-agglomeration (47785748257-1) and seed-and-assign-exemplar-clustering (45970215617-1)",
+ "noveltyRationale": "Prior model-gated runs merge pairs of existing groups bottom-up or assign every PR to fixed farthest-first seeds in batches. This is sequential peeling: each pivot is re-chosen adaptively from the remaining pool by centrality, and the model carves one whole neighbourhood out of a local candidate set per call (KwikCluster/correlation-clustering style), with no k, seeds, thresholds, or global merge step; the pool shrinks so later pivots see only unexplained PRs.",
+ "historyConsulted": [
+  "strategy/finalStatus of all 34 records via grep",
+  "full read: 50604977232-1 (most recent, frequent-itemset)",
+  "runtime.md, dynamic-workflows.md, SKILL.md",
+  "Not read in full: other four recent sources and older sources (deviation; bash cat denied by workflow permissions)"
+ ],
+ "attempts": [
+  {
+   "attempt": 1,
+   "file": "/tmp/gh-aw/agent/pr-kwik.ts",
+   "source": "import { agent, s, workflow } from \"rig\";\nimport { readFileSync } from \"node:fs\";\n\ntype Pr = { number: number; title: string; body?: string; labels?: string[] };\n\n// Agent role: given a pivot PR and candidate PRs, pick those that share the pivot's concern and name the group.\nconst pivotGroup = agent({\n  name: \"pivotGroup\",\n  model: \"small\",\n  input: s.object({ pivot: s.string, candidates: s.string }),\n  output: s.object({\n    members: s.array(s.int),\n    label: s.string,\n    summary: s.string,\n  }),\n  instructions:\n    \"A pivot merged PR and candidate PRs are given as 'number | title | excerpt' lines. Return members: the candidate numbers (never the pivot) that address the same concern or theme as the pivot, so that a maintainer would file them together. Prefer a coherent group over a large one; use an empty list if none fit. Also return a short thematic label (max 6 words) and a one-sentence summary grounded only in the pivot and chosen members.\",\n});\n\nconst STOP = new Set(\"the a an and or of to in for on with from by is are was be this that it as at we not no into via use used using add added adds update updates updated pr generated https github com run runs summary all can will when also more only has have its our their these those than then\".split(\" \"));\n\nconst clean = (p: Pr): string =>\n  (p.body ?? \"\").replace(/<!--[\\s\\S]*?-->/g, \" \").replace(/https?:\\/\\/\\S+/g, \" \").replace(/[0-9a-f]{7,40}/g, \" \").replace(/\\s+/g, \" \").trim();\n\nconst terms = (p: Pr): string[] =>\n  `${p.title} ${p.title} ${clean(p).slice(0, 400)}`.toLowerCase().split(/[^a-z0-9]+/).filter((t) => t.length > 2 && !STOP.has(t));\n\n// Workflow role: KwikCluster-style randomized-pivot correlation clustering where each pivot's neighbourhood is judged by a model.\nexport default workflow({\n  meta: {\n    name: \"kwik-pivot-clustering\",\n    description: \"TypeScript picks the most central unassigned PR as pivot; a model decides which near candidates join it; repeat until exhausted\",\n    phases: [\"Prepare\", \"Pivot rounds\", \"Validate\"],\n  },\n  body: async ({ call, phase }) => {\n    const started = Date.now();\n    const corpus = JSON.parse(readFileSync(\"/tmp/gh-aw/agent/merged-prs.json\", \"utf8\"));\n    const prs: Pr[] = [...corpus.prs].sort((a: Pr, b: Pr) => a.number - b.number);\n    const n = prs.length;\n    const byNum = new Map(prs.map((p) => [p.number, p]));\n    if (n < 4 || byNum.size !== n) throw new Error(\"bad corpus\");\n\n    phase(\"Prepare\");\n    const docs = prs.map(terms);\n    const df = new Map<string, number>();\n    docs.forEach((d) => new Set(d).forEach((t) => df.set(t, (df.get(t) ?? 0) + 1)));\n    const vecs = docs.map((d) => {\n      const tf = new Map<string, number>();\n      d.forEach((t) => tf.set(t, (tf.get(t) ?? 0) + 1));\n      const v = new Map<string, number>();\n      let norm = 0;\n      tf.forEach((c, t) => {\n        const f = df.get(t) ?? 0;\n        if (f < 2 || f > n * 0.4) return;\n        const w = (1 + Math.log(c)) * Math.log(n / f);\n        v.set(t, w);\n        norm += w * w;\n      });\n      norm = Math.sqrt(norm) || 1;\n      v.forEach((w, t) => v.set(t, w / norm));\n      return v;\n    });\n    const cos = (i: number, j: number): number => {\n      let sum = 0;\n      vecs[i].forEach((w, t) => {\n        const o = vecs[j].get(t);\n        if (o) sum += w * o;\n      });\n      return sum;\n    };\n\n    phase(\"Pivot rounds\");\n    const free = new Set<number>(prs.map((_, i) => i));\n    const clusters: { id: string; label: string; summary: string; pivot: number; prs: number[]; size: number }[] = [];\n    const unclassified: { pr: number; reason: string }[] = [];\n    let calls = 0;\n    while (free.size >= 2 && calls < 30) {\n      if (Date.now() - started > 15 * 60_000) throw new Error(\"time budget exceeded\");\n      const live = [...free];\n      let pivot = live[0];\n      let best = -1;\n      for (const i of live) {\n        const top = live.filter((j) => j !== i).map((j) => cos(i, j)).sort((a, b) => b - a).slice(0, 3).reduce((a, b) => a + b, 0);\n        if (top > best) { best = top; pivot = i; }\n      }\n      const cand = live\n        .filter((j) => j !== pivot)\n        .map((j) => ({ j, c: cos(pivot, j) }))\n        .sort((a, b) => b.c - a.c || a.j - b.j)\n        .slice(0, 25);\n      const line = (i: number, len: number) => `${prs[i].number} | ${prs[i].title.slice(0, 120)} | ${clean(prs[i]).slice(0, len)}`;\n      calls++;\n      const r = await call(pivotGroup, { pivot: line(pivot, 200), candidates: cand.map((x) => line(x.j, 100)).join(\"\\n\") }, { label: `pivot-${prs[pivot].number}` });\n      if (!r || !Array.isArray(r.members) || !r.label.trim() || !r.summary.trim()) throw new Error(`bad pivot response ${prs[pivot].number}`);\n      const allowed = new Set(cand.map((x) => prs[x.j].number));\n      const picked = new Set<number>();\n      for (const m of r.members) {\n        if (!allowed.has(m)) throw new Error(`pivot ${prs[pivot].number} returned non-candidate ${m}`);\n        picked.add(m);\n      }\n      free.delete(pivot);\n      if (picked.size === 0) {\n        unclassified.push({ pr: prs[pivot].number, reason: \"Pivot judged to share a concern with none of its 25 nearest remaining PRs\" });\n        continue;\n      }\n      const members = [prs[pivot].number, ...[...picked].sort((a, b) => a - b)];\n      members.forEach((m) => free.delete(prs.findIndex((p) => p.number === m)));\n      clusters.push({ id: `kp-${prs[pivot].number}`, label: r.label.trim(), summary: r.summary.trim(), pivot: prs[pivot].number, prs: members, size: members.length });\n    }\n    for (const i of free) unclassified.push({ pr: prs[i].number, reason: \"Left unassigned when the pivot-round budget or candidate pool ran out\" });\n    clusters.sort((x, y) => y.size - x.size || x.id.localeCompare(y.id));\n\n    phase(\"Validate\");\n    const seen = new Set<number>();\n    for (const x of [...clusters.flatMap((c) => c.prs), ...unclassified.map((u) => u.pr)]) {\n      if (!byNum.has(x) || seen.has(x)) throw new Error(`invalid or duplicate PR ${x}`);\n      seen.add(x);\n    }\n    if (seen.size !== n) throw new Error(\"incomplete coverage\");\n    if (clusters.some((c) => c.prs.length < 1)) throw new Error(\"empty cluster\");\n    if (new Set(clusters.map((c) => c.id)).size !== clusters.length) throw new Error(\"duplicate cluster id\");\n\n    return {\n      repository: corpus.repository,\n      window: corpus.window,\n      strategy: \"KwikCluster-style adaptive pivot correlation clustering: TypeScript picks the most central unassigned PR, a model judges which of its 25 nearest remaining PRs share its concern, repeat\",\n      totalPrs: n,\n      modelCalls: calls,\n      clusters,\n      topThree: clusters.slice(0, 3).map((c) => c.id),\n      unclassified,\n    };\n  },\n});\n",
+   "sha256": "523b04b881f7b220abaf60f7c8c1678530b59eda402617be4249061487d1fe53",
+   "lint": "passed",
+   "typecheck": "passed",
+   "execution": "succeeded via run_rig, 15 model calls",
+   "errors": []
+  }
+ ],
+ "finalStatus": "success",
+ "validation": "Independent node check: 55/55 PRs covered exactly once, known numbers, sizes match unique counts, ranking size desc/id asc, window matches corpus, unique cluster ids.",
+ "totalPrs": 55,
+ "clusters": [
+  {
+   "id": "kp-1054",
+   "label": "Claude dynamic-workflow compatibility docs",
+   "summary": "The pivot and these members are [rig-claude] changes that close gaps in mapping Claude dynamic workflows to Rig, including docs, model selection, injected globals like budget and args, and sample guidance.",
+   "pivot": 1054,
+   "prs": [
+    1054,
+    927,
+    941,
+    955,
+    965,
+    973,
+    981,
+    990,
+    1012
+   ],
+   "size": 9
+  },
+  {
+   "id": "kp-945",
+   "label": "Daily rig sample additions",
+   "summary": "The pivot adds a batch of new rig samples to skills/rig/samples/ and refreshes the sample catalog, and the chosen members are other [rig-tasks] PRs that do the same.",
+   "pivot": 945,
+   "prs": [
+    945,
+    734,
+    926,
+    954,
+    964,
+    1014
+   ],
+   "size": 6
+  },
+  {
+   "id": "kp-938",
+   "label": "Integration test model and credential fixes",
+   "summary": "The pivot fixes live integration samples to use an available Claude Sonnet model, and the chosen members similarly repair integration workflow failures caused by retired or mismatched models and missing credentials.",
+   "pivot": 938,
+   "prs": [
+    938,
+    910,
+    915,
+    933,
+    940
+   ],
+   "size": 5
+  },
+  {
+   "id": "kp-886",
+   "label": "Agent runtime and SDK dependency updates",
+   "summary": "The pivot refreshes the Copilot and Codex CLIs and SDKs while keeping installs working on Microsoft's approved npm registry. Candidates 905, 888 and 914 are related because they migrate the Copilot SDK, fix Copilot CLI installation in workflows, and fix npm installs that broke on Microsoft-feed redirects.",
+   "pivot": 886,
+   "prs": [
+    886,
+    888,
+    905,
+    914
+   ],
+   "size": 4
+  },
+  {
+   "id": "kp-892",
+   "label": "Provider integration test reliability",
+   "summary": "The pivot makes CI fail when Copilot integration tests are skipped for missing transport configuration; the chosen PRs likewise strengthen provider integration coverage and setup for Anthropic, Gemini, and Codex.",
+   "pivot": 892,
+   "prs": [
+    892,
+    891,
+    894,
+    950
+   ],
+   "size": 4
+  },
+  {
+   "id": "kp-998",
+   "label": "rig.ts agentic header refreshes",
+   "summary": "Automated [rig-header] PRs that refresh the comment-only agentic file-summary header at the top of skills/rig/rig.ts, each moving from one commit hash to the next.",
+   "pivot": 998,
+   "prs": [
+    998,
+    744,
+    906,
+    961
+   ],
+   "size": 4
+  },
+  {
+   "id": "kp-1070",
+   "label": "Cracktro Rig deck refresh",
+   "summary": "The pivot upgrades Cracktro and improves the Rig deck's storytelling, and the related PRs add the original Cracktro talk deck about Rig (1057) and a later Cracktro v0.6.0 upgrade with deck reranking (1111).",
+   "pivot": 1070,
+   "prs": [
+    1070,
+    1057,
+    1111
+   ],
+   "size": 3
+  },
+  {
+   "id": "kp-770",
+   "label": "Routine npm dependency version bumps",
+   "summary": "The pivot bumps @vitest/mocker and vitest to 4.1.12, and the chosen members are similar automated npm dependency bumps for undici and fast-uri.",
+   "pivot": 770,
+   "prs": [
+    770,
+    751,
+    754
+   ],
+   "size": 3
+  },
+  {
+   "id": "kp-917",
+   "label": "Daily decomposition benchmark workflow failures",
+   "summary": "The pivot fixed the daily decomposition benchmark after its task picker returned null and left no comparison. Candidates 924 and 946 address other cases where the same benchmark ended without a terminal safe output or without writing its program.",
+   "pivot": 917,
+   "prs": [
+    917,
+    924,
+    946
+   ],
+   "size": 3
+  },
+  {
+   "id": "kp-923",
+   "label": "Monthly PR Clusters workflow runner fixes",
+   "summary": "The pivot exposes a bounded Rig runner so Monthly PR Clusters can execute its generated program, and the chosen members fix the staged Rig dependency resolution in that workflow and the Copilot driver tool definitions that crashed the Rig integration fixture.",
+   "pivot": 923,
+   "prs": [
+    923,
+    916,
+    947
+   ],
+   "size": 3
+  },
+  {
+   "id": "kp-978",
+   "label": "CI failure repair fixes",
+   "summary": "The pivot raises a timeout to fix a failing CI typecheck step, and the chosen members similarly repair specific CI or release failures (a lint failure and a launcher-test ECONNRESET failure) with focused fixes.",
+   "pivot": 978,
+   "prs": [
+    978,
+    931,
+    935
+   ],
+   "size": 3
+  },
+  {
+   "id": "kp-890",
+   "label": "Copilot Responses integration fixes",
+   "summary": "PR 890 selects native Responses for the DeepSeek Copilot route after a gateway translation failure, and PR 893 fixes a Pi judge HTTP 400 caused by reasoning effort on Copilot Responses, so both address integration failures with Copilot Responses routing.",
+   "pivot": 890,
+   "prs": [
+    890,
+    893
+   ],
+   "size": 2
+  },
+  {
+   "id": "kp-934",
+   "label": "Action Failure Repair workflow",
+   "summary": "PR 934 adds a scheduled workflow that selects a failing Actions run and proposes a repair PR, and PR 948 fixes an unpinned Alpine image in that same Action Failure Repair workflow.",
+   "pivot": 934,
+   "prs": [
+    934,
+    948
+   ],
+   "size": 2
+  },
+  {
+   "id": "kp-977",
+   "label": "Daily sampler stdin sample fixes",
+   "summary": "PR 977 fixes a sample whose root agent required input when the daily sampler supplied it on stdin, and PR 932 fixes the same stdin-versus-structured-input failure in the Dockerfile audit sample.",
+   "pivot": 977,
+   "prs": [
+    977,
+    932
+   ],
+   "size": 2
+  }
+ ],
+ "unclassified": [
+  {
+   "pr": 949,
+   "reason": "Pivot judged to share a concern with none of its 25 nearest remaining PRs"
+  },
+  {
+   "pr": 993,
+   "reason": "Left unassigned when the pivot-round budget or candidate pool ran out"
+  }
+ ],
+ "lessonsForNextRun": [
+  "Pivot peeling produced coherent groups (14 clusters, 2 unclassified) but the PR 993 was left over because free.size>=2 loop ended with one PR; handle a last single PR explicitly as expected.",
+  "Pivot-centrality picked a bot cluster first-ish; Claude-compat PRs (9) top the ranking; related bot-sample PRs split between kp-945 and kp-1054 families by the model's local view.",
+  "Candidate cap of 25 may exclude true members; sequential calls are order dependent.",
+  "bash cat/heredoc denied; create a .cjs script with create then run it with node."
+ ]
+}
