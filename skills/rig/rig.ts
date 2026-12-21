@@ -1,5 +1,5 @@
 /**
- * @file skills/rig/rig.ts @last-analyzed d5f51c9 @edit-time 2026-11-29T17:43:19-05:00
+ * @file skills/rig/rig.ts @last-analyzed 757a5fe @edit-time 2026-12-10T07:33:08-08:00
  * @purpose Minimal TypeScript agent harness: typed schemas, prompt intents, addons, workflows, multi-engine runtime (Copilot SDK default), launcher CLI
  * @deps @microsoft/copilot-sdk; node:path,os,module,url,fs,fs/promises,child_process,util,async_hooks; optional ./engines/{anthropic,codex,gemini,deepseek}.ts (lazy import)
  * T:Json type null|bool|num|str|Json[]|{[k]:Json}; T:ValidationResult {ok:true}|{ok:false;error}; T:JsonSchemaObject plain JSON Schema object
@@ -22,7 +22,7 @@
  * T:WorkflowLimits {concurrency?,maxAgents?,maxWallMs?,warnAgents?}; T:WorkflowLimitError class thrown when maxAgents or maxWallMs exceeded
  * s.string/number/integer/boolean/null primitives; call as value or fn(desc); s.int alias; s.unknown unconstrained (value or fn(desc))
  * s.nonEmptyString/url/path/date string refinements; s.positiveInt/nonNegativeInt/percent numeric refinements
- * s.array(items,desc?)/s.nonEmptyArray ArraySchema; s.object(props,desc?) ObjectSchema; s.record(val,desc?)/s.nonEmptyObject RecordSchema
+ * s.array(items,desc?)/s.nonEmptyArray ArraySchema; s.object(props,desc?) ObjectSchema; s.record(val,desc?)/s.nonEmptyObject RecordSchema keyed by string
  * s.optional(inner,desc?) omits key from required; s.nullable(inner,desc?) inner|null; s.enum(...values|[values],desc?) EnumSchema; s.literal(v,desc?) single value; s.toJsonSchema(schema)
  * p`...` PromptBuilder template tag (dedents, interpolates PromptIntent|string|PromptBuilder|PromptVariable|object→JSON); p() empty builder
  * p.bash(cmd,opts?)/p.bashRaw`cmd`/p.bashEach(tpl,field,opts?) bash declarations (executed by engine, not in-process)
@@ -31,11 +31,10 @@
  * p.glob(pattern,opts?)/p.env(name,fallback?,opts?)/p.json(v)/p.inputField(f)/p.var(name,v)/p.region(lang,body) misc helpers
  * F:agent(spec) AgentFn<I,O>; invoke as fn(input,CallOptions?) returning validated output; retries up to maxTurns
  * F:configureAgent(factory) void; sets module-global AgentFactory used by every agent() call
- * F:copilotEngine(opts?) AgentFactory wrapping CopilotClient+RuntimeConnection (tcp default, server→stdio); F:copilotTcpConnection(uri,token?) validated plaintext TCP RuntimeConnection
- * F:resolveCopilotModel(model,models) provider-qualified model ID resolution; throws on ambiguous bare id; F:normalizeResponseSchema(schema) adds additionalProperties:false to objects recursively
- * F:launchRigProgram(path,opts?) imports .ts program in-process inside root workflow (no subprocess); F:runLauncherCli(argv?,opts?,io?) CLI entry; flags --server,--typecheck,--connection-fd=<fd>
- * F:defineTool(name,config) Tool with handler+parameters schema; F:analyzeResponse(resp,schema,name,turn) ResponseAnalysisResult parse+validate
- * F:defaultRepairPrompt(spec,err) string re-prompt text; F:toJsonSchema(schema) rig Schema to JsonSchemaObject
+ * F:copilotEngine(opts?) AgentFactory wrapping CopilotClient+RuntimeConnection (tcp default, server→stdio); F:copilotTcpConnection(uri,token?)
+ * F:resolveCopilotModel(model,models) provider-qualified model ID resolution; F:normalizeResponseSchema(schema) adds additionalProperties:false recursively
+ * F:launchRigProgram(path,opts?) imports .ts program in-process inside root workflow; F:runLauncherCli(argv?,opts?,io?) flags --server,--typecheck,--connection-fd=<fd>
+ * F:defineTool(name,config); F:analyzeResponse(resp,schema,name,turn) parse+validate; F:defaultRepairPrompt(spec,err) re-prompt text; F:toJsonSchema(schema)
  * F:debug(category) lazy JSONL stderr logger gated by RIG_DEBUG patterns (globs, -prefix excludes)
  * F:workflow(spec)/runWorkflow(wf,opts?)/currentWorkflow()/phase(name)/log(msg) workflow API via AsyncLocalStorage
  * F:parallel(thunks)/pipeline(items,...stages)/until(opts,step) concurrency and loop helpers; failed thunks yield null except WorkflowLimitError
