@@ -1,0 +1,190 @@
+{
+ "repository": "githubnext/rig",
+ "window": {
+  "start": "2026-11-22T09:02:04.649Z",
+  "end": "2026-12-22T09:02:04.649Z"
+ },
+ "runId": "51016962849",
+ "runAttempt": "1",
+ "runUrl": "https://github.com/githubnext/rig/actions/runs/51016962849",
+ "strategy": "markov-cluster-mcl-flow-simulation",
+ "strategyDescription": "TypeScript builds sublinear TF-IDF cosine similarity (title x2 + 500-char cleaned body), a symmetric 5-NN graph with self loops, then runs Markov Cluster (MCL): alternating matrix expansion (squaring) and inflation (power 1.8, prune <1e-5) until convergence (13 iterations). Each PR joins the attractor row with the largest column mass; singleton basins are unclassified; a model call per cluster only names and summarizes it (10 calls).",
+ "nearestPriorStrategy": "affinity-propagation-exemplar-message-passing (50015897394-1) and hdbscan-mutual-reachability-stability-selection (50262072137-1)",
+ "noveltyRationale": "Prior graph/density methods pick exemplars, hierarchy cuts, or modularity communities. MCL simulates random-walk flow: expansion/inflation iterates a dense stochastic matrix to attractor basins, with no k, preference, linkage, or exemplar selection; cluster count emerges from the inflation parameter and graph topology.",
+ "historyConsulted": [
+  "strategy/finalStatus of all 35 records via grep",
+  "full read: 50765442196-1 (most recent, kwik-pivot)",
+  "strategyDescription and lessons of 50262072137, 50468297201, 50015897394, 49759183937",
+  "Not read in full: other recent and older sources (deviation)"
+ ],
+ "attempts": [
+  {
+   "attempt": 1,
+   "file": "/tmp/gh-aw/agent/pr-mcl.ts",
+   "source": "import { agent, s, workflow } from \"rig\";\nimport { readFileSync } from \"node:fs\";\n\ntype Pr = { number: number; title: string; body?: string };\n\n// Agent role: name one cluster of merged PRs from its member titles.\nconst namer = agent({\n  name: \"namer\",\n  model: \"small\",\n  input: s.object({ members: s.string }),\n  output: s.object({ label: s.string, summary: s.string }),\n  instructions:\n    \"Given merged PR lines 'number | title | excerpt' that a graph algorithm grouped together, return a short thematic label (max 6 words) and a one-sentence summary grounded only in these PRs.\",\n});\n\nconst STOP = new Set(\"the a an and or of to in for on with from by is are was be this that it as at we not no into via use used using add added adds update updates pr generated https github com run runs summary all can will when also more only has have its our their these those than then\".split(\" \"));\n\nconst clean = (p: Pr): string =>\n  (p.body ?? \"\").replace(/<!--[\\s\\S]*?-->/g, \" \").replace(/https?:\\/\\/\\S+/g, \" \").replace(/[0-9a-f]{7,40}/g, \" \").replace(/\\s+/g, \" \").trim();\n\n// Workflow role: Markov Cluster (MCL) random-walk flow simulation on a kNN similarity graph; a model only names the resulting clusters.\nexport default workflow({\n  meta: {\n    name: \"mcl-flow-clustering\",\n    description: \"Expansion/inflation of a random-walk matrix over a mutual-ish kNN TF-IDF graph; attractor basins become clusters\",\n    phases: [\"Graph\", \"Flow\", \"Name\", \"Validate\"],\n  },\n  body: async ({ call, phase }) => {\n    const started = Date.now();\n    const corpus = JSON.parse(readFileSync(\"/tmp/gh-aw/agent/merged-prs.json\", \"utf8\"));\n    const prs: Pr[] = [...corpus.prs].sort((a: Pr, b: Pr) => a.number - b.number);\n    const n = prs.length;\n    const byNum = new Map(prs.map((p) => [p.number, p]));\n    if (n < 4 || byNum.size !== n) throw new Error(\"bad corpus\");\n\n    phase(\"Graph\");\n    const docs = prs.map((p) =>\n      `${p.title} ${p.title} ${clean(p).slice(0, 500)}`.toLowerCase().split(/[^a-z0-9]+/).filter((t) => t.length > 2 && !STOP.has(t)));\n    const df = new Map<string, number>();\n    docs.forEach((d) => new Set(d).forEach((t) => df.set(t, (df.get(t) ?? 0) + 1)));\n    const vecs = docs.map((d) => {\n      const tf = new Map<string, number>();\n      d.forEach((t) => tf.set(t, (tf.get(t) ?? 0) + 1));\n      const v = new Map<string, number>();\n      let norm = 0;\n      tf.forEach((c, t) => {\n        const f = df.get(t) ?? 0;\n        if (f < 2 || f > n * 0.4) return;\n        const w = (1 + Math.log(c)) * Math.log(n / f);\n        v.set(t, w);\n        norm += w * w;\n      });\n      norm = Math.sqrt(norm) || 1;\n      v.forEach((w, t) => v.set(t, w / norm));\n      return v;\n    });\n    const cos = (i: number, j: number): number => {\n      let sum = 0;\n      vecs[i].forEach((w, t) => {\n        const o = vecs[j].get(t);\n        if (o) sum += w * o;\n      });\n      return sum;\n    };\n    const K = 5;\n    const A = Array.from({ length: n }, () => new Array<number>(n).fill(0));\n    for (let i = 0; i < n; i++) {\n      const top = prs.map((_, j) => ({ j, c: cos(i, j) })).filter((x) => x.j !== i && x.c > 0.02).sort((a, b) => b.c - a.c).slice(0, K);\n      for (const x of top) { A[i][x.j] = x.c; A[x.j][i] = Math.max(A[x.j][i], x.c); }\n      A[i][i] = 1;\n    }\n\n    phase(\"Flow\");\n    const normCols = (M: number[][]): void => {\n      for (let j = 0; j < n; j++) {\n        let sum = 0;\n        for (let i = 0; i < n; i++) sum += M[i][j];\n        for (let i = 0; i < n; i++) M[i][j] = sum > 0 ? M[i][j] / sum : 0;\n      }\n    };\n    let M = A.map((r) => [...r]);\n    normCols(M);\n    let iterations = 0;\n    for (; iterations < 80; iterations++) {\n      if (Date.now() - started > 10 * 60_000) throw new Error(\"time budget exceeded\");\n      const E = Array.from({ length: n }, () => new Array<number>(n).fill(0));\n      for (let i = 0; i < n; i++) for (let k = 0; k < n; k++) {\n        const a = M[i][k];\n        if (a === 0) continue;\n        for (let j = 0; j < n; j++) E[i][j] += a * M[k][j];\n      }\n      let delta = 0;\n      for (let i = 0; i < n; i++) for (let j = 0; j < n; j++) {\n        const v = Math.pow(E[i][j], 1.8);\n        E[i][j] = v < 1e-5 ? 0 : v;\n      }\n      normCols(E);\n      for (let i = 0; i < n; i++) for (let j = 0; j < n; j++) delta = Math.max(delta, Math.abs(E[i][j] - M[i][j]));\n      M = E;\n      if (delta < 1e-6) break;\n    }\n    const basin = new Map<number, number[]>();\n    for (let j = 0; j < n; j++) {\n      let best = 0;\n      for (let i = 1; i < n; i++) if (M[i][j] > M[best][j]) best = i;\n      if (M[best][j] <= 0) continue;\n      basin.set(best, [...(basin.get(best) ?? []), prs[j].number]);\n    }\n    const groups = [...basin.values()].filter((g) => g.length >= 2);\n    const unclassified: { pr: number; reason: string }[] = [];\n    const grouped = new Set(groups.flat());\n    for (const p of prs) if (!grouped.has(p.number)) unclassified.push({ pr: p.number, reason: \"Random-walk flow converged to a singleton attractor basin\" });\n\n    phase(\"Name\");\n    if (groups.length > 38) throw new Error(\"too many clusters for call budget\");\n    const line = (num: number): string => {\n      const p = byNum.get(num)!;\n      return `${num} | ${p.title.slice(0, 120)} | ${clean(p).slice(0, 120)}`;\n    };\n    const clusters: { id: string; label: string; summary: string; prs: number[]; size: number }[] = [];\n    for (let b = 0; b < groups.length; b += 3) {\n      const batch = groups.slice(b, b + 3);\n      const rs = await Promise.all(batch.map((g, k) =>\n        call(namer, { members: g.slice(0, 20).map(line).join(\"\\n\") }, { label: `name-${b + k}` })));\n      rs.forEach((r, k) => {\n        if (!r || !r.label?.trim() || !r.summary?.trim()) throw new Error(\"bad namer response\");\n        const members = [...batch[k]].sort((x, y) => x - y);\n        clusters.push({ id: `mcl-${members[0]}`, label: r.label.trim(), summary: r.summary.trim(), prs: members, size: members.length });\n      });\n    }\n    clusters.sort((x, y) => y.size - x.size || x.id.localeCompare(y.id));\n\n    phase(\"Validate\");\n    const seen = new Set<number>();\n    for (const x of [...clusters.flatMap((c) => c.prs), ...unclassified.map((u) => u.pr)]) {\n      if (!byNum.has(x) || seen.has(x)) throw new Error(`invalid or duplicate PR ${x}`);\n      seen.add(x);\n    }\n    if (seen.size !== n) throw new Error(\"incomplete coverage\");\n    if (new Set(clusters.map((c) => c.id)).size !== clusters.length) throw new Error(\"duplicate cluster id\");\n\n    return {\n      repository: corpus.repository,\n      window: corpus.window,\n      strategy: \"Markov Cluster (MCL) random-walk flow simulation: expansion and inflation (r=1.8) over a symmetric 5-NN TF-IDF graph; attractor basins are clusters; a model only names them\",\n      totalPrs: n,\n      iterations,\n      modelCalls: groups.length,\n      clusters,\n      topThree: clusters.slice(0, 3).map((c) => c.id),\n      unclassified,\n    };\n  },\n});\n",
+   "sha256": "0ed89a5b308d17701e1cc02305905b5600522de0c962cb15daced88cfc1ba445",
+   "lint": "passed",
+   "typecheck": "passed",
+   "execution": "succeeded via run_rig, 10 model calls",
+   "errors": []
+  }
+ ],
+ "finalStatus": "success",
+ "validation": "Independent node check: all PRs covered exactly once, known numbers, sizes match unique counts, ranking size desc/id asc, unique ids, window matches corpus.",
+ "totalPrs": 45,
+ "clusters": [
+  {
+   "id": "mcl-927",
+   "label": "Claude dynamic-workflow compatibility docs",
+   "summary": "These PRs close documentation gaps in mapping Claude dynamic workflows to Rig, covering model selection, injected globals (budget, log, phase, args), default agent model behavior, the conversion guide's \"Where to start\" table, and cross-links and lookup tables in dynamic-workflows.md.",
+   "prs": [
+    927,
+    955,
+    965,
+    973,
+    981,
+    990,
+    1012,
+    1054,
+    1064
+   ],
+   "size": 9
+  },
+  {
+   "id": "mcl-926",
+   "label": "Rig sample additions and catalog refreshes",
+   "summary": "These merged PRs each add a batch of 3 to 6 new sample files to `skills/rig/samples/` and refresh the sample catalog, which grew from 703 to 724 entries across the PRs that report counts.",
+   "prs": [
+    926,
+    945,
+    954,
+    964,
+    1014
+   ],
+   "size": 5
+  },
+  {
+   "id": "mcl-906",
+   "label": "rig.ts file-summary header refreshes",
+   "summary": "These PRs (#906, #961, #998, #1095) are automated comment-only updates that refresh the agent-optimized file-summary header at the top of skills/rig/rig.ts, each moving it from one commit hash to the next.",
+   "prs": [
+    906,
+    961,
+    998,
+    1095
+   ],
+   "size": 4
+  },
+  {
+   "id": "mcl-935",
+   "label": "Action failure repair CI fixes",
+   "summary": "These PRs fix CI and workflow failures: lint arrow-param parenthesization, a model name in live integration samples, an unpinned Alpine image in the repair workflow, and a raised timeout for the markdown sample typecheck test.",
+   "prs": [
+    935,
+    938,
+    948,
+    978
+   ],
+   "size": 4
+  },
+  {
+   "id": "mcl-1057",
+   "label": "Rig Cracktro talk deck",
+   "summary": "These PRs create and iteratively improve the Cracktro-based Rig talk deck, adding it, upgrading Cracktro versions, and refining its storytelling, chart representations, and ranking of workflow content.",
+   "prs": [
+    1057,
+    1070,
+    1111
+   ],
+   "size": 3
+  },
+  {
+   "id": "mcl-915",
+   "label": "Integration fixture and model fixes",
+   "summary": "These PRs fix provider integration reliability: pinning the Pi integration to a known-good Copilot model, accepting router-selected models in its results, and correcting the Codex fixture's temporary-directory permissions.",
+   "prs": [
+    915,
+    940,
+    950
+   ],
+   "size": 3
+  },
+  {
+   "id": "mcl-916",
+   "label": "Fix Rig runner in workflows",
+   "summary": "These PRs fix failures in Rig-based GitHub workflows: the Copilot SDK driver's tool definitions, the bounded Rig runner exposed to Monthly PR Clusters, and the staged Rig skill's Copilot SDK dependency resolution.",
+   "prs": [
+    916,
+    923,
+    947
+   ],
+   "size": 3
+  },
+  {
+   "id": "mcl-917",
+   "label": "Decomposition benchmark reliability fixes",
+   "summary": "These PRs fix the daily decomposition benchmark, which ended without a comparison or terminal safe output: a null task selection and missing dependencies (917), an empty agent response (924), and unclear subprocess requirements (946).",
+   "prs": [
+    917,
+    924,
+    946
+   ],
+   "size": 3
+  },
+  {
+   "id": "mcl-932",
+   "label": "Fix samples for stdin daily sampler",
+   "summary": "Both PRs fix samples (the Dockerfile audit and the fixture generator) that required structured input, so the daily sampler can now run them as stdin programs.",
+   "prs": [
+    932,
+    977
+   ],
+   "size": 2
+  },
+  {
+   "id": "mcl-949",
+   "label": "Schema and structured-output guidance",
+   "summary": "PR 949 improves guidance on constrained schema helpers, safely composing `p.bash` commands, and typing, while PR 993 aligns native structured-output support and engine capability guidance with current Copilot, Codex, and Anthropic documentation.",
+   "prs": [
+    949,
+    993
+   ],
+   "size": 2
+  }
+ ],
+ "unclassified": [
+  {
+   "pr": 905,
+   "reason": "Random-walk flow converged to a singleton attractor basin"
+  },
+  {
+   "pr": 910,
+   "reason": "Random-walk flow converged to a singleton attractor basin"
+  },
+  {
+   "pr": 914,
+   "reason": "Random-walk flow converged to a singleton attractor basin"
+  },
+  {
+   "pr": 931,
+   "reason": "Random-walk flow converged to a singleton attractor basin"
+  },
+  {
+   "pr": 933,
+   "reason": "Random-walk flow converged to a singleton attractor basin"
+  },
+  {
+   "pr": 934,
+   "reason": "Random-walk flow converged to a singleton attractor basin"
+  },
+  {
+   "pr": 941,
+   "reason": "Random-walk flow converged to a singleton attractor basin"
+  }
+ ],
+ "lessonsForNextRun": [
+  "MCL (r=1.8, 5-NN) gave 10 clusters, 7 unclassified singletons (905, 910, 914, 931, 933, 934, 941); bot families stayed intact (9 claude-compat, 5 samples, 4 headers).",
+  "Singleton basins are many (15%); lower inflation or larger K may absorb them; PR 905 (SDK migration) and 914 had no neighbors.",
+  "Bash heredocs and some commands are denied; use create tool for .cjs helpers. No measured comparison with other strategies was made."
+ ]
+}
