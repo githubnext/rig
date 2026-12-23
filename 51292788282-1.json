@@ -1,0 +1,170 @@
+{
+ "repository": "githubnext/rig",
+ "window": {
+  "start": "2026-11-23T09:02:26.461Z",
+  "end": "2026-12-23T09:02:26.461Z"
+ },
+ "runId": "51292788282",
+ "runAttempt": "1",
+ "runUrl": "https://github.com/githubnext/rig/actions/runs/51292788282",
+ "strategy": "simhash-balanced-bit-trie",
+ "strategyDescription": "TypeScript builds title-x2 + 400-char cleaned-body unigram+bigram tokens, weights by sublinear TF-IDF, and projects each PR to a 64-bit SimHash signature (salted token hashes as random hyperplanes). No pairwise similarity is computed. The largest leaf is repeatedly split on the signature bit with the most balanced split (min side >= 3), building a binary trie until 10 leaves; leaves with 2+ PRs are clusters, singletons unclassified. A model only names/summarizes each leaf (10 calls, 3 concurrent).",
+ "nearestPriorStrategy": "divisive-recursive-bisection (45771811713-1) and normalized-compression-distance-dendrogram-gap-cut (49090277814-1); also MCL / TF-IDF graph methods",
+ "noveltyRationale": "Prior methods use explicit similarity matrices, graphs, or model-led bisection. This uses locality-sensitive random-projection bit signatures and a data-independent greedy balanced-bit decision tree: partitioning is by individual hash bits, with no distances, centroids, graphs or model judgments.",
+ "historyConsulted": [
+  "strategy/finalStatus of all 36 records via grep",
+  "full read: 51016962849-1 (MCL)",
+  "strategyDescription and lessons of 50765442196, 50604977232, 50468297201, 50262072137, 50015897394",
+  "source of the five most recent read partially; pr-som.ts in agent dir viewed",
+  "Not read in full: sources of 49759183937 and older (deviation)"
+ ],
+ "attempts": [
+  {
+   "attempt": 1,
+   "file": "/tmp/gh-aw/agent/pr-simhash-trie.ts",
+   "source": "import { agent, s, workflow } from \"rig\";\nimport { readFileSync } from \"node:fs\";\n\ntype Pr = { number: number; title: string; body?: string };\n\n// Agent role: name one bucket of merged PRs from its member titles.\nconst namer = agent({\n  name: \"namer\",\n  model: \"small\",\n  input: s.object({ members: s.string }),\n  output: s.object({ label: s.string, summary: s.string }),\n  instructions:\n    \"Given merged PR lines 'number | title | excerpt' that a hashing procedure grouped together, return a short thematic label (max 6 words) and a one-sentence summary grounded only in these PRs.\",\n});\n\nconst STOP = new Set(\"the a an and or of to in for on with from by is are was be this that it as at we not no into via use used using add added adds update updates pr generated https github com run runs summary all can will when also more only has have its our their these those than then\".split(\" \"));\n\nconst clean = (p: Pr): string =>\n  (p.body ?? \"\").replace(/<!--[\\s\\S]*?-->/g, \" \").replace(/https?:\\/\\/\\S+/g, \" \").replace(/[0-9a-f]{7,40}/g, \" \").replace(/\\s+/g, \" \").trim();\n\n// FNV-1a style 32-bit hash with a salt, used as a per-token random projection direction.\nconst h32 = (str: string, salt: number): number => {\n  let h = (2166136261 ^ salt) >>> 0;\n  for (let i = 0; i < str.length; i++) h = Math.imul(h ^ str.charCodeAt(i), 16777619) >>> 0;\n  h ^= h >>> 15;\n  h = Math.imul(h, 2246822519) >>> 0;\n  h ^= h >>> 13;\n  return h >>> 0;\n};\n\n// Workflow role: SimHash random-hyperplane signatures, split greedily by the most balanced bit into a binary trie; leaves are clusters and a model only names them.\nexport default workflow({\n  meta: {\n    name: \"simhash-balanced-bit-trie\",\n    description: \"Weighted SimHash bit signatures recursively partitioned by balanced bit splits; no pairwise similarity matrix\",\n    phases: [\"Hash\", \"Split\", \"Name\", \"Validate\"],\n  },\n  body: async ({ call, phase }) => {\n    const corpus = JSON.parse(readFileSync(\"/tmp/gh-aw/agent/merged-prs.json\", \"utf8\"));\n    const prs: Pr[] = [...corpus.prs].sort((a: Pr, b: Pr) => a.number - b.number);\n    const n = prs.length;\n    const byNum = new Map(prs.map((p) => [p.number, p]));\n    if (n < 4 || byNum.size !== n) throw new Error(\"bad corpus\");\n\n    phase(\"Hash\");\n    const docs = prs.map((p) => {\n      const t = `${p.title} ${p.title} ${clean(p).slice(0, 400)}`.toLowerCase().split(/[^a-z0-9]+/).filter((x) => x.length > 2 && !STOP.has(x));\n      return [...t, ...t.slice(1).map((x, i) => `${t[i]}_${x}`)];\n    });\n    const df = new Map<string, number>();\n    docs.forEach((d) => new Set(d).forEach((t) => df.set(t, (df.get(t) ?? 0) + 1)));\n    const BITS = 64;\n    const sig = docs.map((d) => {\n      const acc = new Array<number>(BITS).fill(0);\n      const tf = new Map<string, number>();\n      d.forEach((t) => tf.set(t, (tf.get(t) ?? 0) + 1));\n      tf.forEach((c, t) => {\n        const f = df.get(t) ?? 0;\n        if (f < 2 || f > n * 0.4) return;\n        const w = (1 + Math.log(c)) * Math.log(n / f);\n        const lo = h32(t, 1), hi = h32(t, 2);\n        for (let b = 0; b < BITS; b++) {\n          const bit = b < 32 ? (lo >>> b) & 1 : (hi >>> (b - 32)) & 1;\n          acc[b] += bit ? w : -w;\n        }\n      });\n      return acc.map((v) => (v > 0 ? 1 : 0));\n    });\n\n    phase(\"Split\");\n    const MIN = 3, TARGET = 10;\n    let leaves: number[][] = [Array.from({ length: n }, (_, i) => i)];\n    const dead: number[][] = [];\n    while (leaves.length + dead.length < TARGET) {\n      leaves.sort((a, b) => b.length - a.length);\n      const leaf = leaves.shift();\n      if (!leaf) break;\n      let bestBit = -1, bestMin = 0;\n      for (let b = 0; b < BITS; b++) {\n        const ones = leaf.filter((i) => sig[i][b] === 1).length;\n        const m = Math.min(ones, leaf.length - ones);\n        if (m > bestMin) { bestMin = m; bestBit = b; }\n      }\n      if (bestBit < 0 || bestMin < MIN) { dead.push(leaf); continue; }\n      leaves.push(leaf.filter((i) => sig[i][bestBit] === 1), leaf.filter((i) => sig[i][bestBit] === 0));\n    }\n    const groups = [...leaves, ...dead].filter((g) => g.length >= 2);\n    const unclassified: { pr: number; reason: string }[] = [];\n    const grouped = new Set(groups.flat());\n    prs.forEach((p, i) => {\n      if (!grouped.has(i)) unclassified.push({ pr: p.number, reason: \"Alone in its SimHash trie leaf\" });\n    });\n\n    phase(\"Name\");\n    if (groups.length > 38) throw new Error(\"too many groups for call budget\");\n    const line = (i: number): string => `${prs[i].number} | ${prs[i].title.slice(0, 120)} | ${clean(prs[i]).slice(0, 120)}`;\n    const clusters: { id: string; label: string; summary: string; prs: number[]; size: number }[] = [];\n    for (let b = 0; b < groups.length; b += 3) {\n      const batch = groups.slice(b, b + 3);\n      const rs = await Promise.all(batch.map((g, k) => call(namer, { members: g.slice(0, 20).map(line).join(\"\\n\") }, { label: `name-${b + k}` })));\n      rs.forEach((r, k) => {\n        if (!r || !r.label?.trim() || !r.summary?.trim()) throw new Error(\"bad namer response\");\n        const members = batch[k].map((i) => prs[i].number).sort((x, y) => x - y);\n        clusters.push({ id: `sh-${members[0]}`, label: r.label.trim(), summary: r.summary.trim(), prs: members, size: members.length });\n      });\n    }\n    clusters.sort((x, y) => y.size - x.size || x.id.localeCompare(y.id));\n\n    phase(\"Validate\");\n    const seen = new Set<number>();\n    for (const x of [...clusters.flatMap((c) => c.prs), ...unclassified.map((u) => u.pr)]) {\n      if (!byNum.has(x) || seen.has(x)) throw new Error(`invalid or duplicate PR ${x}`);\n      seen.add(x);\n    }\n    if (seen.size !== n) throw new Error(\"incomplete coverage\");\n    if (new Set(clusters.map((c) => c.id)).size !== clusters.length) throw new Error(\"duplicate cluster id\");\n\n    return {\n      repository: corpus.repository,\n      window: corpus.window,\n      strategy: \"64-bit TF-IDF-weighted SimHash signatures of unigram+bigram tokens; the largest leaf is repeatedly split on the most balanced signature bit (min side >= 3) into a binary trie until 10 leaves or no valid split; leaves are clusters; a model only names them\",\n      totalPrs: n,\n      modelCalls: groups.length,\n      clusters,\n      topThree: clusters.slice(0, 3).map((c) => c.id),\n      unclassified,\n    };\n  },\n});\n",
+   "sha256": "ab8538feddbf20323d9522f2beda068d3dedd4b95886c8d63d76126d372b65a6",
+   "lint": "passed",
+   "typecheck": "passed",
+   "execution": "succeeded via run_rig, 10 model calls",
+   "errors": []
+  }
+ ],
+ "finalStatus": "success",
+ "validation": "Independent node check: all 45 PRs covered exactly once, known numbers, sizes match unique counts, ranking size desc/id asc, unique ids, window matches corpus.",
+ "totalPrs": 45,
+ "clusters": [
+  {
+   "id": "sh-914",
+   "label": "Rig workflow and sample maintenance",
+   "summary": "These PRs maintain Rig's automation and content: they fix the task-generator and Monthly PR Clusters workflows, make the Dockerfile audit sample runnable by the daily sampler, add samples, refresh the rig.ts header, and upgrade Cracktro.",
+   "prs": [
+    914,
+    923,
+    932,
+    945,
+    961,
+    1111
+   ],
+   "size": 6
+  },
+  {
+   "id": "sh-915",
+   "label": "Rig integration and compatibility fixes",
+   "summary": "These PRs fix and refine Rig's integrations and tooling: pinning the Pi integration's Copilot model, repairing Copilot SDK driver tool definitions, fixing stdin execution of the fixture generator sample, improving Claude dynamic-workflow compatibility docs, and refreshing the rig.ts header.",
+   "prs": [
+    915,
+    916,
+    955,
+    977,
+    998,
+    1064
+   ],
+   "size": 6
+  },
+  {
+   "id": "sh-933",
+   "label": "Rig CI, workflows, and samples upkeep",
+   "summary": "These PRs maintain Rig's automation and showcase material: they fix retired-model and dependency/pinning failures in samples and agentic workflows, add a scheduled Actions repair workflow, add new rig samples, and add a talk deck describing Rig and its workflows.",
+   "prs": [
+    933,
+    934,
+    947,
+    948,
+    1014,
+    1057
+   ],
+   "size": 6
+  },
+  {
+   "id": "sh-905",
+   "label": "Rig runtime, engine, and benchmark reliability",
+   "summary": "These PRs update Rig's SDK, engine, and model integrations (Copilot SDK v2 migration, claude-sonnet-5.5 in live samples, native structured-output guidance) and harden the daily decomposition benchmark against runs that end with no terminal safe output.",
+   "prs": [
+    905,
+    924,
+    938,
+    946,
+    993
+   ],
+   "size": 5
+  },
+  {
+   "id": "sh-906",
+   "label": "rig.ts maintenance and CI fixes",
+   "summary": "These PRs cover upkeep of the rig repo: two automated refreshes of the rig.ts file-summary header, plus fixes for CI and integration failures (missing Copilot credentials, a lint error in resolveCopilotModel, and Codex fixture temp-directory permissions).",
+   "prs": [
+    906,
+    910,
+    935,
+    950,
+    1095
+   ],
+   "size": 5
+  },
+  {
+   "id": "sh-926",
+   "label": "Rig samples and guidance improvements",
+   "summary": "Most of these PRs (926, 954, 964) add new Rig sample files and refresh the sample catalog, while 949 improves schema and workflow guidance and 1070 upgrades Cracktro and the Rig deck's storytelling.",
+   "prs": [
+    926,
+    949,
+    954,
+    964,
+    1070
+   ],
+   "size": 5
+  },
+  {
+   "id": "sh-917",
+   "label": "CI and benchmark workflow fixes",
+   "summary": "These PRs repair automation and workflow reliability: handling a null task selection and missing dependencies in the decomposition benchmark, raising a timeout for a failing markdown sample typecheck test in CI, and improving Claude dynamic-workflow compatibility by handling injected globals such as budget, log and phase.",
+   "prs": [
+    917,
+    978,
+    981
+   ],
+   "size": 3
+  },
+  {
+   "id": "sh-927",
+   "label": "Claude and Pi integration compatibility fixes",
+   "summary": "These PRs improve compatibility with external runtimes: two address gaps in Claude dynamic-workflow support for rig samples (#927, #1012), and one makes the Pi integration accept router-selected models instead of requiring gpt-5.3-codex (#940).",
+   "prs": [
+    927,
+    940,
+    1012
+   ],
+   "size": 3
+  },
+  {
+   "id": "sh-931",
+   "label": "Release and Claude workflow compatibility fixes",
+   "summary": "These PRs fix a release preflight failure caused by an unread launcher pipe (ECONNRESET in a launcher test) and improve Claude dynamic-workflow compatibility for rig, including gaps in the claude-workflow-conversion.md Where to start table.",
+   "prs": [
+    931,
+    941,
+    973
+   ],
+   "size": 3
+  },
+  {
+   "id": "sh-965",
+   "label": "Claude dynamic-workflow compatibility improvements",
+   "summary": "Three PRs titled [rig-claude] Improve Claude dynamic-workflow compatibility for rig each address a compatibility gap between Claude dynamic workflows and rig. They touch the workflow docs (claude-workflow-conversion.md, dynamic-workflows.md), sample 411, and Claude's injected args global.",
+   "prs": [
+    965,
+    990,
+    1054
+   ],
+   "size": 3
+  }
+ ],
+ "unclassified": [],
+ "lessonsForNextRun": [
+  "SimHash trie forced 10 leaves via balanced bit splits: the three bot families (rig-claude 9, rig-tasks 6, rig-header 4) were fragmented across leaves because bit splits ignore semantic coherence; top clusters (6,6,6) are mixed CI/samples/maintenance buckets.",
+  "Zero unclassified because splits require min side >= 3 and singleton leaves never appeared.",
+  "Hash bits are noise-prone at n=45; combine with a refinement or more bits/merge step.",
+  "Bash is restricted: use create tool for .cjs helpers; heredocs and node -e are denied. No measured comparison with other strategies was made."
+ ]
+}
