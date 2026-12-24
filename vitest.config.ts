@@ -16,6 +16,7 @@ export default defineConfig({
       { find: /^rig\/globals$/, replacement: resolve(import.meta.dirname, "skills/rig/globals.ts") },
       { find: /^rig\/launch-tool$/, replacement: resolve(import.meta.dirname, "skills/rig/launch-tool.ts") },
       { find: /^rig\/engines\/anthropic$/, replacement: resolve(import.meta.dirname, "skills/rig/engines/anthropic.ts") },
+      { find: /^rig\/engines\/antigravity$/, replacement: resolve(import.meta.dirname, "skills/rig/engines/antigravity.ts") },
       { find: /^rig\/engines\/codex$/, replacement: resolve(import.meta.dirname, "skills/rig/engines/codex.ts") },
       { find: /^rig\/engines\/deepseek$/, replacement: resolve(import.meta.dirname, "skills/rig/engines/deepseek.ts") },
       { find: /^rig\/engines\/gemini$/, replacement: resolve(import.meta.dirname, "skills/rig/engines/gemini.ts") },

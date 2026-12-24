@@ -15,6 +15,7 @@
     "./globals": "./globals.ts",
     "./launch-tool": "./launch-tool.ts",
     "./engines/anthropic": "./engines/anthropic.ts",
+    "./engines/antigravity": "./engines/antigravity.ts",
     "./engines/codex": "./engines/codex.ts",
     "./engines/deepseek": "./engines/deepseek.ts",
     "./engines/gemini": "./engines/gemini.ts",

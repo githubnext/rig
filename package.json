@@ -8,6 +8,7 @@
     "./globals": "./skills/rig/globals.ts",
     "./launch-tool": "./skills/rig/launch-tool.ts",
     "./engines/anthropic": "./skills/rig/engines/anthropic.ts",
+    "./engines/antigravity": "./skills/rig/engines/antigravity.ts",
     "./engines/codex": "./skills/rig/engines/codex.ts",
     "./engines/deepseek": "./skills/rig/engines/deepseek.ts",
     "./engines/gemini": "./skills/rig/engines/gemini.ts",

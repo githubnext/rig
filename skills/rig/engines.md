@@ -27,18 +27,15 @@ Register an `AgentFactory` with `configureAgent(factory)`. It receives the resol
 ```ts
 import { configureAgent, copilotEngine } from "rig";
 import { anthropicEngine } from "rig/engines/anthropic";
+import { antigravityEngine } from "rig/engines/antigravity";
 import { codexEngine } from "rig/engines/codex";
 import { deepseekEngine } from "rig/engines/deepseek";
 import { geminiEngine } from "rig/engines/gemini";
 import { piEngine } from "rig/engines/pi";
 
-configureAgent(copilotEngine());
-// Alternatives:
-configureAgent(piEngine({ provider: "anthropic" }));
-configureAgent(anthropicEngine());
-configureAgent(codexEngine());
-configureAgent(deepseekEngine());
-configureAgent(geminiEngine());
+// Choose one factory:
+configureAgent(antigravityEngine());
+// Or: configureAgent(piEngine({ provider: "anthropic" }));
 ```
 
 Without `configureAgent(...)`, selection follows this precedence:
@@ -46,7 +43,7 @@ Without `configureAgent(...)`, selection follows this precedence:
 | Setting | Engine |
 |---|---|
 | `COPILOT_SDK_URI` | Copilot |
-| `RIG_ENGINE` set to `copilot`, `anthropic`, `codex`, `deepseek`, or `gemini` | Explicit engine |
+| `RIG_ENGINE` set to `copilot`, `anthropic`, `antigravity` (or `agy`), `codex`, `deepseek`, or `gemini` | Explicit engine |
 | `ANTHROPIC_API_KEY` | Anthropic |
 | `OPENAI_API_KEY` | Codex |
 | `GEMINI_API_KEY` or `GOOGLE_API_KEY` | Gemini |
@@ -62,36 +59,34 @@ Auto-selection chooses an engine, not a model. Use a provider-supported model ID
 |---|---|---|
 | Copilot | Coding agents and GitHub Agentic Workflows | Runtime tools, Rig handlers, delegated Rig agents |
 | Anthropic | Direct Claude API | SDK beta tool runner executes Rig handlers |
+| Antigravity | Headless `agy` CLI | Runtime tools; no Rig handlers |
 | Codex | OpenAI coding-agent CLI | Runtime tools; no Rig handlers |
 | DeepSeek | Harness SDK with configurable profiles | Profile-provided runtime tools; no Rig handlers |
 | Gemini | Headless Gemini CLI | Runtime tools; no Rig handlers |
 | Pi | Multi-provider agent loops | Pi agent core executes Rig handlers |
 
-Rig `agents` are Rig tools, so Codex, DeepSeek, and Gemini also reject delegated Rig agents.
+Rig `agents` are Rig tools, so Antigravity, Codex, DeepSeek, and Gemini also reject delegated Rig agents.
 Use TypeScript workflows to coordinate separate calls on those engines.
 Anthropic and Pi need supplied handlers for shell/file operations: `p.*` intents
 alone do not provide executable tools.
 
 ### Structured-output support
 
-Reviewed against official SDK/CLI docs on 2026-11-29.
-Native support is an adapter capability, not just a model capability:
+Native support depends on the adapter, not just the model:
 
 | Engine | Native request | Limits and fallback |
 |---|---|---|
 | Copilot | Per-send `responseSchema` (preview) | Requires runtime response-format and originating-message correlation support; provider restrictions apply. |
 | Anthropic | `output_config.format` via stable `jsonSchemaOutputFormat` | Compatible object roots only; see schema limits below. |
+| Antigravity | Per-turn `--json-schema` | Rig validates the serialized `response` from the JSON envelope. |
 | Codex | Per-turn `outputSchema` | SDK forwards the schema to its CLI; provider restrictions apply. |
 | DeepSeek Harness | None in SDK run options | Direct DeepSeek API JSON modes are not Harness SDK options. |
 | Gemini CLI | None in headless flags | `--output-format json` is a response envelope, not schema enforcement; Gemini API schema support is not exposed. |
 | Pi | None in `streamSimple` | Typed tool arguments and output extensions are not native final-response schemas. |
 
-Rig always validates the original output schema, even with native enforcement,
-and `repair()` can recover parsing or validation failures. Engines without native
-support use prompt schemas and Rig validation/repair. Native request errors
-propagate; adapters do not retry by silently disabling enforcement. Schemas are
-supplied for each ask, including repair turns, not stored as session defaults.
-Direct text-generation APIs are not substitutes for these agentic tool loops.
+Rig supplies the schema on every turn, including `repair()` retries for parse
+or validation failures. Rig always validates the original schema. Engines without
+native support use prompt schemas; native request errors propagate.
 
 ## Adapter configuration
 
@@ -99,15 +94,17 @@ Direct text-generation APIs are not substitutes for these agentic tool loops.
 - Read [Image generation](./image-generation.md) for `generateImages()` and engine support.
 - `piEngine({ provider, models? })` uses `@earendil-works/pi-agent-core` and requires a provider for model lookup.
 - `anthropicEngine(options)` uses `@anthropic-ai/sdk` and accepts `maxTokens` and `maxIterations`. System messages may be strings or Anthropic text-block arrays.
+- `antigravityEngine(options)` accepts `command` (default `agy`), `cwd`, extra CLI `args`, and `env` overrides merged into the process environment.
 - `codexEngine(options)` uses `@openai/codex-sdk`, accepts thread options under `thread`, preserves its thread across repair turns, and maps Rig system messages to developer instructions.
 - `deepseekEngine(options)` uses `@deepseek-ai/dsh-sdk-client` and retains one `DeepSeekHarness` subprocess and session per invocation. It accepts SDK options except `model`, which comes from the Rig agent: `provider`, `profile`, `patches`, `dshHome`, `dshBin`, workspace `cwd`, subprocess `processCwd`, `env`, token limits, reasoning effort, and lifecycle timeouts. `env`, when supplied, replaces the entire child environment rather than merging it. The launcher sets both cwd fields. The SDK resolves its same-version `@deepseek-ai/dsh` dependency unless `dshBin` names a compatible CLI JavaScript module; it is not a shell command.
 - `geminiEngine(options)` accepts `command`, `cwd`, CLI `args`, environment variables, and `approvalMode`. It resumes the exact saved session, never `"latest"`.
 
-Prefer stateful SDK/agent loops where available. Codex retains its SDK `Thread`;
-Gemini uses the stable headless CLI, not experimental ACP or internal imports,
-and closes unused stdin.
-
 ### Provider-specific behavior
+
+Sign in with [Antigravity CLI](https://antigravity.google/docs/cli/headless/)
+(`agy`) before using `RIG_ENGINE=agy`. `small` uses the CLI default; other IDs
+pass through `--model` (see `agy models`). Rig prepends `systemMessage` to the
+first prompt and resumes by conversation ID. CLI permissions apply.
 
 Copilot and Codex close fixed-property output objects with `additionalProperties: false`
 before forwarding them to native structured output, including nested objects.

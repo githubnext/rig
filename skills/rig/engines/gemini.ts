@@ -1,5 +1,5 @@
 import { randomUUID } from "node:crypto";
-import { spawn } from "node:child_process";
+import { runJsonCli } from "./cli.ts";
 import { debug } from "../rig.ts";
 import type { AgentFactory, GeneratedImage, ImageGenerator } from "../rig.ts";
 import { agentLifecycle, imageObject, requestImageJson } from "./utils.ts";
@@ -64,12 +64,15 @@ export function geminiEngine(options: GeminiEngineOptions = {}): AgentFactory {
             "--prompt",
             fullPrompt,
           ];
-          const output = await runGemini(command, cliArgs, {
+          const output = await runJsonCli("Gemini", command, cliArgs, {
             ...(cwd !== undefined && { cwd }),
             env: { ...process.env, ...env },
             signal,
           });
           signal.throwIfAborted();
+          if (!isGeminiOutput(output)) {
+            throw new Error("Gemini CLI returned an invalid response envelope");
+          }
           if (output.error !== undefined) {
             throw new Error(output.error.message ?? "Gemini CLI request failed");
           }
@@ -110,75 +113,6 @@ export function geminiEngine(options: GeminiEngineOptions = {}): AgentFactory {
     return images;
   };
   return Object.assign(createAgent, { generateImages: generate });
-}
-
-function runGemini(
-  command: string,
-  args: string[],
-  options: {
-    cwd?: string;
-    env: NodeJS.ProcessEnv;
-    signal: AbortSignal;
-  },
-): Promise<GeminiOutput> {
-  return new Promise((resolve, reject) => {
-    const child = spawn(command, args, {
-      cwd: options.cwd,
-      env: options.env,
-      signal: options.signal,
-    });
-    let stdout = "";
-    let stderr = "";
-    let processError: unknown;
-    let killTimer: NodeJS.Timeout | undefined;
-    const forceKill = () => {
-      killTimer = setTimeout(() => child.kill("SIGKILL"), 5_000);
-      killTimer.unref();
-    };
-    options.signal.addEventListener("abort", forceKill, { once: true });
-    child.stdout.setEncoding("utf8");
-    child.stderr.setEncoding("utf8");
-    child.stdout.on("data", (chunk: string) => {
-      stdout += chunk;
-    });
-    child.stderr.on("data", (chunk: string) => {
-      stderr += chunk;
-    });
-    child.once("error", (error) => {
-      processError = error;
-    });
-    child.once("close", (code) => {
-      options.signal.removeEventListener("abort", forceKill);
-      if (killTimer) {
-        clearTimeout(killTimer);
-      }
-      if (options.signal.aborted) {
-        reject(options.signal.reason);
-        return;
-      }
-      if (processError) {
-        reject(processError);
-        return;
-      }
-      if (code !== 0) {
-        reject(new Error(stderr.trim() || `Gemini CLI exited with code ${code}`));
-        return;
-      }
-      let output: unknown;
-      try {
-        output = JSON.parse(stdout);
-      } catch {
-        reject(new Error("Gemini CLI returned invalid JSON"));
-        return;
-      }
-      if (!isGeminiOutput(output)) {
-        reject(new Error("Gemini CLI returned an invalid response envelope"));
-        return;
-      }
-      resolve(output);
-    });
-    child.stdin.end();
-  });
 }
 
 function isGeminiOutput(value: unknown): value is GeminiOutput {
