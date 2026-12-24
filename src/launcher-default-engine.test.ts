@@ -77,8 +77,16 @@ vi.mock("@anthropic-ai/sdk", () => ({ default: mocks.Anthropic }));
 vi.mock("@anthropic-ai/sdk/helpers/beta/json-schema", () => ({ betaTool: mocks.betaTool }));
 vi.mock("@openai/codex-sdk", () => ({ Codex: mocks.Codex }));
 vi.mock("@deepseek-ai/dsh-sdk-client", () => ({ DeepSeekHarness: mocks.DeepSeekHarness }));
+vi.mock("../skills/rig/engines/cli.ts", () => ({
+  runJsonCli: vi.fn(async () => ({
+    status: "SUCCESS",
+    conversation_id: "saved",
+    response: JSON.stringify("agy-mounted"),
+  })),
+}));
 
 import { agent, launchRigProgram, s } from "rig";
+import { runJsonCli } from "../skills/rig/engines/cli.ts";
 
 beforeEach(() => {
   mocks.copilotClientCtor.mockClear();
@@ -206,6 +214,18 @@ it("automatically mounts codexEngine when OPENAI_API_KEY is set", async () => {
   expect(mocks.codexConstructor).toHaveBeenCalledWith({});
   expect(mocks.codexStartThread).toHaveBeenCalledWith(expect.objectContaining({ model: "small" }));
   expect(mocks.copilotClientCtor).not.toHaveBeenCalled();
+});
+
+it.each(["agy", " Antigravity "])("mounts %s before provider API keys with the launcher cwd", async (engine) => {
+  process.env["RIG_ENGINE"] = engine;
+  process.env["GOOGLE_API_KEY"] = "test-key";
+  const cwd = "/tmp/workspace/rig";
+  await launchRigProgram(resolve(import.meta.dirname, "launcher.fixture.ts"), { cwd });
+  const call = agent({ input: s.object({}) });
+  await expect(call({})).resolves.toBe("agy-mounted");
+  expect(runJsonCli).toHaveBeenLastCalledWith("Antigravity", "agy", [
+    "--output-format", "json", "--json-schema", JSON.stringify({ type: "string" }), "-p", expect.any(String),
+  ], expect.objectContaining({ cwd }));
 });
 
 it.each(["explicit", "api-key"])("mounts DeepSeek through %s selection with the launcher cwd", async (selection) => {

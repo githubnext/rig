@@ -1,7 +1,7 @@
 /**
  * @file skills/rig/rig.ts @last-analyzed 757a5fe @edit-time 2026-12-10T07:33:08-08:00
  * @purpose Minimal TypeScript agent harness: typed schemas, prompt intents, addons, workflows, multi-engine runtime (Copilot SDK default), launcher CLI
- * @deps @microsoft/copilot-sdk; node:path,os,module,url,fs,fs/promises,child_process,util,async_hooks; optional ./engines/{anthropic,codex,gemini,deepseek}.ts (lazy import)
+ * @deps @microsoft/copilot-sdk; node:path,os,module,url,fs,fs/promises,child_process,util,async_hooks; optional ./engines/{anthropic,antigravity,codex,gemini,deepseek}.ts (lazy import)
  * T:Json type null|bool|num|str|Json[]|{[k]:Json}; T:ValidationResult {ok:true}|{ok:false;error}; T:JsonSchemaObject plain JSON Schema object
  * T:Schema type union String|Number|Integer|Boolean|Null|Unknown|Array|Object|Record|Enum|Optional|Nullable schema variants
  * T:StringSchema/NumberSchema/IntegerSchema/BooleanSchema/NullSchema/UnknownSchema/ArraySchema/ObjectSchema/RecordSchema/EnumSchema/OptionalSchema/NullableSchema per-variant shapes
@@ -41,7 +41,7 @@
  * addon:repair() opt-in; re-prompts on parse/validation failure up to maxTurns, then sets ctx.error (without it, failure throws AgentError)
  * addon:steering(opts?) appends warning to nextPrompt when the next turn is the final one
  * addon:timeout(opts) per-turn AbortSignal timeout; addon:oncePerAgent(register) callback once per unique Agent instance
- * ENGINE:default launcher conn→copilot; startServer→copilot; COPILOT_SDK_URI→copilot; RIG_ENGINE=copilot|anthropic|codex|gemini|deepseek; else ANTHROPIC/OPENAI/GEMINI|GOOGLE/DEEPSEEK _API_KEY; else copilot
+ * ENGINE:default launcher conn→copilot; startServer→copilot; COPILOT_SDK_URI→copilot; RIG_ENGINE=copilot|anthropic|antigravity|agy|codex|gemini|deepseek; else ANTHROPIC/OPENAI/GEMINI|GOOGLE/DEEPSEEK _API_KEY; else copilot
  * ENV:COPILOT_SDK_URI(default localhost:7777),COPILOT_CONNECTION_TOKEN,COPILOT_SDK_SEND_TIMEOUT_MS(default 24h),GH_AW_COPILOT_SDK_MULTI_PROVIDER_JSON,RIG_ENGINE,RIG_DEBUG
  * INV:no-shape-promotion JS literals are not promoted to schemas; every schema is built with s.*
  * INV:optional-key s.optional(inner) omits key from required; undefined skips validation; null on optional is an error
@@ -537,7 +537,7 @@ function copilotSendTimeout(): number {
   return Number.isFinite(timeout) && timeout > 0 ? timeout : 24 * 60 * 60 * 1000;
 }
 
-type DefaultEngineKind = "copilot" | "anthropic" | "codex" | "deepseek" | "gemini";
+type DefaultEngineKind = "copilot" | "anthropic" | "antigravity" | "codex" | "deepseek" | "gemini";
 
 type DefaultEngineOptions = {
   cwd?: string;
@@ -560,6 +560,9 @@ function resolveDefaultEngineKind(options: DefaultEngineOptions = {}): DefaultEn
     return "copilot";
   }
   const configuredEngine = process.env["RIG_ENGINE"]?.trim().toLowerCase();
+  if (configuredEngine === "agy" || configuredEngine === "antigravity") {
+    return "antigravity";
+  }
   if (configuredEngine === "copilot" || configuredEngine === "anthropic" || configuredEngine === "codex" || configuredEngine === "deepseek" || configuredEngine === "gemini") {
     return configuredEngine;
   }
@@ -594,6 +597,10 @@ function defaultAgentFactory(options: DefaultEngineOptions = {}): AgentFactory {
   return async (agentOptions) => {
     const kind = resolveDefaultEngineKind(options);
     debugEngineSelect({ kind, model: agentOptions.model });
+    if (kind === "antigravity") {
+      const { antigravityEngine } = await importOptionalEngine("./engines/antigravity.ts");
+      return antigravityEngine(options.cwd ? { cwd: options.cwd } : {})(agentOptions);
+    }
     if (kind === "anthropic") {
       const { anthropicEngine } = await importOptionalEngine("./engines/anthropic.ts");
       return anthropicEngine()(agentOptions);
