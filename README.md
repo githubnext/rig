@@ -18,6 +18,9 @@ cd rig
 npm ci
 ```
 
+On npm versions that enforce `allowScripts`, the checkout explicitly keeps the
+dependency install scripts listed in `package.json` blocked.
+
 Save this as `review.ts`:
 
 ```ts
