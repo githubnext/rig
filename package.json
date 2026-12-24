@@ -38,6 +38,13 @@
     "vitest": "^4.1.12",
     "zx": "^8.8.5"
   },
+  "allowScripts": {
+    "@deepseek-ai/dsh-subprocess-local": false,
+    "fsevents": false,
+    "koffi": false,
+    "node-pty": false,
+    "protobufjs": false
+  },
   "overrides": {
     "source-map-js": "$source-map-js",
     "vite": "8.3.1",
