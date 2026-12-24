@@ -20,7 +20,7 @@ vi.mock("@microsoft/copilot-sdk", () => ({
   RuntimeConnection: { forTcp: mocks.forTcp, forSpawnedStdio: mocks.forSpawnedStdio },
 }));
 
-import { copilotEngine, resolveCopilotModel } from "rig";
+import { configureAgent, copilotEngine, defineTool, generateImages, resolveCopilotModel } from "rig";
 
 beforeEach(() => {
   mocks.createSession.mockReset();
@@ -50,6 +50,91 @@ it("attaches to the default TCP endpoint", async () => {
     events: { streaming: false },
     permissions: { onRequest: mocks.approveAll },
   });
+});
+
+it("opts into native image generation alongside Rig tools", async () => {
+  const imageGeneration = { enabled: true, watermark: true, saveToDisk: false };
+  const tool = defineTool("asset_name", { handler: async () => "icon.png" });
+
+  await copilotEngine({ imageGeneration })({ model: "small", tools: [tool] });
+
+  expect(mocks.createSession).toHaveBeenCalledWith(expect.objectContaining({
+    tools: { definitions: [tool], imageGeneration },
+  }));
+  expect(mocks.copilotClientCtor.mock.calls[0]?.[0]).not.toHaveProperty("imageGeneration");
+});
+
+it.each([true, false])("forwards image generation enabled=%s without Rig tools", async (enabled) => {
+  await copilotEngine({ imageGeneration: { enabled } })({ model: "small" });
+
+  expect(mocks.createSession).toHaveBeenCalledWith(expect.objectContaining({
+    tools: { imageGeneration: { enabled } },
+  }));
+});
+
+it("returns the native tool's image assets and paths, not assistant text or unrelated tool output", async () => {
+  const unsubscribe = vi.fn();
+  const disconnect = vi.fn();
+  const sendAndWait = vi.fn(async () => {
+    emit({ type: "tool.execution_start", data: { toolName: "view", toolCallId: "view" } });
+    emit({ type: "tool.execution_complete", data: { toolCallId: "view", success: true, result: { content: "saved_to: /unrelated.png" } } });
+    emit({ type: "tool.execution_start", data: { toolName: "image_generation", toolCallId: "gen1" } });
+    emit({ type: "tool.execution_complete", data: {
+      toolCallId: "gen1", success: true,
+      result: { content: "", binaryResultsForLlm: [{ type: "image", assetId: "asset", mimeType: "image/png" }] },
+    } });
+    emit({ type: "session.binary_asset", data: { type: "image", assetId: "asset", mimeType: "image/png", data: "YWJj" } });
+    emit({ type: "tool.execution_start", data: { toolName: "image_generation", toolCallId: "gen2" } });
+    emit({ type: "tool.execution_complete", data: {
+      toolCallId: "gen2", success: true, result: { content: "Saved image:\nsaved_to: /images/with spaces.png" },
+    } });
+    return { data: { content: "saved_to: /made-up.png" } };
+  });
+  let emit: (event: unknown) => void;
+  mocks.createSession.mockResolvedValue({
+    on: (listener: typeof emit) => { emit = listener; return unsubscribe; },
+    sendAndWait, disconnect,
+  });
+  configureAgent(copilotEngine());
+
+  await expect(generateImages("Paper airplane")).resolves.toEqual([
+    { type: "image", mimeType: "image/png", base64: "YWJj" },
+    { type: "file", path: "/images/with spaces.png" },
+  ]);
+  expect(mocks.createSession).toHaveBeenCalledWith(expect.objectContaining({
+    tools: { availableTools: ["builtin:image_generation"], imageGeneration: { enabled: true } },
+  }));
+  expect(sendAndWait).toHaveBeenCalledWith({ prompt: expect.stringContaining("Paper airplane") }, expect.any(Number));
+  expect(unsubscribe).toHaveBeenCalledOnce();
+  expect(disconnect).toHaveBeenCalledOnce();
+  expect(mocks.stop).toHaveBeenCalledOnce();
+});
+
+it("surfaces an image tool failure and closes the Copilot session", async () => {
+  const disconnect = vi.fn();
+  mocks.createSession.mockResolvedValue({
+    on(listener: (event: unknown) => void) {
+      listener({ type: "tool.execution_start", data: { toolName: "image_generation", toolCallId: "gen" } });
+      listener({ type: "tool.execution_complete", data: {
+        toolCallId: "gen", success: false, error: { message: "Denied by model policy" },
+      } });
+      return () => {};
+    },
+    sendAndWait: vi.fn(),
+    disconnect,
+  });
+  configureAgent(copilotEngine());
+
+  await expect(generateImages("Paper airplane")).rejects.toThrow("Denied by model policy");
+  expect(disconnect).toHaveBeenCalledOnce();
+  expect(mocks.stop).toHaveBeenCalledOnce();
+});
+
+it("does not open a Copilot session when image generation was explicitly disabled", async () => {
+  configureAgent(copilotEngine({ imageGeneration: { enabled: false } }));
+
+  await expect(generateImages("Paper airplane")).rejects.toThrow("explicitly disabled");
+  expect(mocks.createSession).not.toHaveBeenCalled();
 });
 
 it.each([

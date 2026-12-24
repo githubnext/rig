@@ -1,5 +1,24 @@
 import type { Tool } from "../rig.ts";
 
+export function imageObject(value: unknown): Record<string, unknown> | undefined {
+  return value !== null && typeof value === "object" && !Array.isArray(value) ? value as Record<string, unknown> : undefined;
+}
+
+export async function requestImageJson(provider: string, url: string, headers: Record<string, string>, body: object, signal?: AbortSignal): Promise<unknown> {
+  const response = await fetch(url, {
+    method: "POST",
+    redirect: "error",
+    headers: { "Content-Type": "application/json", ...headers },
+    body: JSON.stringify(body),
+    ...(signal && { signal }),
+  });
+  if (!response.ok) {
+    await response.body?.cancel();
+    throw new Error(`${provider} image generation failed (HTTP ${response.status})`);
+  }
+  return response.json();
+}
+
 export function agentLifecycle(engine: string) {
   const controller = new AbortController();
   const activeTurns = new Set<Promise<unknown>>();

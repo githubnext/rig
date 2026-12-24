@@ -96,6 +96,7 @@ Direct text-generation APIs are not substitutes for these agentic tool loops.
 ## Adapter configuration
 
 - `copilotEngine(options)` accepts SDK client options (`runtime`, etc.) plus `server` and `workingDirectory`. It attaches over TCP by default; `--server` spawns a stdio runtime. String system messages append; SDK `append`, `replace`, and `customize` configs also work.
+- Read [Image generation](./image-generation.md) for `generateImages()` and engine support.
 - `piEngine({ provider, models? })` uses `@earendil-works/pi-agent-core` and requires a provider for model lookup.
 - `anthropicEngine(options)` uses `@anthropic-ai/sdk` and accepts `maxTokens` and `maxIterations`. System messages may be strings or Anthropic text-block arrays.
 - `codexEngine(options)` uses `@openai/codex-sdk`, accepts thread options under `thread`, preserves its thread across repair turns, and maps Rig system messages to developer instructions.

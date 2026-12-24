@@ -146,5 +146,6 @@ Read only when the task needs the listed detail:
 - [Harness tools](./harness-tools.md) — registering `run_rig` in a trusted SDK driver with pipe-based credential handoff.
 - [Agentic Workflows](./agentic-workflows.md) — workflow imports, permissions, prerequisites, SDK handoff, and integration testing.
 - [Engines](./engines.md) — adapter selection, provider configuration, tools, output enforcement, and lifecycle.
+- [Image generation](./image-generation.md) — generate images across engines, choose a model, and handle bytes or saved files.
 - [Debug logging](./debugging.md) — `RIG_DEBUG` categories for launch, agent, workflow, and engine diagnosis.
 - [Linting](./linting.md) — linter usage, autofixes, rules, and rule development.
