@@ -223,7 +223,10 @@ The rig primitives mirror the Claude Code dynamic-workflow globals (`meta`,
 | `pipeline(items, ...stages)` | same name; stages are `(previous, item, index)` not `(item, index)`, so a multi-stage port needs `_prev` first. A stage that throws fails the run (wrap it in `try`/`catch` for Claude's per-item drop) |
 | `{ label, phase }` call options | same names in the `call` options |
 | nested `workflow(ref, args)` | `call.workflow(child, args)` |
+| open-ended `while` convergence loop | `until({ max, noProgressRounds }, step)` on the `body` context |
 | `{ model: "sonnet" }` | `{ model: "claude-sonnet-4-5" }` with `anthropicEngine()` |
+| `{ effort }` / `{ agentType }` | No equivalent option: choose a more capable model id; narrow `tools` and the prompt instead of an agent type |
+| `{ timeoutMs }` / `{ retries }` | `{ timeout }` call option; `maxTurns` + `repair()` on the agent |
 
 A Rig call with no `model` sends `"small"`, not the session's Claude model, and
 the Anthropic API rejects it (`call` then returns `null`). Pass a Claude model id
