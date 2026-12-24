@@ -1,8 +1,8 @@
 ---
 engine:
   id: deepseek-harness
+  version: "0.3.0-rc.4"
   detection-engine: copilot
-  version: "0.2.0-rc.2"
   display-name: DeepSeek Harness
   description: DeepSeek Harness headless runtime with reflected AWF provider routing.
   experimental: true
@@ -54,7 +54,7 @@ engine:
 ---
 
 <!--
-This repository-scoped engine targets DeepSeek Harness 0.2.0-rc.2. Its trusted
+This repository-scoped engine targets DeepSeek Harness 0.3.0-rc.4. Its trusted
 launcher discovers the Copilot gateway through AWF reflection and writes a
 home-level Cordis patch, not the legacy settings.yaml. The outer agent runs
 inside AWF with workspace-write confinement and no interactive approvals;

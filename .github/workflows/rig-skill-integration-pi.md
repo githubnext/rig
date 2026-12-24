@@ -10,7 +10,8 @@ permissions:
   copilot-requests: write
 engine:
   id: pi
-  version: "1.5.2"
+  version: "1.10.0"
+  cooldown: 3
   driver: pi_agent_core_driver.cjs
   config: |
     {

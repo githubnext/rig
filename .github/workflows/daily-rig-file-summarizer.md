@@ -13,8 +13,9 @@ permissions:
   copilot-requests: write
 engine:
   id: copilot
-  version: "1.0.113"
-  checksums-sha256: 854036b59b745d4f4b44a169327ffc0eab007f39e74b3dc3670f4d609a6c1072
+  version: "1.0.128"
+  cooldown: 3
+  checksums-sha256: 69d52ccd5d1fd8218592d995f770254ae5a161ece562b177ff467955900b2cf2
   copilot-sdk: true
   driver: .github/drivers/copilot-sdk-driver.ts
 strict: true

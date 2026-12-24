@@ -10,7 +10,8 @@ permissions:
   copilot-requests: write
 engine:
   id: codex
-  version: "0.169.0"
+  version: "0.178.0"
+  cooldown: 3
   model-provider: github
   mcp:
     tool-timeout: 4m

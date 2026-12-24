@@ -15,7 +15,9 @@ permissions:
   copilot-requests: write
 engine:
   id: copilot
-  version: "1.0.103"
+  version: "1.0.128"
+  cooldown: 3
+  checksums-sha256: 69d52ccd5d1fd8218592d995f770254ae5a161ece562b177ff467955900b2cf2
   max-continuations: 6
 env:
   NPM_CONFIG_MIN_RELEASE_AGE: "3"

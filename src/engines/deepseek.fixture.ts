@@ -23,13 +23,13 @@ createInterface({ input: process.stdin }).on("line", (line) => {
     send({ jsonrpc: "2.0", id: request.id, result: {} });
     process.exitCode = 0;
     process.stdin.destroy();
-  } else if (request.method === "session/prompt") {
+  } else if (request.method === "session/query") {
     const { sessionId, contentBlocks } = request.params;
     const messageId = `message-${++serial}`;
     const history = sessions.get(sessionId) ?? [];
     history.push(contentBlocks.map((block: { text: string }) => block.text).join(""));
     sessions.set(sessionId, history);
-    send({ jsonrpc: "2.0", id: request.id, result: { messageId } });
+    send({ jsonrpc: "2.0", id: request.id, result: { kind: "prompt", messageId } });
     send({
       jsonrpc: "2.0",
       method: "session.event",
