@@ -120,9 +120,12 @@ it("typechecks with a host-provided compiler and no npm/npx on PATH", async () =
   const f = await typecheckFixture();
   const compiler = resolve(f.skill, "node_modules/typescript/bin");
   await mkdir(compiler, { recursive: true });
-  await writeFile(resolve(compiler, "../package.json"), JSON.stringify({ type: "module" }));
+  await writeFile(resolve(compiler, "../package.json"), JSON.stringify({
+    type: "module",
+    exports: { "./package.json": "./package.json" },
+  }));
   const log = resolve(f.root, "compiler.json");
-  await writeFile(resolve(compiler, "tsc.js"), `
+  await writeFile(resolve(compiler, "tsc"), `
 import { writeFileSync } from "node:fs";
 writeFileSync(${JSON.stringify(log)}, JSON.stringify({ argv: process.argv.slice(2), cwd: process.cwd() }));
 `);

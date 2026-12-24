@@ -30,10 +30,10 @@ env:
 timeout-minutes: 55
 checkout: false
 skills:
-  - githubnext/rig/skills/rig@0cf43bec9424276137fc101983033039d4e0e592
+  - githubnext/rig/skills/rig@9482d14f2f9ac72d2e41b1a5bfae815b4b31bc02
 steps:
   - name: Install benchmark dependencies
-    run: npm install --prefix /tmp/gh-aw/.github/skills/rig --no-save --ignore-scripts --registry=https://registry.npmjs.org/ typescript@5.9.3
+    run: npm install --prefix /tmp/gh-aw/.github/skills/rig --no-save --ignore-scripts --registry=https://registry.npmjs.org/ typescript@7.1.2
 tools:
   bash: ["*"]
 network:

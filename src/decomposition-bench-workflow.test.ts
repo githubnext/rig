@@ -6,7 +6,7 @@ const lock = readFileSync(new URL("../.github/workflows/daily-rig-decomposition-
 
 describe("Daily Rig Decomposition Benchmark workflow", () => {
   it("installs the pinned skill dependencies and compiler before restoring the skill and starting the agent", () => {
-    const command = "npm install --prefix /tmp/gh-aw/.github/skills/rig --no-save --ignore-scripts --registry=https://registry.npmjs.org/ typescript@5.9.3";
+    const command = "npm install --prefix /tmp/gh-aw/.github/skills/rig --no-save --ignore-scripts --registry=https://registry.npmjs.org/ typescript@7.1.2";
     expect(markdown).toContain(`run: ${command}`);
     const download = lock.indexOf("name: Download activation artifact");
     const installation = lock.indexOf("name: Install benchmark dependencies");

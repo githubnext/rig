@@ -3,7 +3,7 @@
  * Usage: npx vitest run scripts/run-sample.test.ts -- --sample 02
  *    or: npm run sample -- 02
  */
-import { describe, it, expect, beforeEach, vi } from "vitest";
+import { describe, it, expect, afterAll, beforeAll, beforeEach, vi } from "vitest";
 import { readFileSync, readdirSync } from "fs";
 import { mkdtemp, rm, writeFile } from "fs/promises";
 import { resolve } from "path";
@@ -11,7 +11,8 @@ import { pathToFileURL } from "node:url";
 import { Readable, Writable } from "stream";
 import { execFile } from "child_process";
 import { promisify } from "util";
-import ts from "typescript";
+import * as ts from "typescript/ast";
+import { API } from "typescript/sync";
 import { agent, configureAgent, copilotEngine, PromptBuilder, runLauncherCli, runWorkflow, toJsonSchema } from "rig";
 import type { AgentFn, Workflow } from "rig";
 
@@ -284,6 +285,9 @@ describe("samples", () => {
 });
 
 describe("markdown samples", () => {
+  let parser: API;
+  beforeAll(() => { parser = new API(); });
+  afterAll(() => { parser[Symbol.dispose](); });
   if (markdownTargets.includes("168-test-fixture-generator.md")) {
     it("runs the fixture generator without input and writes fixture code", async () => {
       const code = extractRigCode(readFileSync(resolve(markdownDir, "168-test-fixture-generator.md"), "utf8"));
@@ -345,15 +349,18 @@ describe("markdown samples", () => {
       expect(code).toContain("export default");
       expect(code).toMatch(/\/\/ (?:Agent|Workflow) role:/);
       const consoleCalls: string[] = [];
-      const source = ts.createSourceFile(file, code, ts.ScriptTarget.Latest, true);
-      function visit(node: ts.Node): void {
-        if (ts.isCallExpression(node) && ts.isPropertyAccessExpression(node.expression) &&
-            node.expression.expression.getText(source) === "console" && node.expression.name.text === "log") {
-          consoleCalls.push(node.getText(source));
+      {
+        using parsed = parser.createSourceFile(file, code, { scriptKind: ts.ScriptKind.TS });
+        const source = parsed.sourceFile;
+        function visit(node: ts.Node): void {
+          if (ts.isCallExpression(node) && ts.isPropertyAccessExpression(node.expression) &&
+              node.expression.expression.getText(source) === "console" && node.expression.name.text === "log") {
+            consoleCalls.push(node.getText(source));
+          }
+          node.forEachChild(visit);
         }
-        ts.forEachChild(node, visit);
+        visit(source);
       }
-      visit(source);
       expect(consoleCalls).toEqual([]);
       expect((code.match(/^import .* from "rig";$/gm) ?? [])).toHaveLength(1);
       expect(code).not.toMatch(/^await\s+\w+\(/m);

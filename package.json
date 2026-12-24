@@ -34,7 +34,7 @@
     "@types/node": "^25.9.1",
     "postcss": "8.5.28",
     "source-map-js": "file:packages/source-map-compat",
-    "typescript": "^5.8.0",
+    "typescript": "^7.1.2",
     "vitest": "^4.1.12",
     "zx": "^8.8.5"
   },

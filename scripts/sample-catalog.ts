@@ -3,7 +3,8 @@ import { readFileSync, readdirSync, writeFileSync } from "node:fs";
 import { basename, dirname, relative, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { parseArgs } from "node:util";
-import ts from "typescript";
+import * as ts from "typescript/ast";
+import { API } from "typescript/sync";
 
 export const buckets = {
   schemas: "Schema-first agents",
@@ -101,13 +102,19 @@ export interface Retirement {
 }
 
 export function classifySample(path: string, text: string): Sample {
+  using parser = new API();
+  return classifySampleWithParser(parser, path, text);
+}
+
+function classifySampleWithParser(parser: API, path: string, text: string): Sample {
   const format = path.endsWith(".md") ? "markdown" : "typescript";
   const code = format === "markdown"
     ? text.match(/^```rig[ \t]*\r?\n([\s\S]*?)^```[ \t]*\r?$/m)?.[1]
     : text;
   if (!code?.trim()) throw new Error(`No Rig program found in ${path}`);
 
-  const source = ts.createSourceFile(path, code, ts.ScriptTarget.Latest, true);
+  using parsed = parser.createSourceFile(path, code, { scriptKind: ts.ScriptKind.TS });
+  const source = parsed.sourceFile;
   const features = new Set<string>();
   let agentCount = 0;
   function visit(node: ts.Node): void {
@@ -124,14 +131,14 @@ export function classifySample(path: string, text: string): Sample {
         features.add(`${owner}.${node.name.text}`);
       }
     }
-    if (ts.isImportDeclaration(node) && ts.isStringLiteral(node.moduleSpecifier) &&
+    if (ts.isImportDeclaration(node) && node.moduleSpecifier && ts.isStringLiteral(node.moduleSpecifier) &&
         node.moduleSpecifier.text === "rig/globals") {
       features.add("rig/globals");
     }
     if (ts.isPropertyAssignment(node) && node.name.getText(source) === "addons") {
       features.add("addons");
     }
-    ts.forEachChild(node, visit);
+    node.forEachChild(visit);
   }
   visit(source);
 
@@ -151,7 +158,7 @@ export function classifySample(path: string, text: string): Sample {
     const text = ts.isIdentifier(node) || ts.isLiteralExpression(node) ||
       ts.isTemplateLiteralToken(node) ? node.text : "";
     fingerprintParts.push(JSON.stringify([node.kind, ts.isVariableDeclarationList(node) ? node.flags : 0, text]));
-    ts.forEachChild(node, fingerprintNode);
+    node.forEachChild(fingerprintNode);
     fingerprintParts.push(")");
   }
   fingerprintNode(source);
@@ -168,6 +175,7 @@ export function classifySample(path: string, text: string): Sample {
 }
 
 export function readCatalog(root: string): Sample[] {
+  using parser = new API();
   return ([
     ["samples", ".md"],
     ["src/samples", ".ts"],
@@ -176,7 +184,7 @@ export function readCatalog(root: string): Sample[] {
       .filter((file) => /^\d+-/.test(file) && file.endsWith(extension))
       .map((file) => {
         const path = `${directory}/${file}`;
-        return classifySample(path, readFileSync(resolve(root, path), "utf8"));
+        return classifySampleWithParser(parser, path, readFileSync(resolve(root, path), "utf8"));
       }),
   ).sort((left, right) => left.path.localeCompare(right.path, "en", { numeric: true }));
 }
