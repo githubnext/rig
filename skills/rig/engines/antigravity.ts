@@ -1,6 +1,7 @@
-import { debug, type AgentFactory } from "../rig.ts";
+import { isAbsolute } from "node:path";
+import { debug, type AgentFactory, type ImageGenerator } from "../rig.ts";
 import { runJsonCli } from "./cli.ts";
-import { agentLifecycle } from "./utils.ts";
+import { agentLifecycle, imageObject } from "./utils.ts";
 
 const debugCreate = debug("engine:antigravity:create");
 const debugAsk = debug("engine:antigravity:ask");
@@ -16,7 +17,19 @@ export type AntigravityEngineOptions = {
 
 export function antigravityEngine(options: AntigravityEngineOptions = {}): AgentFactory {
   const { command = "agy", cwd, args = [], env } = options;
-  return ({ model, systemMessage, tools }) => {
+  function run(model: string, format: "json" | "stream-json", flags: string[], signal: AbortSignal) {
+    return runJsonCli("Antigravity", command, [
+      ...args,
+      "--output-format", format,
+      ...(model === "small" ? [] : ["--model", model]),
+      ...flags,
+    ], {
+      ...(cwd !== undefined && { cwd }),
+      env: { ...process.env, ...env },
+      signal,
+    }, format);
+  }
+  const createAgent: AgentFactory = ({ model, systemMessage, tools }) => {
     if (tools?.length) {
       throw new Error("antigravityEngine does not support Rig tools");
     }
@@ -31,18 +44,11 @@ export function antigravityEngine(options: AntigravityEngineOptions = {}): Agent
       ask(prompt, { signal, outputSchema } = {}) {
         return lifecycle.run(signal, async (turnSignal) => {
           debugAsk({ model, prompt, conversationId });
-          const output = await runJsonCli("Antigravity", command, [
-            ...args,
-            "--output-format", "json",
-            ...(model === "small" ? [] : ["--model", model]),
+          const output = await run(model, "json", [
             ...(outputSchema ? ["--json-schema", JSON.stringify(outputSchema)] : []),
             ...(conversationId ? ["--conversation", conversationId] : []),
             "-p", !conversationId && systemMessage ? `${systemMessage}\n\n${prompt}` : prompt,
-          ], {
-            ...(cwd !== undefined && { cwd }),
-            env: { ...process.env, ...env },
-            signal: turnSignal,
-          });
+          ], turnSignal);
           turnSignal.throwIfAborted();
           const { id, response } = parseResult(output);
           conversationId = id;
@@ -56,6 +62,46 @@ export function antigravityEngine(options: AntigravityEngineOptions = {}): Agent
       },
     };
   };
+  const generate: ImageGenerator = async (prompt, { model = "small", signal = new AbortController().signal }) => {
+    const schema = {
+      type: "object",
+      properties: { paths: { type: "array", items: { type: "string" } } },
+      required: ["paths"],
+    };
+    const events = await run(model, "stream-json", [
+      "--json-schema", JSON.stringify(schema),
+      "-p", `Use only the built-in generate_image tool. Return the absolute paths of the images it generated, or an empty list if unavailable. Image prompt:\n${prompt}`,
+    ], signal);
+    if (!Array.isArray(events)) throw new Error("Antigravity CLI returned an invalid image stream");
+    const result = imageObject(events.at(-1));
+    const { id, response } = parseResult(result?.["event"] === "result" ? result["result"] : undefined);
+    const outputs: string[] = [];
+    for (const event of events) {
+      const update = imageObject(event);
+      if (update?.["event"] !== "step_update") continue;
+      const step = imageObject(update["step_update"]);
+      if (step?.["conversation_id"] !== id || step["state"] !== "DONE" || step["step_type"] !== "tool") continue;
+      const tool = imageObject(step["tool_info"]);
+      if (tool?.["name"] !== "generate_image") continue;
+      const error = imageObject(tool["error"]);
+      if (error) throw new Error(`Antigravity image generation failed: ${error["message"] ?? "tool error"}`);
+      if (typeof tool["output"] === "string") outputs.push(tool["output"]);
+    }
+    const paths = imageObject(JSON.parse(response))?.["paths"];
+    if (!Array.isArray(paths)) throw new Error("Antigravity returned invalid image paths");
+    return paths.map((path: unknown) => {
+      if (typeof path !== "string" || !isAbsolute(path) || !outputs.some(output => reportsPath(output, path))) {
+        throw new Error("Antigravity returned an unconfirmed image path");
+      }
+      return { type: "file", path };
+    });
+  };
+  return Object.assign(createAgent, { generateImages: generate });
+}
+
+function reportsPath(output: string, path: string): boolean {
+  const escaped = path.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+  return new RegExp(`(?:^|[\\s"'(\`])${escaped}(?=$|[\\s"')\`])`).test(output);
 }
 
 function parseResult(output: unknown) {

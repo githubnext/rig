@@ -225,7 +225,7 @@ it.each(["agy", " Antigravity "])("mounts %s before provider API keys with the l
   await expect(call({})).resolves.toBe("agy-mounted");
   expect(runJsonCli).toHaveBeenLastCalledWith("Antigravity", "agy", [
     "--output-format", "json", "--json-schema", JSON.stringify({ type: "string" }), "-p", expect.any(String),
-  ], expect.objectContaining({ cwd }));
+  ], expect.objectContaining({ cwd }), "json");
 });
 
 it.each(["explicit", "api-key"])("mounts DeepSeek through %s selection with the launcher cwd", async (selection) => {

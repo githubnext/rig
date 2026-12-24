@@ -16,6 +16,7 @@ const images = await generateImages("An app icon of a paper airplane on blue");
 
 | Engine | Implementation | Requirements and model selection |
 | --- | --- | --- |
+| Antigravity | [Headless `agy`](https://antigravity.google/docs/cli/headless/) returns file paths confirmed by completed `generate_image` tool calls. | Sign in with `agy` and allow the built-in tool. `model` selects the chat model (`small` uses the CLI default); Antigravity selects the image model. |
 | Copilot | [Native image tool][copilot] in a dedicated session with only that tool enabled. Returns inline bytes when available, otherwise a tool-reported saved path. | Eligible Copilot account, compatible runtime, and policy approval. `model` selects the session's chat model (default `small`); the runtime selects the image model. No BYOK for image generation. |
 | Codex | [OpenAI Image API][openai], no Codex CLI invocation. The [native Codex tool][codex] exists, but the pinned TypeScript SDK exposes a tool-call item without the image payload. | OpenAI `apiKey` or `OPENAI_API_KEY`; a Codex subscription login alone isn't sufficient. `model` defaults to `gpt-image-2.5-flare`. |
 | Gemini | [Gemini Interactions API][gemini], no CLI invocation or [Nano Banana extension][extension] required. | `GOOGLE_API_KEY` or `GEMINI_API_KEY`; CLI login alone isn't sufficient. `model` defaults to `gemini-nano-banana-3`. |

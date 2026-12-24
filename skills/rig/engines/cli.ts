@@ -5,6 +5,7 @@ export function runJsonCli(
   command: string,
   args: string[],
   options: { cwd?: string; env: NodeJS.ProcessEnv; signal: AbortSignal },
+  format: "json" | "stream-json" = "json",
 ): Promise<unknown> {
   return new Promise((resolve, reject) => {
     const child = spawn(command, args, options);
@@ -44,7 +45,9 @@ export function runJsonCli(
       const exitError = stderr.trim() || `${name} CLI exited with code ${code}`;
       let output: unknown;
       try {
-        output = JSON.parse(stdout);
+        output = format === "stream-json"
+          ? stdout.trim().split(/\r?\n/).map((line): unknown => JSON.parse(line))
+          : JSON.parse(stdout);
       } catch {
         reject(new Error(code === 0 ? `${name} CLI returned invalid JSON` : exitError));
         return;
