@@ -1,6 +1,6 @@
 # Rig samples review from an agent POV
 
-This review critiques sample design, syntax, and intuitiveness across `src/samples/*` and `skills/rig/samples/*`.
+This review critiques sample design, syntax, and intuitiveness across `src/samples/*` and `samples/*`.
 
 ## What works well
 
@@ -27,7 +27,7 @@ This review critiques sample design, syntax, and intuitiveness across `src/sampl
    The explicit schema style is correct, but for quick one-shot tasks the amount of typing can feel heavier than direct SDK usage.
 
 4. **Inline skill sample trust is currently broken by a failing example**  
-   `skills/rig/samples/52-claude-design.md` exports a root agent that requires input, but stdin inline mode expects no-input root agents.  
+   `samples/52-claude-design.md` exports a root agent that requires input, but stdin inline mode expects no-input root agents.
    A failing checked-in sample reduces confidence for both humans and agents.
 
 ## Syntax critique

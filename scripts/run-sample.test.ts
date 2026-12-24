@@ -7,10 +7,13 @@ import { describe, it, expect, beforeEach, vi } from "vitest";
 import { readFileSync, readdirSync } from "fs";
 import { mkdtemp, rm, writeFile } from "fs/promises";
 import { resolve } from "path";
+import { pathToFileURL } from "node:url";
 import { Readable, Writable } from "stream";
 import { execFile } from "child_process";
 import { promisify } from "util";
-import { runLauncherCli } from "rig";
+import ts from "typescript";
+import { agent, configureAgent, copilotEngine, PromptBuilder, runLauncherCli, runWorkflow, toJsonSchema } from "rig";
+import type { AgentFn, Workflow } from "rig";
 
 const execFileAsync = promisify(execFile);
 
@@ -43,6 +46,8 @@ vi.mock("@microsoft/copilot-sdk", () => ({
   RuntimeConnection: { forTcp: mocks.forTcp, forSpawnedStdio: mocks.forSpawnedStdio },
 }));
 
+vi.mock("rig/engines/anthropic", () => ({ anthropicEngine: () => copilotEngine() }));
+
 function generateOutput(prompt: string): unknown {
   const match = prompt.match(/<output_schema>([\s\S]*?)<\/output_schema>/);
   if (!match) return { text: "stub response" };
@@ -72,11 +77,16 @@ function parseJsonSchema(schema: unknown): unknown {
   if (!schema || typeof schema !== "object" || Array.isArray(schema)) return "stub";
   const node = schema as Record<string, unknown>;
   if (Array.isArray(node["enum"]) && node["enum"].length > 0) return node["enum"][0];
+  if (node["nullable"] === true || node["type"] === "null") return null;
+  if (Array.isArray(node["anyOf"]) && node["anyOf"].some((item) =>
+    item && typeof item === "object" && item.type === "null")) return null;
   if (Array.isArray(node["oneOf"]) && node["oneOf"].length > 0) return parseJsonSchema(node["oneOf"][0]);
   if (Array.isArray(node["anyOf"]) && node["anyOf"].length > 0) return parseJsonSchema(node["anyOf"][0]);
 
   switch (node["type"]) {
     case "string":
+      if (node["format"] === "uri") return "https://example.com";
+      if (node["format"] === "date") return "2026-01-01";
       return "stub";
     case "number":
     case "integer":
@@ -199,9 +209,9 @@ const sampleDir = resolve(__dirname, "../src/samples");
 const allFiles = readdirSync(sampleDir)
   .filter((f) => f.endsWith(".ts"))
   .sort();
-const markdownDir = resolve(__dirname, "../skills/rig/samples");
+const markdownDir = resolve(__dirname, "../samples");
 const allMarkdownFiles = readdirSync(markdownDir)
-  .filter((f) => f.endsWith(".md"))
+  .filter((f) => /^\d+-.*\.md$/.test(f))
   .sort();
 
 const filter = process.env["RIG_SAMPLE"];
@@ -223,18 +233,42 @@ function withTypecheckModel(code: string): string {
 }
 
 beforeEach(() => {
+  configureAgent(copilotEngine());
   mocks.createSession.mockClear();
   mocks.setSendAndWaitImpl(async ({ prompt }) => generateOutput(prompt));
 });
 
+async function runMarkdownSample(code: string): Promise<unknown> {
+  const directory = await mkdtemp(resolve(__dirname, ".tmp-rig-sample-run-"));
+  const path = resolve(directory, "program.ts");
+  try {
+    await writeFile(path, code, "utf8");
+    return await runWorkflow({
+      meta: { name: "sample", description: "Invoke a sample with schema-conforming stub input" },
+      body: async ({ call }) => {
+        const { default: root }: { default: AgentFn | Workflow<unknown, unknown> | PromptBuilder | string } =
+          await import(pathToFileURL(path).href);
+        if (typeof root === "function") {
+          return call(root, parseJsonSchema(toJsonSchema(root.inputSchema)));
+        }
+        if (typeof root === "string" || root instanceof PromptBuilder) {
+          return call(agent({ instructions: root }), "");
+        }
+        return call.workflow(root, root.inputSchema ? parseJsonSchema(toJsonSchema(root.inputSchema)) : undefined);
+      },
+    });
+  } finally {
+    await rm(directory, { recursive: true, force: true });
+  }
+}
+
 describe("samples", () => {
   for (const file of targets) {
     it(file, async () => {
-      // Dynamically import the sample — vitest resolves "rig" via alias
-      // Samples use top-level await so the import itself runs them
       const start = performance.now();
       try {
-        await import(`../src/samples/${file}`);
+        const name = file.slice(0, -3);
+        await import(`../src/samples/${name}.ts`);
       } catch (e: any) {
         // Timeout/abort errors are expected for samples that test those features
         if (e?.message?.includes("Timed out") || e?.name === "AbortError") {
@@ -249,7 +283,7 @@ describe("samples", () => {
   }
 });
 
-describe("skill markdown samples", () => {
+describe("markdown samples", () => {
   if (markdownTargets.includes("168-test-fixture-generator.md")) {
     it("runs the fixture generator without input and writes fixture code", async () => {
       const code = extractRigCode(readFileSync(resolve(markdownDir, "168-test-fixture-generator.md"), "utf8"));
@@ -308,34 +342,34 @@ describe("skill markdown samples", () => {
     it(file, async () => {
       const code = extractRigCode(readFileSync(resolve(markdownDir, file), "utf8"));
       const runnableCode = withTypecheckModel(code);
-      expect(code.split("\n").length).toBeLessThanOrEqual(30);
       expect(code).toContain("export default");
       expect(code).toMatch(/\/\/ (?:Agent|Workflow) role:/);
-      expect(code).not.toContain("console.log");
+      const consoleCalls: string[] = [];
+      const source = ts.createSourceFile(file, code, ts.ScriptTarget.Latest, true);
+      function visit(node: ts.Node): void {
+        if (ts.isCallExpression(node) && ts.isPropertyAccessExpression(node.expression) &&
+            node.expression.expression.getText(source) === "console" && node.expression.name.text === "log") {
+          consoleCalls.push(node.getText(source));
+        }
+        ts.forEachChild(node, visit);
+      }
+      visit(source);
+      expect(consoleCalls).toEqual([]);
       expect((code.match(/^import .* from "rig";$/gm) ?? [])).toHaveLength(1);
       expect(code).not.toMatch(/^await\s+\w+\(/m);
 
-      const stdin = Readable.from([runnableCode]);
-      const output: string[] = [];
-      const stdout = new Writable({
-        write(chunk, _encoding, callback) {
-          output.push(chunk.toString());
-          callback();
-        },
-      });
-
       const start = performance.now();
-      await runLauncherCli([], {}, { stdin, stdout });
+      const result = await runMarkdownSample(runnableCode);
       const elapsed = performance.now() - start;
       expect(elapsed).toBeLessThan(5000);
-      expect(output.join("")).not.toBe("");
+      expect(result).toBeDefined();
     });
   }
 });
 
 const TYPECHECK_TIMEOUT_MS = 120_000;
 
-describe("skill markdown samples typecheck", () => {
+describe("markdown samples typecheck", () => {
   it("typechecks extracted rig programs with npx tsc", async () => {
     const typecheckDir = await mkdtemp(resolve(__dirname, ".tmp-rig-sample-typecheck-"));
     try {

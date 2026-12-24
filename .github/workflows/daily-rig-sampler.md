@@ -66,10 +66,10 @@ const runRigSample = defineTool("run_rig_sample", {
     const { readFile } = await import("node:fs/promises");
     const { resolve, sep } = await import("node:path");
 
-    const samplesDirectory = resolve("skills/rig/samples");
+    const samplesDirectory = resolve("samples");
     const samplePath = resolve(path);
     if (!samplePath.startsWith(`${samplesDirectory}${sep}`) || !samplePath.endsWith(".md")) {
-      throw new Error(`Sample path is outside skills/rig/samples: ${path}`);
+      throw new Error(`Sample path is outside samples: ${path}`);
     }
 
     const markdown = await readFile(samplePath, "utf8");
@@ -122,8 +122,8 @@ const runRandomSamples = defineTool("run_random_samples", {
   async handler() {
     const { randomInt } = await import("node:crypto");
     const { readdir } = await import("node:fs/promises");
-    const names = (await readdir("skills/rig/samples"))
-      .filter((name) => name.endsWith(".md"));
+    const names = (await readdir("samples"))
+      .filter((name) => /^\d+-.*\.md$/.test(name));
     if (names.length < 5) {
       throw new Error(`Expected at least 5 Rig samples, found ${names.length}.`);
     }
@@ -133,7 +133,7 @@ const runRandomSamples = defineTool("run_random_samples", {
     }
     const runs = [];
     for (const name of names.slice(0, 5)) {
-      runs.push(await runSample({ path: `skills/rig/samples/${name}` }));
+      runs.push(await runSample({ path: `samples/${name}` }));
     }
     return { runs };
   },

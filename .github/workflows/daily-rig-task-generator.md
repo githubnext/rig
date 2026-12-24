@@ -42,8 +42,7 @@ safe-outputs:
     draft: true
     reviewers: [copilot]
     allowed-files:
-      - "skills/rig/samples/*.md"
-      - "skills/rig/samples.md"
+      - "samples/*.md"
   create-issue:
     title-prefix: "[rig-tasks] "
     labels: [automation, ai-agent]
@@ -58,7 +57,7 @@ You are an agentic harness evaluator. Each day you:
 1. Select up to 10 tasks from an unpublished backlog and gaps in the sample catalog.
 2. Expand each task into a rig sample markdown file using the `rig-expander` subagent.
 3. Typecheck each generated program.
-4. Create a draft PR adding only passing, novel samples and refreshing `skills/rig/samples.md`.
+4. Create a draft PR adding only passing, novel samples and refreshing `samples/README.md`.
 5. Create an analysis issue summarizing generation results and rig API improvement opportunities.
 
 ---
@@ -84,8 +83,8 @@ npm run sample:check
 node scripts/sample-catalog.ts --json > /tmp/gh-aw/agent/sample-catalog.json
 ```
 
-Read `skills/rig/samples.md` for pattern buckets, topic clusters, and task families,
-and `skills/rig/sample-retirements.json` for retired replacements.
+Read `samples/README.md` for pattern buckets, topic clusters, and task families,
+and `samples/retirements.json` for retired replacements.
 Use the JSON inventory's role comments and exercised APIs to
 understand what the programs actually do, including the TypeScript fixtures.
 Filenames alone are not evidence of novelty; some legacy titles are misleading.
@@ -225,7 +224,7 @@ and the closest sample path. Do not write it even if typecheck passed.
 **5f. Write the sample file (only if typecheck passed and novelty was verified).**
 
 If both gates passed, use the edit tool to write
-`skills/rig/samples/<NN>-<slug>.md` with this content:
+`samples/<NN>-<slug>.md` with this content:
 
 ````markdown
 # <NN> - <Title>
@@ -245,7 +244,7 @@ the generated `kind` so results show where workflow export was selected.
 ```bash
 npm run sample:catalog
 npm run sample:check
-npm run sample -- --testNamePattern="skill markdown samples typecheck"
+npm run sample
 ```
 
 The catalog check rejects exact program copies within one format and reintroduced
@@ -354,7 +353,7 @@ Emit a `create-pull-request` safe output with:
   ```markdown
   ## Summary
 
-  Added <N_written> novel rig sample files to `skills/rig/samples/` and refreshed the catalog.
+  Added <N_written> novel rig sample files to `samples/` and refreshed the catalog.
   Theme seed: `<seed>`; list the themes used by the new samples.
 
   | # | File | Bucket / family | Missing lesson | Closest samples | Typecheck |

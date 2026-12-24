@@ -8,7 +8,7 @@ Rig is a minimal TypeScript agent harness. The core runtime (`skills/rig/rig.ts`
 
 ```
 skills/rig/rig.ts      — Core runtime (agent, p, copilotEngine, schemas)
-skills/rig/samples/    — Markdown sample programs; see skills/rig/samples.md for pattern buckets and task families
+samples/              — Markdown sample programs; see samples/README.md for pattern buckets and task families
 src/samples/           — TypeScript examples and provider integration fixtures
 skills/rig/ — Focused documentation loaded on demand from SKILL.md
 src/engines/copilot.test.ts — Copilot engine unit tests (vitest)
@@ -46,6 +46,7 @@ All imports use the `"rig"` path alias (resolved via tsconfig paths + vitest ali
 - Treat `skills/rig/SKILL.md` as prompt context: keep only high-frequency construction rules, decisions, and a minimal canonical example.
 - Target roughly 200 lines or fewer. Use line/word/byte counts as regression signals, not as a reason to compress prose until it is unclear.
 - Put detailed API tables, edge cases, provider behavior, and scenario-specific patterns in focused files under `skills/rig/`.
+- Keep sample programs, their generated catalog, and retirement metadata in top-level `samples/`, not in the distributed skill. Keep tests and fixtures under `src/`, `scripts/`, or `.github/fixtures/`; the skill contains only runtime, launcher, validation tooling, and usage references.
 - Route every reference from `SKILL.md` with a short “read when” description so an agent can load only the relevant secondary context.
 - Prefer one representative example, decision tables, and checklists over repeated prose. Remove duplication before adding guidance.
 - Keep each fact canonical. A compact rule may be summarized in `SKILL.md`, but its examples and edge cases should live in one reference file.
@@ -71,7 +72,7 @@ All imports use the `"rig"` path alias (resolved via tsconfig paths + vitest ali
 
 ## Sample guide
 
-- `skills/rig/samples.md` — generated inventory with pattern buckets, topic clusters, and task families. Retired sample replacements are tracked separately in `skills/rig/sample-retirements.json`. Run `npm run sample:catalog` after adding/removing samples; `npm run sample:check` rejects stale inventory and exact duplicates within a format. Review the nearest family before adding a new lesson.
+- `samples/README.md` — generated inventory with pattern buckets, topic clusters, and task families. Retired sample replacements are tracked separately in `samples/retirements.json`. Run `npm run sample:catalog` after adding/removing samples; `npm run sample:check` rejects stale inventory and exact duplicates within a format. Review the nearest family before adding a new lesson.
 - `20-issue-reproducer.ts` — chained diagnosis, fix planning, and review
 - `36-subagent-delegation.ts` — focused-agent delegation
 - `47-prompt-intents.ts` — prompt intent primitives

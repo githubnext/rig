@@ -18,7 +18,7 @@ describe("sample catalog", () => {
     ["workflows", "const worker = agent({}); export default workflow({ body: async ({ call }) => call(worker) });"],
     ["workflows", 'import { call } from "rig/globals"; export default await call.text("hello");'],
   ])("classifies %s from syntax", (bucket, code) => {
-    expect(classifySample("skills/rig/samples/01-example.md", markdown(code)).bucket).toBe(bucket);
+    expect(classifySample("samples/01-example.md", markdown(code)).bucket).toBe(bucket);
   });
 
   it("ignores comments and prompt text when classifying features", () => {
@@ -33,13 +33,13 @@ describe("sample catalog", () => {
   });
 
   it("groups versioned and synonymous task titles into a family", () => {
-    const sample = classifySample("skills/rig/samples/432-sequential-commit-pipeline-v3.md", markdown("export default workflow({});"));
+    const sample = classifySample("samples/432-sequential-commit-pipeline-v3.md", markdown("export default workflow({});"));
     expect(sample.family).toBe("sequential-commit-classifier-workflow");
     expect(sample.cluster).toBe("Git history and workspace");
   });
 
   it("uses the actual role when a legacy filename describes another task", () => {
-    const sample = classifySample("skills/rig/samples/04-generate-readme.md", markdown(`
+    const sample = classifySample("samples/04-generate-readme.md", markdown(`
       // Agent role: diagnose the failing test result. Do not edit files.
       export default agent({});
     `));
@@ -48,12 +48,12 @@ describe("sample catalog", () => {
   });
 
   it("rejects markdown without a runnable block", () => {
-    expect(() => classifySample("skills/rig/samples/01-empty.md", "# Empty")).toThrow("No Rig program");
+    expect(() => classifySample("samples/01-empty.md", "# Empty")).toThrow("No Rig program");
   });
 
   it("rejects exact program copies while allowing separate launcher formats", () => {
-    const first = classifySample("skills/rig/samples/01-first.md", markdown('export default agent({ model: "small" });'));
-    const second = classifySample("skills/rig/samples/02-second.md", markdown(`
+    const first = classifySample("samples/01-first.md", markdown('export default agent({ model: "small" });'));
+    const second = classifySample("samples/02-second.md", markdown(`
       // Agent role: same program with different formatting.
       export default agent({
         model: "small"
@@ -65,8 +65,8 @@ describe("sample catalog", () => {
   });
 
   it("checks retirement replacements and rejects reintroduced files", () => {
-    const retained = classifySample("skills/rig/samples/01-retained.md", markdown("export default agent({});"));
-    const retirement = { removed: "skills/rig/samples/02-retired.md", retained: retained.path };
+    const retained = classifySample("samples/01-retained.md", markdown("export default agent({});"));
+    const retirement = { removed: "samples/02-retired.md", retained: retained.path };
     expect(() => checkCatalog([], [retirement])).toThrow("Missing replacement");
     expect(() => checkCatalog([retained], [{ removed: retained.path, retained: retained.path }])).toThrow("reintroduced");
     expect(() => checkCatalog([retained], [retirement])).not.toThrow();
@@ -84,13 +84,17 @@ describe("sample catalog", () => {
   it("indexes every program exactly once without a retired duplicate section", () => {
     const root = resolve(import.meta.dirname, "..");
     const samples = readCatalog(root);
-    const retirements = JSON.parse(readFileSync(resolve(root, "skills/rig/sample-retirements.json"), "utf8")) as Retirement[];
+    const retirements = JSON.parse(readFileSync(resolve(root, "samples/retirements.json"), "utf8")) as Retirement[];
     checkCatalog(samples, retirements);
     const catalog = renderCatalog(samples);
-    expect(readFileSync(resolve(root, "skills/rig/samples.md"), "utf8")).toBe(catalog);
+    expect(readFileSync(resolve(root, "samples/README.md"), "utf8")).toBe(catalog);
+    expect(samples.some((sample) => sample.path === "samples/README.md")).toBe(false);
     expect(catalog).not.toContain("## Retired duplicates");
     for (const sample of samples) {
       expect(catalog.split(`[${sample.path.split("/").at(-1)}]`)).toHaveLength(2);
+    }
+    for (const [, link] of catalog.matchAll(/\]\(([^)#]+)\)/g)) {
+      expect(readFileSync(resolve(root, "samples", link!), "utf8")).not.toBe("");
     }
   });
 });

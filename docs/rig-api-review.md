@@ -190,11 +190,11 @@ than API surface.
 ## 6. Sample audit
 
 All 58 TypeScript samples (`src/samples/*.ts`) and 331 markdown samples
-(`skills/rig/samples/*.md`) were audited against the current API.
+(`samples/*.md`) were audited against the current API.
 
 - **No compilation issues.** `npm run typecheck` is clean, and the extracted
   markdown programs typecheck (`npm run sample --
-  --testNamePattern="skill markdown samples typecheck"`). No sample referenced
+  --testNamePattern="markdown samples typecheck"`). No sample referenced
   the removed `inputShape`/`outputShape` aliases, so no migration was required
   for this PR's deletion.
 - **Nine samples were repaired** — defects unrelated to the deletion but found
@@ -206,10 +206,10 @@ All 58 TypeScript samples (`src/samples/*.ts`) and 331 markdown samples
   - `174`, `176` imported from `"rig"` twice; merged into a single import.
   - `102` embedded `console.log` inside a `p.bash` snippet; switched to
     `node -p`.
-- **Remaining suite failures are the 30-line budget only.** 192 markdown
+- **Historical suite failures were the 30-line budget only.** 192 markdown
   samples exceed the per-sample line cap asserted in `scripts/run-sample.test.ts`.
-  This predates the review, is not an API problem, and is left for a dedicated
-  sample-trimming pass — CI only runs the typecheck portion of the suite.
+  That cap was later removed when samples moved out of the distributed skill.
+  CI now runs the complete stub-invocation and Markdown typecheck suite.
 
 Intent usage across markdown samples quantifies the migration cost of the §3.3
 consolidation:

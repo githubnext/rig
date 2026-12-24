@@ -50,7 +50,7 @@ safe-outputs:
       - "README.md"
       - "skills/rig/SKILL.md"
       - "skills/rig/*.md"
-      - "skills/rig/samples/*.md"
+      - "samples/*.md"
       - "skills/rig/rig.ts"
       - "skills/rig/engines/anthropic.ts"
       - "src/workflow.test.ts"
@@ -74,10 +74,10 @@ Read these files before deciding whether to edit anything:
 - `skills/rig/rig.ts`
 - `skills/rig/engines/anthropic.ts`
 - `src/workflow.test.ts`
-- `skills/rig/samples/52-claude-design.md`
-- `skills/rig/samples/60-workflow-parallel-linter.md`
-- `skills/rig/samples/70-multi-file-subagent-summarizer.md`
-- `skills/rig/samples/310-workflow-audit-verify.md`
+- `samples/52-claude-design.md`
+- `samples/60-workflow-parallel-linter.md`
+- `samples/70-multi-file-subagent-summarizer.md`
+- `samples/310-workflow-audit-verify.md`
 
 Use targeted `rg` searches to confirm how the current API covers these Claude
 dynamic workflow concepts: `meta`, `args`/typed input, agent calls,
@@ -128,8 +128,8 @@ After edits, run the smallest relevant set:
 
 - If `skills/rig/rig.ts`, `skills/rig/engines/anthropic.ts`, `src/**/*.ts`, or
   tests changed: `npm run typecheck && npm test`
-- If `skills/rig/samples/*.md` changed:
-  `npm run sample -- --testNamePattern="skill markdown samples typecheck"`
+- If `samples/*.md` changed:
+  `npm run sample:catalog && npm run sample:check && npm run sample`
 - If only docs changed: no extra validation beyond checking the edited files for
   obvious broken links or stale references.
 
