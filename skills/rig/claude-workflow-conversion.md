@@ -281,7 +281,11 @@ const plan = await call.json("Draft a fix plan.", s.object({ plan: s.string }), 
 - **Nesting depth.** `call.workflow` has no one-level restriction, but it shares
   the parent's `maxAgents` and concurrency, so a nested run cannot escape the
   parent's limits.
-- **Richer schema types.** Claude workflows only support object schemas in `agent(prompt, { schema })`; rig's `call.json(prompt, schema)` accepts any `s.*` schema — `s.enum`, `s.array`, `s.string`, or any nested combination — and infers the TypeScript return type automatically.
+- **Richer schema types.** Claude workflows only support object schemas in `agent(prompt, { schema })`; rig's `call.json(prompt, schema)` accepts any `s.*` schema — `s.enum`, `s.array`, `s.string`, or any nested combination — and infers the TypeScript return type automatically. On `anthropicEngine()`, only
+  object-rooted schemas without `s.record` get Anthropic's native structured output; a non-object root
+  (`s.enum`, `s.array`, `s.string`) or any record is prompt-driven, though rig still validates and repairs
+  it. Wrap such a result in `s.object({ value: ... })` when you want native enforcement (see
+  [engines](engines.md#provider-specific-behavior)).
 - **No sandbox restrictions.** rig programs are normal TypeScript modules:
   `Date.now()`, imports, and Node built-ins are allowed, and the launcher owns
   isolation instead of the runtime.
