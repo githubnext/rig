@@ -1798,7 +1798,8 @@ async function typecheckProgram(programPath: string, cwd: string, displayPath = 
   let compilerPath: string | undefined;
   for (const context of [resolve(cwd, "package.json"), import.meta.url]) {
     try {
-      compilerPath = createRequire(context).resolve("typescript/bin/tsc");
+      const compilerPackage = createRequire(context).resolve("typescript/package.json");
+      compilerPath = resolve(dirname(compilerPackage), "bin", "tsc");
       break;
     } catch (error) {
       if (!(error instanceof Error && "code" in error && error.code === "MODULE_NOT_FOUND")) throw error;

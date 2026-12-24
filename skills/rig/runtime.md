@@ -60,8 +60,8 @@ node skills/rig/run.ts src/program.ts --typecheck
 ```
 
 For an unchanged, prevalidated fixture, skip lint and typecheck preflights.
-`--typecheck` requires preinstalled `typescript`, makes no model calls, and
-exits after printing `typecheck passed` or reporting diagnostics.
+`--typecheck` requires preinstalled `typescript` (Rig develops against TypeScript 7).
+It makes no model calls and exits after printing `typecheck passed` or reporting diagnostics.
 
 ## GitHub Agentic Workflows
 
