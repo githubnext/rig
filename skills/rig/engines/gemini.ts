@@ -1,8 +1,8 @@
 import { randomUUID } from "node:crypto";
 import { runJsonCli } from "./cli.ts";
 import { debug } from "../rig.ts";
-import type { AgentFactory } from "../rig.ts";
-import { agentLifecycle } from "./utils.ts";
+import type { AgentFactory, GeneratedImage, ImageGenerator } from "../rig.ts";
+import { agentLifecycle, imageObject, requestImageJson } from "./utils.ts";
 
 const debugCreate = debug("engine:gemini:create");
 const debugAsk = debug("engine:gemini:ask");
@@ -36,7 +36,7 @@ export function geminiEngine(options: GeminiEngineOptions = {}): AgentFactory {
     approvalMode,
   } = options;
 
-  return (agentOptions) => {
+  const createAgent: AgentFactory = (agentOptions) => {
     if (agentOptions.tools && agentOptions.tools.length > 0) {
       throw new Error("geminiEngine does not support Rig tools");
     }
@@ -88,6 +88,31 @@ export function geminiEngine(options: GeminiEngineOptions = {}): AgentFactory {
       },
     };
   };
+  const generate: ImageGenerator = async (prompt, { model = "gemini-nano-banana-3", signal }) => {
+    const key = env?.["GOOGLE_API_KEY"] ?? env?.["GEMINI_API_KEY"] ?? process.env["GOOGLE_API_KEY"] ?? process.env["GEMINI_API_KEY"];
+    if (!key?.trim()) throw new Error("Gemini image generation requires GOOGLE_API_KEY or GEMINI_API_KEY");
+    const body = imageObject(await requestImageJson("Gemini", "https://generativelanguage.googleapis.com/v1beta/interactions",
+      { "x-goog-api-key": key, "Api-Revision": "2026-05-20" },
+      { model, input: [{ type: "text", text: prompt }], store: false }, signal));
+    const steps = body?.["steps"];
+    const images: GeneratedImage[] = [];
+    if (!Array.isArray(steps)) return images;
+    for (const step of steps as unknown[]) {
+      const output = imageObject(step);
+      const content = output?.["content"];
+      if (output?.["type"] !== "model_output" || !Array.isArray(content)) continue;
+      for (const block of content as unknown[]) {
+        const part = imageObject(block);
+        if (part?.["type"] !== "image") continue;
+        const mimeType = part["mime_type"];
+        const base64 = part["data"];
+        if (typeof mimeType !== "string" || typeof base64 !== "string") throw new Error("Gemini returned invalid image data");
+        images.push({ type: "image", mimeType, base64 });
+      }
+    }
+    return images;
+  };
+  return Object.assign(createAgent, { generateImages: generate });
 }
 
 function isGeminiOutput(value: unknown): value is GeminiOutput {

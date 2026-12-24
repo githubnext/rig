@@ -91,6 +91,7 @@ native support use prompt schemas; native request errors propagate.
 ## Adapter configuration
 
 - `copilotEngine(options)` accepts SDK client options (`runtime`, etc.) plus `server` and `workingDirectory`. It attaches over TCP by default; `--server` spawns a stdio runtime. String system messages append; SDK `append`, `replace`, and `customize` configs also work.
+- Read [Image generation](./image-generation.md) for `generateImages()` and engine support.
 - `piEngine({ provider, models? })` uses `@earendil-works/pi-agent-core` and requires a provider for model lookup.
 - `anthropicEngine(options)` uses `@anthropic-ai/sdk` and accepts `maxTokens` and `maxIterations`. System messages may be strings or Anthropic text-block arrays.
 - `antigravityEngine(options)` accepts `command` (default `agy`), `cwd`, extra CLI `args`, and `env` overrides merged into the process environment.

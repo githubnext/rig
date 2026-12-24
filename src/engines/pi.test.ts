@@ -15,7 +15,8 @@ const mocks = vi.hoisted(() => {
 
 vi.mock("@earendil-works/pi-agent-core", () => ({ Agent: mocks.Agent }));
 
-import { agent, configureAgent, defineTool, repair, s } from "rig";
+import { agent, configureAgent, defineTool, generateImages, repair, s } from "rig";
+import type { Models } from "@earendil-works/pi-ai";
 import { piEngine } from "rig/engines/pi";
 
 beforeEach(() => {
@@ -26,6 +27,27 @@ beforeEach(() => {
   mocks.constructor.mockReset();
   mocks.state.messages = [{ role: "assistant", content: [{ type: "text", text: "pi response" }] }];
   delete (mocks.state as { errorMessage?: string }).errorMessage;
+});
+
+it("selects a Pi image model separately from chat and returns only image output", async () => {
+  const model = { id: "image-override" };
+  const generate = vi.fn().mockResolvedValue({ stopReason: "stop", output: [
+    { type: "text", text: "Generated" },
+    { type: "image", mimeType: "image/webp", data: "YWJj" },
+  ] });
+  const models = { getModelOfType: vi.fn(() => model), generateImages: generate };
+  configureAgent(piEngine({ provider: "test", imageModel: "image-default", models: models as unknown as Models }));
+  const signal = new AbortController().signal;
+
+  await expect(generateImages("Paper airplane", { model: "image-override", signal })).resolves.toEqual([
+    { type: "image", mimeType: "image/webp", base64: "YWJj" },
+  ]);
+  expect(models.getModelOfType).toHaveBeenCalledWith("image", "test", "image-override");
+  expect(generate).toHaveBeenCalledWith(model, { input: [{ type: "text", text: "Paper airplane" }] }, { signal });
+  expect(mocks.constructor).not.toHaveBeenCalled();
+  generate.mockResolvedValueOnce({ stopReason: "error", errorMessage: "Provider refused generation" });
+  await expect(generateImages("Paper airplane")).rejects.toThrow("Provider refused generation");
+  expect(models.getModelOfType).toHaveBeenLastCalledWith("image", "test", "image-default");
 });
 
 it("creates a pi-agent with the configured model, system prompt, and tools", async () => {

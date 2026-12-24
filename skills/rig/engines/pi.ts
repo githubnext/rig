@@ -3,7 +3,7 @@ import type { AgentTool as PiAgentTool } from "@earendil-works/pi-agent-core";
 import type { Models } from "@earendil-works/pi-ai";
 import { builtinModels } from "@earendil-works/pi-ai/providers/all";
 import { debug } from "../rig.ts";
-import type { AgentFactory, Tool } from "../rig.ts";
+import type { AgentFactory, ImageGenerator, Tool } from "../rig.ts";
 import { agentLifecycle, objectToolSchema, toolResultText } from "./utils.ts";
 
 const debugCreate = debug("engine:pi:create");
@@ -15,11 +15,12 @@ const debugClose = debug("engine:pi:close");
 export type PiEngineOptions = {
   provider: string;
   models?: Models;
+  imageModel?: string;
 };
 
 export function piEngine(options: PiEngineOptions): AgentFactory {
   const models = options.models ?? builtinModels();
-  return (agentOptions) => {
+  const createAgent: AgentFactory = (agentOptions) => {
     const model = models.getModel(options.provider, agentOptions.model);
     if (!model) {
       throw new Error(`Unknown pi-agent model: ${options.provider}/${agentOptions.model}`);
@@ -63,6 +64,17 @@ export function piEngine(options: PiEngineOptions): AgentFactory {
       },
     };
   };
+  const generate: ImageGenerator = async (prompt, { model = options.imageModel, signal }) => {
+    if (!model) throw new Error("Pi image generation requires an image model");
+    const imageModel = models.getModelOfType("image", options.provider, model);
+    if (!imageModel) throw new Error(`Unknown Pi image model: ${options.provider}/${model}`);
+    const result = await models.generateImages(imageModel, { input: [{ type: "text", text: prompt }] }, signal ? { signal } : undefined);
+    signal?.throwIfAborted();
+    if (result.stopReason !== "stop") throw new Error(result.errorMessage ?? `Pi image generation ${result.stopReason}`);
+    return result.output.flatMap((part) => part.type === "image"
+      ? [{ type: "image", mimeType: part.mimeType, base64: part.data }] : []);
+  };
+  return Object.assign(createAgent, { generateImages: generate });
 }
 
 function stringSystemMessage(systemMessage: unknown): string {
