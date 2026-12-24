@@ -13,7 +13,7 @@ const mocks = vi.hoisted(() => {
 
 vi.mock("@openai/codex-sdk", () => ({ Codex: mocks.Codex }));
 
-import { defineTool, s, toJsonSchema } from "rig";
+import { configureAgent, defineTool, generateImages, s, toJsonSchema } from "rig";
 import { codexEngine } from "rig/engines/codex";
 
 beforeEach(() => {
@@ -21,6 +21,29 @@ beforeEach(() => {
   mocks.startThread.mockClear();
   mocks.run.mockReset();
   mocks.run.mockResolvedValue({ finalResponse: "codex response" });
+});
+
+it("generates images through the OpenAI Image API without opening a Codex thread", async () => {
+  const fetch = vi.fn(async () => Response.json({ data: [{ b64_json: "YWJj" }] }));
+  vi.stubGlobal("fetch", fetch);
+  try {
+    configureAgent(codexEngine({ apiKey: "test-key" }));
+    const signal = new AbortController().signal;
+    await expect(generateImages("Paper airplane", { model: "test-image", signal })).resolves.toEqual([
+      { type: "image", mimeType: "image/png", base64: "YWJj" },
+    ]);
+    expect(fetch).toHaveBeenCalledWith("https://api.openai.com/v1/images/generations", expect.objectContaining({
+      method: "POST",
+      headers: { "Content-Type": "application/json", Authorization: "Bearer test-key" },
+      body: JSON.stringify({ model: "test-image", prompt: "Paper airplane", output_format: "png" }),
+      signal,
+    }));
+    expect(mocks.constructor).not.toHaveBeenCalled();
+    fetch.mockResolvedValueOnce(new Response(null, { status: 403 }));
+    await expect(generateImages("Paper airplane")).rejects.toThrow("OpenAI image generation failed (HTTP 403)");
+  } finally {
+    vi.unstubAllGlobals();
+  }
 });
 
 it("creates a Codex thread and preserves its conversation", async () => {

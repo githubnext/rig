@@ -63,7 +63,7 @@ vi.mock("@microsoft/copilot-sdk", () => ({
   RuntimeConnection: { forTcp: mocks.forTcp, forSpawnedStdio: mocks.forSpawnedStdio },
 }));
 
-import { AgentError, PromptBuilder, agent, analyzeResponse, configureAgent, copilotEngine, debug, defineTool, oncePerAgent, p, repair, s, steering, timeout, toJsonSchema } from "rig";
+import { AgentError, PromptBuilder, agent, analyzeResponse, configureAgent, copilotEngine, debug, defineTool, generateImages, oncePerAgent, p, repair, s, steering, timeout, toJsonSchema } from "rig";
 import type { Tool } from "rig";
 
 beforeEach(() => {
@@ -82,6 +82,32 @@ beforeEach(() => {
   delete process.env["RIG_DEBUG"];
   configureAgent(copilotEngine());
   vi.restoreAllMocks();
+});
+
+describe("generateImages", () => {
+  it("uses the configured capability without opening a chat agent", async () => {
+    const create = vi.fn();
+    const generate = vi.fn().mockResolvedValue([{ type: "file", path: "/generated.png" }]);
+    configureAgent(Object.assign(create, { generateImages: generate }));
+
+    await expect(generateImages("Paper airplane")).resolves.toEqual([{ type: "file", path: "/generated.png" }]);
+    expect(generate).toHaveBeenCalledExactlyOnceWith("Paper airplane", {});
+    expect(create).not.toHaveBeenCalled();
+  });
+
+  it("rejects blank prompts, cancellation, and unsupported engines without opening chat", async () => {
+    const create = vi.fn();
+    const generate = vi.fn();
+    configureAgent(Object.assign(create, { generateImages: generate }));
+    await expect(generateImages("  ")).rejects.toThrow("nonempty prompt");
+    await expect(generateImages("Paper airplane", { signal: AbortSignal.abort(new Error("cancelled")) })).rejects.toThrow("cancelled");
+    const unsupported = vi.fn();
+    configureAgent(unsupported);
+    await expect(generateImages("Paper airplane")).rejects.toThrow("does not support image generation");
+    expect(unsupported).not.toHaveBeenCalled();
+    expect(create).not.toHaveBeenCalled();
+    expect(generate).not.toHaveBeenCalled();
+  });
 });
 
 describe("debug logging", () => {

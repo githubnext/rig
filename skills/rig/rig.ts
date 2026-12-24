@@ -16,7 +16,8 @@
  * T:Tool/ToolConfig/ToolHandler/ToolParameters defineTool types; ToolConfig={description?,parameters?,handler?,overridesBuiltInTool?,skipPermission?}
  * T:PromptIntent type declarative placeholder (mode prompt.text|read|write|glob|env|readAll|bashEach|...); T:PromptIntentOptions {cwd?,env?,timeout?,purpose?,signal?}
  * T:PromptBuilder class template-tag result (write(),line(),region(),get(name),toString(),vars); T:PromptHelpers type shape of p (not exported); T:PromptVariable<T> named binding
- * T:CopilotEngineOptions type Omit<CopilotClientOptions,mode> plus server?,workingDirectory?; T:DebugLogger RIG_DEBUG logger; T:LaunchOptions {cwd?,startServer?,typecheck?}; T:LauncherIo {stdin,stdout}
+ * T:CopilotEngineOptions type Omit<CopilotClientOptions,mode> plus server?,workingDirectory?,imageGeneration?; T:DebugLogger RIG_DEBUG logger; T:LaunchOptions {cwd?,startServer?,typecheck?}; T:LauncherIo {stdin,stdout}
+ * F:generateImages(prompt,{model?,signal?}) dispatches to AgentFactory.generateImages; T:GeneratedImage discriminated image bytes or provider file path
  * T:WorkflowSpec/Workflow/WorkflowContext/WorkflowMeta/WorkflowPhase/WorkflowEvent/WorkflowBudget types workflow model; ctx={input,call,pipeline,parallel,until,phase,log,budget,signal}
  * T:WorkflowCall/WorkflowCallOptions/WorkflowNestedOptions/RunWorkflowOptions/UntilOptions/UntilStep/PipelineStage types; call(agent,input,opts?)|.text(prompt)|.json(prompt,schema)|.workflow(child,args?)
  * T:WorkflowLimits {concurrency?,maxAgents?,maxWallMs?,warnAgents?}; T:WorkflowLimitError class thrown when maxAgents or maxWallMs exceeded
@@ -63,7 +64,7 @@ import { execFile } from "node:child_process";
 import { promisify } from "node:util";
 import { AsyncLocalStorage } from "node:async_hooks";
 import { CopilotClient, RuntimeConnection, approveAll } from "@microsoft/copilot-sdk";
-import type { CopilotClientOptions, NamedProviderConfig, ProviderModelConfig, SystemMessageConfig } from "@microsoft/copilot-sdk";
+import type { CopilotClientOptions, ImageGenerationConfig, NamedProviderConfig, ProviderModelConfig, SessionEventPayload, SystemMessageConfig } from "@microsoft/copilot-sdk";
 
 export type Json = null | boolean | number | string | Json[] | { [key: string]: Json };
 export type ValidationResult = { ok: true } | { ok: false; error: string };
@@ -425,6 +426,7 @@ const defaultName = "agent";
 export type CopilotEngineOptions = Omit<CopilotClientOptions, "mode"> & {
   server?: boolean;
   workingDirectory?: string;
+  imageGeneration?: ImageGenerationConfig;
 };
 
 export type AgentOptions = {
@@ -443,7 +445,18 @@ export interface Agent {
   close(): Promise<void>;
 }
 
-export type AgentFactory = (options: AgentOptions) => Agent | Promise<Agent>;
+export type ImageGenerationOptions = { model?: string; signal?: AbortSignal };
+
+export type GeneratedImage =
+  | { type: "image"; mimeType: string; base64: string }
+  | { type: "file"; path: string };
+
+export type ImageGenerator = (prompt: string, options: ImageGenerationOptions) => Promise<GeneratedImage[]>;
+
+export type AgentFactory = {
+  (options: AgentOptions): Agent | Promise<Agent>;
+  generateImages?: ImageGenerator;
+};
 
 function resolveDefaultCopilotUri(): string {
   return process.env["COPILOT_SDK_URI"] ?? "localhost:7777";
@@ -591,36 +604,46 @@ async function importOptionalEngine(relativePath: string): Promise<any> {
 }
 
 function defaultAgentFactory(options: DefaultEngineOptions = {}): AgentFactory {
-  return async (agentOptions) => {
-    const kind = resolveDefaultEngineKind(options);
-    debugEngineSelect({ kind, model: agentOptions.model });
+  async function select(kind: DefaultEngineKind, model?: string): Promise<AgentFactory> {
+    debugEngineSelect({ kind, model });
     if (kind === "anthropic") {
       const { anthropicEngine } = await importOptionalEngine("./engines/anthropic.ts");
-      return anthropicEngine()(agentOptions);
+      return anthropicEngine();
     }
     if (kind === "codex") {
       const { codexEngine } = await importOptionalEngine("./engines/codex.ts");
-      return codexEngine(options.cwd ? { thread: { workingDirectory: options.cwd } } : {})(agentOptions);
+      return codexEngine(options.cwd ? { thread: { workingDirectory: options.cwd } } : {});
     }
     if (kind === "gemini") {
       const { geminiEngine } = await importOptionalEngine("./engines/gemini.ts");
-      return geminiEngine(options.cwd ? { cwd: options.cwd } : {})(agentOptions);
+      return geminiEngine(options.cwd ? { cwd: options.cwd } : {});
     }
     if (kind === "deepseek") {
       const { deepseekEngine } = await importOptionalEngine("./engines/deepseek.ts");
-      return deepseekEngine(options.cwd ? { cwd: options.cwd, processCwd: options.cwd } : {})(agentOptions);
+      return deepseekEngine(options.cwd ? { cwd: options.cwd, processCwd: options.cwd } : {});
     }
     const copilotOptions = options.cwd
       ? resolveCopilotOptions(options.cwd, options.startServer ? { startServer: true } : {})
       : options.startServer ? { server: true } : {};
-    return copilotEngine(copilotOptions)(agentOptions);
-  };
+    return copilotEngine(copilotOptions);
+  }
+  return Object.assign(
+    async (agentOptions: AgentOptions) => (await select(resolveDefaultEngineKind(options), agentOptions.model))(agentOptions),
+    { generateImages: (async (prompt, imageOptions) => {
+      const kind = resolveDefaultEngineKind(options);
+      const factory = await select(kind, imageOptions.model);
+      throwIfAborted(imageOptions.signal);
+      return requireImageGenerator(factory, kind)(prompt, imageOptions);
+    }) satisfies ImageGenerator },
+  );
 }
 
+const copilotImageTool = "image_generation";
+
 export function copilotEngine(options: CopilotEngineOptions = {}): AgentFactory {
-  const { server, runtime, workingDirectory, ...clientOptions } = options;
+  const { server, runtime, workingDirectory, imageGeneration, ...clientOptions } = options;
   const multiProvider = resolveCopilotMultiProvider();
-  return async (agentOptions) => {
+  async function createAgent(agentOptions: AgentOptions, imageOnly = false) {
     const model = multiProvider ? resolveCopilotModel(multiProvider.model, multiProvider.models) : agentOptions.model;
     const systemMessage = copilotSystemMessage(agentOptions.systemMessage);
     debugCopilotCreate({ model, transport: runtime ? "custom" : server ? "stdio" : "tcp" });
@@ -638,7 +661,14 @@ export function copilotEngine(options: CopilotEngineOptions = {}): AgentFactory 
       ...(workingDirectory !== undefined && { workingDirectory }),
       ...(multiProvider ? { inference: { providers: multiProvider.providers, models: multiProvider.models } } : {}),
       ...(systemMessage !== undefined && { systemMessage }),
-      ...(agentOptions.tools !== undefined && { tools: { definitions: agentOptions.tools } }),
+      ...((imageOnly || agentOptions.tools !== undefined || imageGeneration !== undefined) && {
+        tools: {
+          ...(agentOptions.tools !== undefined && { definitions: agentOptions.tools }),
+          ...(imageOnly
+            ? { imageGeneration: { ...imageGeneration, enabled: true }, availableTools: [`builtin:${copilotImageTool}`] }
+            : imageGeneration !== undefined && { imageGeneration }),
+        },
+      }),
     }).catch(async (error: unknown) => {
       try {
         await stopCopilotClient(client);
@@ -647,11 +677,13 @@ export function copilotEngine(options: CopilotEngineOptions = {}): AgentFactory 
       }
       throw error;
     });
-    session.on?.((event: unknown) => {
-      debugCopilotEvent(() => event);
-    });
+    if (!imageOnly) {
+      session.on?.((event: unknown) => {
+        debugCopilotEvent(() => event);
+      });
+    }
 
-    return {
+    const agent: Agent = {
       async ask(prompt, askOptions = {}) {
         debugCopilotAsk({ prompt, structured: askOptions.outputSchema !== undefined });
         throwIfAborted(askOptions.signal);
@@ -689,7 +721,59 @@ export function copilotEngine(options: CopilotEngineOptions = {}): AgentFactory 
         throwCleanupErrors(errors, "Failed to close Copilot agent");
       },
     };
+    return { agent, session };
+  }
+
+  const generate: ImageGenerator = async (prompt, { model, signal }) => {
+    if (imageGeneration?.enabled === false) {
+      throw new Error("Copilot image generation was explicitly disabled");
+    }
+    const { agent, session } = await createAgent({ model: model ?? "small" }, true);
+    const toolCalls = new Set<string>();
+    const assets = new Map<string, SessionEventPayload<"session.binary_asset">["data"]>();
+    const results: SessionEventPayload<"tool.execution_complete">["data"][] = [];
+    let images: GeneratedImage[];
+    try {
+      const unsubscribe = session.on((event) => {
+        if (event.type === "tool.execution_start" && event.data.toolName === copilotImageTool && !event.data.mcpServerName) {
+          toolCalls.add(event.data.toolCallId);
+        } else if (event.type === "tool.execution_complete" && toolCalls.has(event.data.toolCallId)) {
+          results.push(event.data);
+        } else if (event.type === "session.binary_asset" && event.data.type === "image") {
+          assets.set(event.data.assetId, event.data);
+        }
+      });
+      try {
+        await agent.ask(`Generate an image using the native image generation tool. Do not create it with code or retry a failed tool call.\n\n${prompt}`, { ...(signal && { signal }) });
+      } finally {
+        unsubscribe();
+      }
+      images = results.flatMap<GeneratedImage>(({ success, result, error }) => {
+        if (!success) throw new Error(error?.message ?? "Copilot image generation failed");
+        if (!result) return [];
+        const inline = result.contents?.flatMap((part) => part.type === "image"
+          ? [{ type: "image" as const, mimeType: part.mimeType, base64: part.data }] : []) ?? [];
+        if (inline.length) return inline;
+        const persisted = result.binaryResultsForLlm?.flatMap((part) => {
+          if (part.type !== "image") return [];
+          const image = "data" in part ? part : "assetId" in part ? assets.get(part.assetId) : undefined;
+          return image ? [{ type: "image" as const, mimeType: image.mimeType, base64: image.data }] : [];
+        }) ?? [];
+        if (persisted.length) return persisted;
+        return Array.from(result.content.matchAll(/^saved_to: (.+)$/gm), ([, path]) => ({ type: "file" as const, path: path! }));
+      });
+    } catch (error) {
+      try {
+        await agent.close();
+      } catch (cleanupError) {
+        throw new AggregateError([asError(error), asError(cleanupError)], "Failed to generate images and close Copilot agent");
+      }
+      throw error;
+    }
+    await agent.close();
+    return images;
   };
+  return Object.assign(async (agentOptions: AgentOptions) => (await createAgent(agentOptions)).agent, { generateImages: generate });
 }
 
 export function normalizeResponseSchema(schema: JsonSchemaObject): JsonSchemaObject {
@@ -3212,6 +3296,27 @@ function withOptions<T extends Omit<Partial<PromptIntent>, "__rig" | "id" | "mod
  */
 export function configureAgent(factory: AgentFactory): void {
   currentAgentFactory = factory;
+}
+
+/** Generate images using the configured engine without an ordinary agent invocation. */
+export async function generateImages(prompt: string, options: ImageGenerationOptions = {}): Promise<GeneratedImage[]> {
+  if (!prompt.trim()) throw new TypeError("Image generation requires a nonempty prompt");
+  throwIfAborted(options.signal);
+  const images = await requireImageGenerator(currentAgentFactory)(prompt, options);
+  throwIfAborted(options.signal);
+  if (!Array.isArray(images) || images.length === 0) throw new Error("Image generation returned no images");
+  for (const image of images) {
+    if (image.type === "file" ? !image.path.trim() : !image.mimeType.startsWith("image/") || !image.base64.trim()) {
+      throw new Error("Image generation returned invalid image data");
+    }
+  }
+  return images;
+}
+
+function requireImageGenerator(factory: AgentFactory, engine = "The configured engine"): ImageGenerator {
+  const generate = factory.generateImages;
+  if (!generate) throw new Error(`${engine} does not support image generation`);
+  return generate;
 }
 
 function asError(error: unknown): Error {

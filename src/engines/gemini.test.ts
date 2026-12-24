@@ -10,7 +10,7 @@ const mocks = vi.hoisted(() => ({
 vi.mock("node:child_process", () => ({ spawn: mocks.spawn }));
 vi.mock("node:crypto", () => ({ randomUUID: mocks.randomUUID }));
 
-import { agent, configureAgent, defineTool, repair, s } from "rig";
+import { agent, configureAgent, defineTool, generateImages, repair, s } from "rig";
 import { geminiEngine } from "rig/engines/gemini";
 
 type MockChild = EventEmitter & {
@@ -39,6 +39,31 @@ function respond(child: MockChild, output: unknown, code = 0): void {
 beforeEach(() => {
   mocks.spawn.mockReset();
   mocks.randomUUID.mockClear();
+});
+
+it("returns all image blocks from Gemini Interactions without launching the CLI", async () => {
+  const fetch = vi.fn(async () => Response.json({ steps: [
+    { type: "user_input", content: [{ type: "image", mime_type: "image/png", data: "aW5wdXQ=" }] },
+    { type: "model_output", content: [{ type: "text", text: "Here are the images" }, { type: "image", mime_type: "image/png", data: "YWJj" }] },
+    { type: "model_output", content: [{ type: "image", mime_type: "image/jpeg", data: "ZGVm" }] },
+  ] }));
+  vi.stubGlobal("fetch", fetch);
+  try {
+    configureAgent(geminiEngine({ env: { GEMINI_API_KEY: "test-key" } }));
+    await expect(generateImages("Paper airplanes")).resolves.toEqual([
+      { type: "image", mimeType: "image/png", base64: "YWJj" },
+      { type: "image", mimeType: "image/jpeg", base64: "ZGVm" },
+    ]);
+    expect(fetch).toHaveBeenCalledWith("https://generativelanguage.googleapis.com/v1beta/interactions", expect.objectContaining({
+      headers: { "Content-Type": "application/json", "x-goog-api-key": "test-key", "Api-Revision": "2026-05-20" },
+      body: JSON.stringify({ model: "gemini-nano-banana-3", input: [{ type: "text", text: "Paper airplanes" }], store: false }),
+    }));
+    expect(mocks.spawn).not.toHaveBeenCalled();
+    fetch.mockResolvedValueOnce(Response.json({ steps: [{ type: "model_output", content: [{ type: "text", text: "No image." }] }] }));
+    await expect(generateImages("Paper airplane")).rejects.toThrow("Image generation returned no images");
+  } finally {
+    vi.unstubAllGlobals();
+  }
 });
 
 it("starts and resumes a Gemini CLI session", async () => {

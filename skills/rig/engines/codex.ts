@@ -1,8 +1,8 @@
 import { Codex } from "@openai/codex-sdk";
 import type { CodexOptions, ThreadOptions } from "@openai/codex-sdk";
 import { debug, normalizeResponseSchema } from "../rig.ts";
-import type { AgentFactory } from "../rig.ts";
-import { agentLifecycle } from "./utils.ts";
+import type { AgentFactory, AgentOptions, ImageGenerator } from "../rig.ts";
+import { agentLifecycle, imageObject, requestImageJson } from "./utils.ts";
 
 const debugCreate = debug("engine:codex:create");
 const debugAsk = debug("engine:codex:ask");
@@ -15,7 +15,7 @@ export type CodexEngineOptions = CodexOptions & {
 
 export function codexEngine(options: CodexEngineOptions = {}): AgentFactory {
   const { thread: threadOptions, ...clientOptions } = options;
-  return (agentOptions) => {
+  const createAgent: AgentFactory = (agentOptions: AgentOptions) => {
     if (agentOptions.tools && agentOptions.tools.length > 0) {
       throw new Error("codexEngine does not support Rig tools");
     }
@@ -55,6 +55,19 @@ export function codexEngine(options: CodexEngineOptions = {}): AgentFactory {
       },
     };
   };
+  const generate: ImageGenerator = async (prompt, { model = "gpt-image-2.5-flare", signal }) => {
+    const key = options.apiKey ?? (options.env ?? process.env)["OPENAI_API_KEY"];
+    if (!key?.trim()) throw new Error("Codex image generation requires an OpenAI API key (apiKey or OPENAI_API_KEY)");
+    const body = imageObject(await requestImageJson("OpenAI", "https://api.openai.com/v1/images/generations",
+      { Authorization: `Bearer ${key}` }, { model, prompt, output_format: "png" }, signal));
+    const data = body?.["data"];
+    return Array.isArray(data) ? data.map((entry: unknown) => {
+      const base64 = imageObject(entry)?.["b64_json"];
+      if (typeof base64 !== "string" || !base64.trim()) throw new Error("OpenAI returned invalid image data");
+      return { type: "image", mimeType: "image/png", base64 };
+    }) : [];
+  };
+  return Object.assign(createAgent, { generateImages: generate });
 }
 
 function stringSystemMessage(systemMessage: unknown): string | undefined {
