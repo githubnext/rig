@@ -32,8 +32,8 @@ jobs:
       - name: Test
         run: npm test
 
-      - name: Typecheck extracted markdown rig samples
-        run: npm run sample -- --testNamePattern="skill markdown samples typecheck"
+      - name: Run and typecheck samples with stub engines
+        run: npm run sample
 
   validate-skill:
     runs-on: ubuntu-latest

@@ -1,5 +1,5 @@
 import { expect, it } from "vitest";
-import { existsSync, readFileSync } from "node:fs";
+import { existsSync, readFileSync, readdirSync } from "node:fs";
 import { dirname, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 
@@ -23,6 +23,17 @@ it("keeps every canonical skill reference available", () => {
   for (const link of links) {
     expect(existsSync(resolve(skillRoot, link[1]!)), link[1]).toBe(true);
   }
+});
+
+it("keeps samples, tests, and fixtures outside the distributed skill", () => {
+  const files = readdirSync(skillRoot, { recursive: true, encoding: "utf8" })
+    .filter((file) => !file.split("/").includes("node_modules"));
+  expect(files.filter((file) =>
+    /(^|\/)(?:samples?|fixtures?|__tests__)(?:[./-]|$)|\.(?:test|spec|fixture)\./i.test(file),
+  )).toEqual([]);
+  expect(existsSync(resolve(repoRoot, "samples/README.md"))).toBe(true);
+  expect(existsSync(resolve(repoRoot, "samples/retirements.json"))).toBe(true);
+  expect(canonicalManifest).toContain("https://github.com/githubnext/rig/blob/main/samples/README.md");
 });
 
 it("keeps runtime guidance small and routes detailed references", () => {
