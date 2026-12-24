@@ -1,0 +1,129 @@
+{
+ "repository": "githubnext/rig",
+ "window": {
+  "start": "2026-11-24T09:02:07.785Z",
+  "end": "2026-12-24T09:02:07.785Z"
+ },
+ "runId": "51551019425",
+ "runAttempt": "1",
+ "runUrl": "https://github.com/githubnext/rig/actions/runs/51551019425",
+ "strategy": "gsdmm-collapsed-gibbs-dirichlet-multinomial-mixture",
+ "strategyDescription": "GSDMM: collapsed Gibbs sampling (40 sweeps, K<=12, alpha=beta=0.1, seeded PRNG) of a Dirichlet-multinomial mixture over unique title/body terms; tables with 2+ PRs are clusters, singletons unclassified; a model only names clusters",
+ "nearestPriorStrategy": "bernoulli-mixture-em-bic-model-selection (50468297201-1); also simhash-balanced-bit-trie (51292788282-1)",
+ "noveltyRationale": "Bernoulli EM is a deterministic maximum-likelihood fit with BIC picking K over binary presence. GSDMM is a stochastic collapsed Gibbs sampler over a Dirichlet-multinomial (term-count) mixture with one-topic-per-document assignment; clusters are emptied/rich-get-richer through sampling, with a seeded PRNG, and no BIC or similarity matrix. No prior record used Gibbs sampling.",
+ "historyConsulted": [
+  "strategy and finalStatus of all 37 records via grep",
+  "lessons of 51292788282-1 and 51016962849-1 (partial)",
+  "source of 51016962849, 50765442196, 50604977232, 50468297201, 51292788282 (truncated reads of first ~2.5KB for the first four; full for SimHash)",
+  "Not read in full: sources of 50468297201 beyond its header (deviation) and older records"
+ ],
+ "attempts": [
+  {
+   "attempt": 1,
+   "file": "/tmp/gh-aw/agent/pr-gsdmm.ts",
+   "source": "import { agent, s, workflow } from \"rig\";\nimport { readFileSync } from \"node:fs\";\n\ntype Pr = { number: number; title: string; body?: string };\n\n// Agent role: name one Gibbs-sampled cluster of merged PRs from its member titles.\nconst namer = agent({\n  name: \"namer\",\n  model: \"small\",\n  input: s.object({ members: s.string }),\n  output: s.object({ label: s.string, summary: s.string }),\n  instructions:\n    \"Given merged PR lines 'number | title | excerpt' that a collapsed Gibbs sampler grouped together, return a short thematic label (max 6 words) and a one-sentence summary grounded only in these PRs.\",\n});\n\nconst STOP = new Set(\"the a an and or of to in for on with from by is are was be this that it as at we not no into via use used using add added adds update updates updated pr generated https github com run runs summary all can will when also more only has have its our their these those than then\".split(\" \"));\n\nconst clean = (p: Pr): string =>\n  (p.body ?? \"\").replace(/<!--[\\s\\S]*?-->/g, \" \").replace(/https?:\\/\\/\\S+/g, \" \").replace(/[0-9a-f]{7,40}/g, \" \").replace(/\\s+/g, \" \").trim();\n\nconst mulberry = (seed: number): (() => number) => {\n  let a = seed >>> 0;\n  return () => {\n    a = (a + 0x6d2b79f5) >>> 0;\n    let t = a;\n    t = Math.imul(t ^ (t >>> 15), t | 1);\n    t ^= t + Math.imul(t ^ (t >>> 7), t | 61);\n    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;\n  };\n};\n\n// Workflow role: GSDMM (collapsed Gibbs sampling of a Dirichlet-multinomial mixture, \"movie group process\"); a model only names the sampled clusters.\nexport default workflow({\n  meta: {\n    name: \"gsdmm-gibbs-dirichlet-mixture\",\n    description: \"Collapsed Gibbs sampling over short-text Dirichlet-multinomial mixture; empty tables vanish so K emerges; model only names\",\n    phases: [\"Tokenize\", \"Gibbs\", \"Name\", \"Validate\"],\n  },\n  body: async ({ call, phase }) => {\n    const corpus = JSON.parse(readFileSync(\"/tmp/gh-aw/agent/merged-prs.json\", \"utf8\"));\n    const prs: Pr[] = [...corpus.prs].sort((a: Pr, b: Pr) => a.number - b.number);\n    const n = prs.length;\n    const byNum = new Map(prs.map((p) => [p.number, p]));\n    if (n < 4 || byNum.size !== n) throw new Error(\"bad corpus\");\n\n    phase(\"Tokenize\");\n    const raw = prs.map((p) => `${p.title} ${p.title} ${clean(p).slice(0, 400)}`.toLowerCase().split(/[^a-z0-9]+/).filter((t) => t.length > 2 && !STOP.has(t)));\n    const df = new Map<string, number>();\n    raw.forEach((d) => new Set(d).forEach((t) => df.set(t, (df.get(t) ?? 0) + 1)));\n    const docs = raw.map((d) => [...new Set(d)].filter((t) => (df.get(t) ?? 0) >= 2 && (df.get(t) ?? 0) <= n * 0.4));\n    const V = df.size;\n\n    phase(\"Gibbs\");\n    const K = 12, ALPHA = 0.1, BETA = 0.1, ITERS = 40;\n    const rnd = mulberry(20241224);\n    const z = docs.map(() => Math.floor(rnd() * K));\n    const m = new Array<number>(K).fill(0);\n    const nk = new Array<number>(K).fill(0);\n    const nkw: Map<string, number>[] = Array.from({ length: K }, () => new Map());\n    const add = (i: number, k: number, sign: number): void => {\n      m[k] += sign;\n      nk[k] += sign * docs[i].length;\n      docs[i].forEach((w) => nkw[k].set(w, (nkw[k].get(w) ?? 0) + sign));\n    };\n    docs.forEach((_, i) => add(i, z[i], 1));\n    for (let it = 0; it < ITERS; it++) {\n      for (let i = 0; i < n; i++) {\n        add(i, z[i], -1);\n        const lp = new Array<number>(K).fill(0);\n        for (let k = 0; k < K; k++) {\n          let v = Math.log(m[k] + ALPHA);\n          docs[i].forEach((w) => {\n            v += Math.log((nkw[k].get(w) ?? 0) + BETA);\n          });\n          for (let j = 0; j < docs[i].length; j++) v -= Math.log(nk[k] + V * BETA + j);\n          lp[k] = v;\n        }\n        const mx = Math.max(...lp);\n        const pr = lp.map((v) => Math.exp(v - mx));\n        const tot = pr.reduce((x, y) => x + y, 0);\n        let r = rnd() * tot, pick = K - 1;\n        for (let k = 0; k < K; k++) {\n          r -= pr[k];\n          if (r <= 0) {\n            pick = k;\n            break;\n          }\n        }\n        z[i] = pick;\n        add(i, pick, 1);\n      }\n    }\n    const buckets = new Map<number, number[]>();\n    z.forEach((k, i) => buckets.set(k, [...(buckets.get(k) ?? []), i]));\n    const groups = [...buckets.values()].filter((g) => g.length >= 2);\n    const grouped = new Set(groups.flat());\n    const unclassified: { pr: number; reason: string }[] = [];\n    prs.forEach((p, i) => {\n      if (!grouped.has(i)) unclassified.push({ pr: p.number, reason: \"Alone at its Gibbs table after sampling converged\" });\n    });\n\n    phase(\"Name\");\n    if (groups.length > K) throw new Error(\"too many groups\");\n    const line = (i: number): string => `${prs[i].number} | ${prs[i].title.slice(0, 120)} | ${clean(prs[i]).slice(0, 120)}`;\n    const clusters: { id: string; label: string; summary: string; prs: number[]; size: number }[] = [];\n    for (let b = 0; b < groups.length; b += 3) {\n      const batch = groups.slice(b, b + 3);\n      const rs = await Promise.all(batch.map((g, k) => call(namer, { members: g.slice(0, 20).map(line).join(\"\\n\") }, { label: `name-${b + k}` })));\n      rs.forEach((r, k) => {\n        if (!r || !r.label?.trim() || !r.summary?.trim()) throw new Error(\"bad namer response\");\n        const members = batch[k].map((i) => prs[i].number).sort((x, y) => x - y);\n        clusters.push({ id: `gs-${members[0]}`, label: r.label.trim(), summary: r.summary.trim(), prs: members, size: members.length });\n      });\n    }\n    clusters.sort((x, y) => y.size - x.size || x.id.localeCompare(y.id));\n\n    phase(\"Validate\");\n    const seen = new Set<number>();\n    for (const x of [...clusters.flatMap((c) => c.prs), ...unclassified.map((u) => u.pr)]) {\n      if (!byNum.has(x) || seen.has(x)) throw new Error(`invalid or duplicate PR ${x}`);\n      seen.add(x);\n    }\n    if (seen.size !== n) throw new Error(\"incomplete coverage\");\n    if (new Set(clusters.map((c) => c.id)).size !== clusters.length) throw new Error(\"duplicate cluster id\");\n\n    return {\n      repository: corpus.repository,\n      window: corpus.window,\n      strategy: `GSDMM: collapsed Gibbs sampling (${ITERS} sweeps, K<=${K}, alpha=beta=0.1, seeded PRNG) of a Dirichlet-multinomial mixture over unique title/body terms; tables with 2+ PRs are clusters, singletons unclassified; a model only names clusters`,\n      totalPrs: n,\n      modelCalls: groups.length,\n      clusters,\n      topThree: clusters.slice(0, 3).map((c) => c.id),\n      unclassified,\n    };\n  },\n});\n",
+   "sha256": "bbc61dcafa9504c298f9df7e4b632780be3e4b056242804e51081be7bacfd7a4",
+   "lint": "passed",
+   "typecheck": "passed",
+   "execution": "succeeded via run_rig, 6 model calls",
+   "errors": []
+  }
+ ],
+ "finalStatus": "success",
+ "validation": "Independent node check (validate.cjs): 38/38 PRs covered exactly once, known numbers, sizes match, unique ids, ranking size desc/id asc, window matches corpus.",
+ "totalPrs": 38,
+ "clusters": [
+  {
+   "id": "gs-923",
+   "label": "Fixing Rig workflow and sample failures",
+   "summary": "Most of these PRs fix failures in Rig's automated workflows, samples and integrations (stdin-runnable samples, retired models, dependency and temp-directory issues, pinned images, router-selected models) and update guidance, while a few add and upgrade the Cracktro-based Rig deck.",
+   "prs": [
+    923,
+    932,
+    933,
+    940,
+    947,
+    948,
+    949,
+    950,
+    977,
+    993,
+    1057,
+    1070,
+    1111
+   ],
+   "size": 13
+  },
+  {
+   "id": "gs-927",
+   "label": "Claude dynamic-workflow compatibility docs",
+   "summary": "These PRs close documentation and mapping gaps for converting Claude dynamic workflows to Rig, covering model selection, injected globals (args, budget, log, phase), default-model behavior, the \"Where to start\" and quick-lookup tables, and cross-links between the conversion and workflow references.",
+   "prs": [
+    927,
+    955,
+    965,
+    973,
+    981,
+    990,
+    1012,
+    1054,
+    1064
+   ],
+   "size": 9
+  },
+  {
+   "id": "gs-926",
+   "label": "Adding new rig sample files",
+   "summary": "These PRs each add a small batch of novel rig sample files (3–6 per PR) to `skills/rig/samples/` and refresh the sample catalog, growing it from 703 to at least 724 entries between 2026-11-24 and 2026-12-01.",
+   "prs": [
+    926,
+    945,
+    954,
+    964,
+    1014
+   ],
+   "size": 5
+  },
+  {
+   "id": "gs-924",
+   "label": "Workflow reliability and benchmark fixes",
+   "summary": "These PRs address failures in automated workflows, including decomposition benchmark runs that ended without terminal output, a release preflight failure caused by an unread launcher pipe, and Claude dynamic-workflow compatibility.",
+   "prs": [
+    924,
+    931,
+    941,
+    946
+   ],
+   "size": 4
+  },
+  {
+   "id": "gs-934",
+   "label": "Automated repo maintenance workflows",
+   "summary": "These PRs come from automation: one adds a two-hourly workflow that picks a recent failing Actions run and proposes a repair PR, and three refresh the agentic file-summary header at the top of skills/rig/rig.ts.",
+   "prs": [
+    934,
+    961,
+    998,
+    1095
+   ],
+   "size": 4
+  },
+  {
+   "id": "gs-935",
+   "label": "Action failure repairs for CI",
+   "summary": "These PRs fix failed CI and integration workflow runs by correcting a lint error in resolveCopilotModel, switching live integration samples to the available claude-sonnet-5.5 model, and raising the timeout for the extracted markdown sample typecheck test.",
+   "prs": [
+    935,
+    938,
+    978
+   ],
+   "size": 3
+  }
+ ],
+ "unclassified": [],
+ "lessonsForNextRun": [
+  "GSDMM with K<=12 produced 6 non-empty tables, 0 unclassified; the largest (13) mixes workflow/sample fix PRs, while the bot families (rig-claude, rig-tasks) were mostly kept together.",
+  "gs-924 and gs-935 both concern workflow failure repairs and were split; sampler is seed-dependent and no measured comparison with other strategies was made.",
+  "Bash restrictions: heredocs, multi-command chains and python/jq are denied; use create for helper scripts and run single commands."
+ ]
+}
