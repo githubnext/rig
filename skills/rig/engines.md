@@ -141,7 +141,7 @@ model ID such as `deepseek-v4-flash`; Rig does not translate `small`.
 Install the optional adapter dependency before use:
 
 ```bash
-npm install --save-dev @deepseek-ai/dsh-sdk-client@0.2.0-rc.2
+npm install --save-dev @deepseek-ai/dsh-sdk-client@0.3.0-rc.4
 ```
 
 The repository includes this dependency; standalone skill installations do not.
@@ -178,16 +178,15 @@ Rig does not add an approval bypass.
 
 Keep stable versions instead of blindly following npm
 `latest`, which can select alpha or nightly releases.
-Repository dependencies reviewed here are Copilot SDK 2.0.0, Anthropic SDK
-1.8.0, Codex SDK 0.169.0, and Pi agent-core/AI 1.5.2. Gemini CLI is an external
-prerequisite; its headless adapter has no SDK dependency.
-DeepSeek Harness is a developer preview: the SDK and its runtime are pinned to
-0.2.0-rc.2 rather than the older SDK `latest` tag or unreleased alpha sources.
-No dependency upgrades are needed for these structured-output integrations.
+Copilot SDK 2.0.15 specifies Copilot CLI 1.0.128. The repository also pins
+Anthropic SDK 1.22.0, Codex SDK and CLI 0.178.0, and Pi agent-core/AI 1.10.0.
+Gemini CLI is an external prerequisite; its headless adapter has no SDK dependency.
+DeepSeek Harness has no stable release yet, so the SDK and its runtime are
+pinned together at 0.3.0-rc.4.
 
 - Copilot: [structured output](https://github.com/microsoft/copilot-sdk/blob/main/nodejs/README.md#structured-output-preview), [message options](https://github.com/microsoft/copilot-sdk/blob/main/nodejs/src/types.ts).
 - Anthropic: [structured outputs](https://platform.claude.com/docs/en/build-with-claude/structured-outputs), [stable schema helper](https://github.com/anthropics/anthropic-sdk-typescript/blob/main/src/helpers/json-schema.ts), [tool runner](https://github.com/anthropics/anthropic-sdk-typescript/blob/main/src/lib/tools/BetaToolRunner.ts).
 - Codex: [structured output](https://github.com/openai/codex/blob/main/sdk/typescript/README.md#structured-output).
-- DeepSeek: [Harness SDK](https://github.com/deepseek-ai/deepseek-harness/blob/dsh-v0.2.0-rc.2/packages/sdk/client/README.md), [protocol](https://github.com/deepseek-ai/deepseek-harness/blob/dsh-v0.2.0-rc.2/packages/sdk/protocol/README.md), [safety](https://github.com/deepseek-ai/deepseek-harness/blob/dsh-v0.2.0-rc.2/SAFETY.md).
+- DeepSeek: [Harness SDK](https://github.com/deepseek-ai/deepseek-harness/blob/dsh-v0.3.0-rc.4/packages/sdk/client/README.md), [protocol](https://github.com/deepseek-ai/deepseek-harness/blob/dsh-v0.3.0-rc.4/packages/sdk/protocol/README.md), [safety](https://github.com/deepseek-ai/deepseek-harness/blob/dsh-v0.3.0-rc.4/SAFETY.md).
 - Gemini: [headless mode](https://github.com/google-gemini/gemini-cli/blob/main/docs/cli/headless.md), [CLI flags](https://github.com/google-gemini/gemini-cli/blob/main/packages/cli/src/config/config.ts), [system prompts](https://github.com/google-gemini/gemini-cli/blob/main/docs/cli/system-prompt.md).
 - Pi: [agent core](https://github.com/earendil-works/pi/blob/main/packages/agent/README.md), [AI request types](https://github.com/earendil-works/pi/blob/main/packages/ai/src/types.ts).

@@ -60,9 +60,11 @@ it("uses the configured Alpine pin for the action failure repair MCP server and 
   expect(download?.split(" ")).toContain(image);
 });
 
-it.each(workflows)("enforces the three-day npm cooldown in %s and its compiled workflow", name => {
+it.each(workflows)("enforces the three-day engine and npm cooldowns in %s", name => {
   const source = readFileSync(new URL(name, workflowsDirectory), "utf8");
   const compiled = readFileSync(new URL(name.replace(/\.md$/, ".lock.yml"), workflowsDirectory), "utf8");
+  const engine = source.match(/^engine:\n((?:[ \t]+[^\n]*\n)+)/m)?.[1];
+  expect(engine).toMatch(/^  cooldown: 3$/m);
   for (const content of [source, compiled]) {
     const env = content.match(/^env:\n((?:[ \t]+[^\n]*\n)+)/m)?.[1];
     expect(env).toMatch(/^  NPM_CONFIG_MIN_RELEASE_AGE: ["']3["']$/m);
@@ -76,9 +78,8 @@ it.each(["../.npmrc", "../skills/rig/.npmrc"])("enforces the three-day cooldown 
   expect(config).not.toContain("min-release-age-exclude");
 });
 
-it("keeps the declarative DeepSeek installation under the dependency cooldown", () => {
-  const source = readFileSync(new URL("rig-skill-integration-deepseek.md", workflowsDirectory), "utf8");
-  expect(source).toMatch(/^  cooldown: 3$/m);
+it("keeps the shared DeepSeek engine aligned with the integration workflow", () => {
+  expect(workflowVersion("shared/deepseek-harness.md")).toBe(workflowVersion("rig-skill-integration-deepseek.md"));
 });
 
 it.each([

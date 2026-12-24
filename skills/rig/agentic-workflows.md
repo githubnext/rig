@@ -27,8 +27,10 @@ In this repository, use `imports: [shared/rig.md]`. The template grants the
 launch commands and provisions Node.js 24. Install dependencies on the host;
 report missing dependencies rather than installing from the agent prompt.
 
-SDK v2 needs protocol 4 (Copilot CLI 1.0.113 or later). gh-aw v1.4.0
-supports SDK v2 in its built-in driver.
+SDK v2 needs protocol 4 (Copilot CLI 1.0.113 or later). This repository uses
+gh-aw v1.5.2 and Copilot CLI 1.0.128. Keep the three-day engine cooldown and
+update `checksums-sha256` with the release's `SHA256SUMS.txt` digest when
+changing the Copilot CLI version.
 
 Without the template, configure equivalent prerequisites:
 
@@ -89,15 +91,15 @@ generated `.lock.yml`.
 
 ### Engine dependency upgrades
 
-Select stable SDK and CLI releases published at least 72 hours ago. Keep Codex
-and Pi CLI pins aligned with their locked SDK versions, and keep the standalone
-skill's Copilot SDK pin aligned with the repository dependency. DeepSeek has no
-stable release yet, so retain its existing RC rather than selecting a newer preview.
+Select releases published at least 72 hours ago. Prefer stable SDKs and CLIs;
+this checkout uses a gh-aw prerelease and DeepSeek's RC channel. Keep Codex,
+Pi and DeepSeek CLI pins aligned with their locked SDK versions, and keep the
+standalone skill's Copilot SDK pin aligned with the repository dependency.
 
 The repository and standalone skill set `min-release-age=3` (days) in `.npmrc`.
 Workflow-level `NPM_CONFIG_MIN_RELEASE_AGE: "3"` also covers global CLI installs,
-which ignore project `.npmrc`, and no-checkout workflows. Keep DeepSeek's
-workflow engine's `cooldown: 3`. This is dependency release age, not
+which ignore project `.npmrc`, and no-checkout workflows. Set `cooldown: 3`
+under each workflow's `engine`. This is dependency release age, not
 `on.cooldown`, which delays workflow execution.
 
 Use the Microsoft-approved npm proxy in both project `.npmrc` files and in
@@ -154,14 +156,14 @@ and preserves its selector, `CODEX_HOME`, `gpt-5.3-codex` model, and non-secret
 `awf-proxy` API-key placeholder through `shell_environment_policy.set`.
 Pi uses the generated `PI_CODING_AGENT_DIR/models.json` gateway provider with
 that same non-secret placeholder; it does not use native Copilot OAuth or
-an OpenAI key. Its outer engine and judges pin `gpt-5.3-codex` to keep the
-integration model deterministic rather than using gh-aw's `auto` routing.
+an OpenAI key. The workflow router selects the outer Pi model; the judges
+use the harness-provisioned gateway model.
 Gemini inherits the CLI, model, and `GEMINI_API_BASE_URL`. AWF routes requests
 to `generativelanguage.googleapis.com` without exposing the key to the agent.
 
 DeepSeek uses a [repository-scoped engine definition](../../.github/workflows/shared/deepseek-harness.md)
 and [trusted launcher](../../.github/drivers/deepseek-harness.cjs). Both the outer
-CLI and Rig SDK runtime pin Harness 0.2.0-rc.2. The launcher discovers the
+CLI and Rig SDK runtime pin Harness 0.3.0-rc.4. The launcher discovers the
 configured Copilot endpoint through AWF `/reflect`, preserves its API path, and
 writes the `awf-proxy` route to `$DSH_HOME/cordis.patch.yml`. The CLI and SDK
 judges both use native Responses for `gpt-5.3-codex`, so AWF does not need to

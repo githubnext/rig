@@ -8,7 +8,8 @@ permissions:
   contents: read
 engine:
   id: gemini
-  version: "0.68.0"
+  version: "0.74.0"
+  cooldown: 3
 tools:
   bash: ["printf", "node"]
 skills:

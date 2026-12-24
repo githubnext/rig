@@ -246,7 +246,6 @@ it.each(["codex", "deepseek", "gemini", "pi"])("declares the %s workflow's provi
       expect(lock).toContain('"bash":["echo","ls","pwd","cat","head","tail","grep","wc","sort","uniq","date","yq","printf","node","safeoutputs:*"]');
     }
     if (engine === "deepseek") {
-      expect(markdown).toContain('version: "0.2.0-rc.2"');
       expect(markdown).toContain("shared/deepseek-harness.md");
       expect(lock).toContain("@deepseek-ai/dsh");
       expect(lock).toContain("DSH_MODEL: copilot/gpt-5.3-codex");

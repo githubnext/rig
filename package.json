@@ -25,12 +25,12 @@
     "typecheck": "tsc --noEmit"
   },
   "devDependencies": {
-    "@anthropic-ai/sdk": "1.8.0",
-    "@deepseek-ai/dsh-sdk-client": "0.2.0-rc.2",
-    "@earendil-works/pi-agent-core": "1.5.2",
-    "@earendil-works/pi-ai": "1.5.2",
-    "@microsoft/copilot-sdk": "2.0.0",
-    "@openai/codex-sdk": "0.169.0",
+    "@anthropic-ai/sdk": "1.22.0",
+    "@deepseek-ai/dsh-sdk-client": "0.3.0-rc.4",
+    "@earendil-works/pi-agent-core": "1.10.0",
+    "@earendil-works/pi-ai": "1.10.0",
+    "@microsoft/copilot-sdk": "2.0.15",
+    "@openai/codex-sdk": "0.178.0",
     "@types/node": "^25.9.1",
     "postcss": "8.5.28",
     "source-map-js": "file:packages/source-map-compat",
