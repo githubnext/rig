@@ -1,6 +1,6 @@
 /**
- * @file skills/rig/rig.ts @last-analyzed 757a5fe @edit-time 2026-12-10T07:33:08-08:00
- * @purpose Minimal TypeScript agent harness: typed schemas, prompt intents, addons, workflows, multi-engine runtime (Copilot SDK default), launcher CLI
+ * @file skills/rig/rig.ts @last-analyzed 646b6e4 @edit-time 2026-12-24T14:11:47-08:00
+ * @purpose Minimal TypeScript agent harness: typed schemas, prompt intents, addons, workflows, multi-engine runtime (Copilot SDK default), image generation, launcher CLI
  * @deps @microsoft/copilot-sdk; node:path,os,module,url,fs,fs/promises,child_process,util,async_hooks; optional ./engines/{anthropic,antigravity,codex,gemini,deepseek}.ts (lazy import)
  * T:Json type null|bool|num|str|Json[]|{[k]:Json}; T:ValidationResult {ok:true}|{ok:false;error}; T:JsonSchemaObject plain JSON Schema object
  * T:Schema type union String|Number|Integer|Boolean|Null|Unknown|Array|Object|Record|Enum|Optional|Nullable schema variants
@@ -9,7 +9,7 @@
  * T:AgentInputValue<T> type input accepting raw values or PromptIntent/PromptBuilder at any depth
  * T:AgentSpec<I,O> type {name?,instructions?,input?,output?,model?,maxTurns?,addons?,agents?,systemMessage?,tools?}; defaults name="agent",model="small",maxTurns=4,io=s.string
  * T:AgentFn<I,O> type callable (input,CallOptions?)=>Promise<O>; props agentName,inputSchema,outputSchema,spec,use(addons); T:CallOptions {signal?,timeout?,model?,maxTurns?}
- * T:AgentFactory/AgentOptions/AgentAskOptions/Agent engine contract; AgentFactory(opts{model,systemMessage?,tools?})=>Agent{ask(prompt,{signal?,outputSchema?})=>Promise<string>,close()}
+ * T:AgentFactory/AgentOptions/AgentAskOptions/Agent engine contract; AgentFactory(opts{model,systemMessage?,tools?})=>Agent|Promise<Agent> with optional generateImages?:ImageGenerator; Agent{ask(prompt,{signal?,outputSchema?})=>Promise<string>,close()}
  * T:AgentAddon/AgentAddonContext middleware (ctx,next); ctx={spec,agent,input,outputSchema,signal,turn,maxTurns,prompt,response?,completed,output?,nextPrompt?,error?}
  * T:SteeringOptions/TimeoutOptions/AgentRegistration addon option types; T:AgentDefinitionFactory=typeof agent
  * T:AgentError class kind(parse|validation),agent,turn,response,schema,schemaText; T:ResponseAnalysisResult {ok:true;output}|{ok:false;error:AgentError}
@@ -17,7 +17,8 @@
  * T:PromptIntent type declarative placeholder (mode prompt.text|read|write|glob|env|readAll|bashEach|...); T:PromptIntentOptions {cwd?,env?,timeout?,purpose?,signal?}
  * T:PromptBuilder class template-tag result (write(),line(),region(),get(name),toString(),vars); T:PromptHelpers type shape of p (not exported); T:PromptVariable<T> named binding
  * T:CopilotEngineOptions type Omit<CopilotClientOptions,mode> plus server?,workingDirectory?,imageGeneration?; T:DebugLogger RIG_DEBUG logger; T:LaunchOptions {cwd?,startServer?,typecheck?}; T:LauncherIo {stdin,stdout}
- * F:generateImages(prompt,{model?,signal?}) dispatches to AgentFactory.generateImages; T:GeneratedImage discriminated image bytes or provider file path
+ * F:generateImages(prompt,options?) GeneratedImage[] via engine AgentFactory.generateImages [NEW]
+ * T:ImageGenerationOptions {model?,signal?} [NEW]; T:ImageGenerator(prompt,opts)=>Promise<GeneratedImage[]> [NEW]; T:GeneratedImage {type:image,mimeType,base64}|{type:file,path} [NEW]
  * T:WorkflowSpec/Workflow/WorkflowContext/WorkflowMeta/WorkflowPhase/WorkflowEvent/WorkflowBudget types workflow model; ctx={input,call,pipeline,parallel,until,phase,log,budget,signal}
  * T:WorkflowCall/WorkflowCallOptions/WorkflowNestedOptions/RunWorkflowOptions/UntilOptions/UntilStep/PipelineStage types; call(agent,input,opts?)|.text(prompt)|.json(prompt,schema)|.workflow(child,args?)
  * T:WorkflowLimits {concurrency?,maxAgents?,maxWallMs?,warnAgents?}; T:WorkflowLimitError class thrown when maxAgents or maxWallMs exceeded
