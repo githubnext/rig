@@ -41,7 +41,7 @@ Then read [Behavior differences](#behavior-differences-to-keep-in-mind) before y
 | `phase(title)` | `phase(title)` | Same |
 | `{ phase: "Verify" }` on a call | `{ phase: "Verify" }` in call options | Overrides the ambient phase for that call only |
 | `{ label: "verify:x" }` | `{ label: "verify:x" }` | Appears in `agent_start`/`agent_done` events |
-| `{ model: "sonnet" }` | `{ model: "sonnet" }` | rig passes the id straight to the engine; use a full Claude model ID (e.g. `"claude-sonnet-4-5"`) when running with `anthropicEngine()` |
+| `{ model: "sonnet" }` | `{ model: "claude-sonnet-4-5" }` | rig passes the id straight to the engine without translating aliases, so `"sonnet"` is rejected by the Anthropic API; use the full Claude model ID with `anthropicEngine()` |
 | `{ effort: "high" }` | use a more capable model id or increase `maxTurns` | no `effort` option; prefer `model: "claude-opus-4-5"` over `"claude-haiku-4-5"` when quality matters |
 | `{ agentType: "Explore" }` | Prompt wording plus a narrow `tools` list | rig has no built-in read-only agent type |
 | `{ timeoutMs }` / `{ retries }` | `{ timeout }` on the call; `maxTurns` + `repair()` on the agent | rig retries are turn-based, not process-based |
@@ -57,8 +57,9 @@ Then read [Behavior differences](#behavior-differences-to-keep-in-mind) before y
 Globals such as `phase` and `log` also exist as module-level imports from `rig`.
 In a flat script, `budget` has no ambient import: use
 `const { budget } = currentWorkflow()!` (from `rig`) at module scope; it is the
-same meter that `body({ budget })` receives. `until` is only available on the
-`body` context.
+same meter that `body({ budget })` receives. `until` is also a module-level
+import from `rig` (it is not part of `"rig/globals"`), so a flat script can run a
+bounded convergence loop without a `workflow()` body.
 The launcher runs every program — including one whose root export is an `agent` —
 inside a workflow run, so a partially ported script can call `phase()` and `log()`
 at top level before the orchestration itself moves into `workflow({ body })`.
