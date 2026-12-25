@@ -19,6 +19,7 @@ vi.mock("@deepseek-ai/dsh-sdk-client", () => ({
 
 import { agent, configureAgent, defineTool, repair, s } from "rig";
 import { deepseekEngine } from "rig/engines/deepseek";
+import { inferenceUsage } from "./inference-usage.fixture.ts";
 
 function completed(finalResponse = "ok") {
   return {
@@ -285,4 +286,26 @@ it("cancels a real SDK subprocess waiting for a turn to finish", async () => {
   } finally {
     await runtimeAgent.close();
   }
+});
+
+it("traces usage for each assistant message step and tolerates malformed events", async () => {
+  const message = (step: number, usage?: object) => ({
+    type: "assistant/message",
+    data: { turn: 1, step, message: { source: { provider: "deepseek", model: "small" } }, stream: [], ...(usage && { usage }) },
+  });
+  mocks.run.mockResolvedValueOnce({
+    ...completed(),
+    events: [
+      message(1, { inputTokens: 10, outputTokens: 3, cacheReadTokens: 6, reasoningTokens: 1 }),
+      { type: "assistant/message", data: {} },
+      message(2),
+      ...completed().events,
+    ],
+  });
+  const runtimeAgent = await deepseekEngine()({ model: "small" });
+
+  await expect(inferenceUsage(() => runtimeAgent.ask("hello"))).resolves.toEqual({
+    calls: 2, inputTokens: 10, outputTokens: 3, cachedTokens: 6,
+  });
+  await runtimeAgent.close();
 });

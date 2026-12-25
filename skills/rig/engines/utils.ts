@@ -4,6 +4,10 @@ export function imageObject(value: unknown): Record<string, unknown> | undefined
   return value !== null && typeof value === "object" && !Array.isArray(value) ? value as Record<string, unknown> : undefined;
 }
 
+export function numberValue(value: unknown): number | undefined {
+  return typeof value === "number" ? value : undefined;
+}
+
 export async function requestImageJson(provider: string, url: string, headers: Record<string, string>, body: object, signal?: AbortSignal): Promise<unknown> {
   const response = await fetch(url, {
     method: "POST",

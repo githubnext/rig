@@ -3,7 +3,7 @@ import type { ClientOptions } from "@anthropic-ai/sdk";
 import { betaTool } from "@anthropic-ai/sdk/helpers/beta/json-schema";
 import { jsonSchemaOutputFormat } from "@anthropic-ai/sdk/helpers/json-schema";
 import type { BetaMessage, BetaMessageParam, BetaTextBlock, BetaTextBlockParam } from "@anthropic-ai/sdk/resources/beta";
-import { debug } from "../rig.ts";
+import { debug, traceInference } from "../rig.ts";
 import type { AgentFactory, Tool } from "../rig.ts";
 import { agentLifecycle, objectToolSchema, toolResultText } from "./utils.ts";
 
@@ -50,6 +50,9 @@ export function anthropicEngine(options: AnthropicEngineOptions = {}): AgentFact
               output_config: { format: outputFormat },
             }),
           }, { signal });
+          for await (const message of runner) {
+            traceAnthropicMessage(message);
+          }
           const response = await runner.runUntilDone();
           signal.throwIfAborted();
           messages = [...runner.params.messages];
@@ -120,6 +123,20 @@ function supportsStructuredSchema(value: unknown): boolean {
     return supportsStructuredSchema(schema["items"]);
   }
   return ["string", "number", "integer", "boolean", "null"].includes(String(schema["type"]));
+}
+
+function traceAnthropicMessage(message: BetaMessage): void {
+  traceInference(() => {
+    const { usage } = message;
+    const cached = usage.cache_read_input_tokens ?? 0;
+    return {
+      engine: "anthropic",
+      model: message.model,
+      inputTokens: usage.input_tokens + cached + (usage.cache_creation_input_tokens ?? 0),
+      outputTokens: usage.output_tokens,
+      cachedTokens: cached,
+    };
+  });
 }
 
 function contentText(content: BetaMessage["content"]): string {

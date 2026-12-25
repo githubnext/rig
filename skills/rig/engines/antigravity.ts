@@ -1,7 +1,7 @@
 import { isAbsolute } from "node:path";
-import { debug, type AgentFactory, type ImageGenerator } from "../rig.ts";
+import { debug, traceInference, type AgentFactory, type ImageGenerator } from "../rig.ts";
 import { runJsonCli } from "./cli.ts";
-import { agentLifecycle, imageObject } from "./utils.ts";
+import { agentLifecycle, imageObject, numberValue } from "./utils.ts";
 
 const debugCreate = debug("engine:antigravity:create");
 const debugAsk = debug("engine:antigravity:ask");
@@ -50,6 +50,7 @@ export function antigravityEngine(options: AntigravityEngineOptions = {}): Agent
             "-p", !conversationId && systemMessage ? `${systemMessage}\n\n${prompt}` : prompt,
           ], turnSignal);
           turnSignal.throwIfAborted();
+          traceUsage(model, output);
           const { id, response } = parseResult(output);
           conversationId = id;
           debugResponse({ model, conversationId, response });
@@ -74,6 +75,7 @@ export function antigravityEngine(options: AntigravityEngineOptions = {}): Agent
     ], signal);
     if (!Array.isArray(events)) throw new Error("Antigravity CLI returned an invalid image stream");
     const result = imageObject(events.at(-1));
+    traceUsage(model, result?.["result"]);
     const { id, response } = parseResult(result?.["event"] === "result" ? result["result"] : undefined);
     const outputs: string[] = [];
     for (const event of events) {
@@ -90,13 +92,28 @@ export function antigravityEngine(options: AntigravityEngineOptions = {}): Agent
     const paths = imageObject(JSON.parse(response))?.["paths"];
     if (!Array.isArray(paths)) throw new Error("Antigravity returned invalid image paths");
     return paths.map((path: unknown) => {
-      if (typeof path !== "string" || !isAbsolute(path) || !outputs.some(output => reportsPath(output, path))) {
+      if (typeof path !== "string" || !isAbsolute(path) || !outputs.some((output: string) => reportsPath(output, path))) {
         throw new Error("Antigravity returned an unconfirmed image path");
       }
       return { type: "file", path };
     });
   };
   return Object.assign(createAgent, { generateImages: generate });
+}
+
+function traceUsage(model: string, output: unknown): void {
+  const usage = imageObject(imageObject(output)?.["usage"]);
+  if (!usage) {
+    return;
+  }
+  const count = (key: string) => numberValue(usage[key]);
+  traceInference({
+    engine: "antigravity",
+    model,
+    inputTokens: count("input_tokens"),
+    outputTokens: count("output_tokens"),
+    cachedTokens: count("cache_read_tokens"),
+  });
 }
 
 function reportsPath(output: string, path: string): boolean {

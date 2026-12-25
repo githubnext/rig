@@ -1,6 +1,6 @@
 import { DeepSeekHarness } from "@deepseek-ai/dsh-sdk-client";
 import type { DeepSeekHarnessOptions, RunResult } from "@deepseek-ai/dsh-sdk-client";
-import { debug } from "../rig.ts";
+import { debug, traceInference } from "../rig.ts";
 import type { AgentFactory } from "../rig.ts";
 import { agentLifecycle } from "./utils.ts";
 
@@ -45,6 +45,7 @@ export function deepseekEngine(options: DeepSeekEngineOptions = {}): AgentFactor
             signal.throwIfAborted();
             run = session.run(fullPrompt);
             const result = await Promise.race([run, aborted]);
+            traceDeepSeekEvents(result);
             signal.throwIfAborted();
             firstTurn = false;
             assertCompleted(result);
@@ -76,6 +77,24 @@ export function deepseekEngine(options: DeepSeekEngineOptions = {}): AgentFactor
       },
     };
   };
+}
+
+function traceDeepSeekEvents(result: RunResult): void {
+  if (!Array.isArray(result.events)) {
+    return;
+  }
+  for (const event of result.events) {
+    if (event.type !== "assistant/message") {
+      continue;
+    }
+    traceInference(() => ({
+      engine: "deepseek",
+      model: event.data.message.source.model,
+      inputTokens: event.data.usage?.inputTokens,
+      outputTokens: event.data.usage?.outputTokens,
+      cachedTokens: event.data.usage?.cacheReadTokens,
+    }));
+  }
 }
 
 function assertCompleted(result: RunResult): void {

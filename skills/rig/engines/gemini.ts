@@ -1,8 +1,8 @@
 import { randomUUID } from "node:crypto";
 import { runJsonCli } from "./cli.ts";
-import { debug } from "../rig.ts";
+import { debug, traceInference } from "../rig.ts";
 import type { AgentFactory, GeneratedImage, ImageGenerator } from "../rig.ts";
-import { agentLifecycle, imageObject, requestImageJson } from "./utils.ts";
+import { agentLifecycle, imageObject, numberValue, requestImageJson } from "./utils.ts";
 
 const debugCreate = debug("engine:gemini:create");
 const debugAsk = debug("engine:gemini:ask");
@@ -70,6 +70,7 @@ export function geminiEngine(options: GeminiEngineOptions = {}): AgentFactory {
             signal,
           });
           signal.throwIfAborted();
+          traceGeminiStats(output);
           if (!isGeminiOutput(output)) {
             throw new Error("Gemini CLI returned an invalid response envelope");
           }
@@ -113,6 +114,23 @@ export function geminiEngine(options: GeminiEngineOptions = {}): AgentFactory {
     return images;
   };
   return Object.assign(createAgent, { generateImages: generate });
+}
+
+function traceGeminiStats(output: unknown): void {
+  const models = imageObject(imageObject(imageObject(output)?.["stats"])?.["models"]);
+  for (const [model, value] of Object.entries(models ?? {})) {
+    const tokens = imageObject(imageObject(value)?.["tokens"]);
+    const count = (key: string) => numberValue(tokens?.[key]);
+    const candidates = count("candidates");
+    const thoughts = count("thoughts");
+    traceInference({
+      engine: "gemini",
+      model,
+      inputTokens: count("prompt") ?? count("input"),
+      outputTokens: candidates === undefined && thoughts === undefined ? undefined : (candidates ?? 0) + (thoughts ?? 0),
+      cachedTokens: count("cached"),
+    });
+  }
 }
 
 function isGeminiOutput(value: unknown): value is GeminiOutput {

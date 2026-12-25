@@ -37,6 +37,7 @@
  * F:launchRigProgram(path,opts?) imports .ts program in-process inside root workflow; F:runLauncherCli(argv?,opts?,io?) flags --server,--typecheck,--connection-fd=<fd>
  * F:defineTool(name,config); F:analyzeResponse(resp,schema,name,turn) parse+validate; F:defaultRepairPrompt(spec,err) re-prompt text; F:toJsonSchema(schema)
  * F:debug(category) lazy JSONL stderr logger gated by RIG_DEBUG patterns (globs, -prefix excludes)
+ * F:traceInference(call|thunk)/inferenceTracer() report engine model calls as rig.inference records; T:InferenceCall {engine,model?,inputTokens?,outputTokens?,cachedTokens?}/InferenceUsage; usage totals on agent:complete/failure and workflow agent_done/failed, run_done/failed
  * F:workflow(spec)/runWorkflow(wf,opts?)/currentWorkflow()/phase(name)/log(msg) workflow API via AsyncLocalStorage
  * F:parallel(thunks)/pipeline(items,...stages)/until(opts,step) concurrency and loop helpers; failed thunks yield null except WorkflowLimitError
  * addon:repair() opt-in; re-prompts on parse/validation failure up to maxTurns, then sets ctx.error (without it, failure throws AgentError)
@@ -684,16 +685,21 @@ export function copilotEngine(options: CopilotEngineOptions = {}): AgentFactory 
       }
       throw error;
     });
-    if (!imageOnly) {
-      session.on?.((event: unknown) => {
+    let traceCall = inferenceTracer();
+    session.on?.((event) => {
+      if (!imageOnly) {
         debugCopilotEvent(() => event);
-      });
-    }
+      }
+      if (event.type === "assistant.usage") {
+        traceCall(() => copilotInference(event.data));
+      }
+    });
 
     const agent: Agent = {
       async ask(prompt, askOptions = {}) {
         debugCopilotAsk({ prompt, structured: askOptions.outputSchema !== undefined });
         throwIfAborted(askOptions.signal);
+        traceCall = inferenceTracer();
         const response = await abortable(
           session.sendAndWait(
             {
@@ -781,6 +787,20 @@ export function copilotEngine(options: CopilotEngineOptions = {}): AgentFactory 
     return images;
   };
   return Object.assign(async (agentOptions: AgentOptions) => (await createAgent(agentOptions)).agent, { generateImages: generate });
+}
+
+function copilotInference(data: SessionEventPayload<"assistant.usage">["data"]): InferenceCall {
+  return {
+    engine: "copilot",
+    model: data.model,
+    inputTokens: data.inputTokens,
+    outputTokens: data.outputTokens,
+    cachedTokens: data.cacheReadTokens,
+  };
+}
+
+function definedFields<T extends Record<string, unknown>>(value: T): T {
+  return Object.fromEntries(Object.entries(value).filter(([, entry]) => entry !== undefined)) as T;
 }
 
 export function normalizeResponseSchema(schema: JsonSchemaObject): JsonSchemaObject {
@@ -918,6 +938,109 @@ const debugLauncherProgram = debug("launcher:program");
 const debugLauncherTypecheck = debug("launcher:typecheck");
 const debugLauncherResult = debug("launcher:result");
 const debugWorkflowEvent = debug("workflow:event");
+const debugInference = debug("inference");
+
+/**
+ * One model inference call reported by an engine, normalized to the fields
+ * every engine exposes.  `inputTokens` includes `cachedTokens` (prompt tokens
+ * served from cache).  Engines that only report per-turn or per-process
+ * aggregates report one call per aggregate.
+ */
+export type InferenceCall = {
+  engine: string;
+  model?: string | undefined;
+  inputTokens?: number | undefined;
+  outputTokens?: number | undefined;
+  cachedTokens?: number | undefined;
+};
+
+/** Running totals of the inference calls made within an agent call or workflow run. */
+export type InferenceUsage = {
+  calls: number;
+  inputTokens: number;
+  outputTokens: number;
+  cachedTokens: number;
+};
+
+type InferenceScope = {
+  parent: InferenceScope | undefined;
+  fields: Record<string, unknown>;
+  usage: InferenceUsage;
+};
+
+const inferenceStore = new AsyncLocalStorage<InferenceScope>();
+
+function emptyInferenceUsage(): InferenceUsage {
+  return { calls: 0, inputTokens: 0, outputTokens: 0, cachedTokens: 0 };
+}
+
+function runInferenceScope<T>(
+  fields: Record<string, unknown>,
+  body: (scope: InferenceScope) => T,
+  usage: InferenceUsage = emptyInferenceUsage(),
+): T {
+  const scope: InferenceScope = { parent: inferenceStore.getStore(), fields, usage };
+  return inferenceStore.run(scope, () => body(scope));
+}
+
+function usageFields(usage: InferenceUsage): { usage?: InferenceUsage } {
+  return usage.calls > 0 ? { usage: { ...usage } } : {};
+}
+
+function finiteNumber(value: unknown): number | undefined {
+  return typeof value === "number" && Number.isFinite(value) ? value : undefined;
+}
+
+function recordInference(scope: InferenceScope | undefined, call: InferenceCall): void {
+  const context: Record<string, unknown> = {};
+  const scopes: InferenceScope[] = [];
+  for (let current = scope; current; current = current.parent) {
+    scopes.push(current);
+  }
+  for (const current of scopes.reverse()) {
+    Object.assign(context, current.fields);
+  }
+  debugInference(() => ({ ...context, ...definedFields(call) }));
+  for (const current of scopes) {
+    current.usage.calls += 1;
+    current.usage.inputTokens += finiteNumber(call.inputTokens) ?? 0;
+    current.usage.outputTokens += finiteNumber(call.outputTokens) ?? 0;
+    current.usage.cachedTokens += finiteNumber(call.cachedTokens) ?? 0;
+  }
+}
+
+type InferenceReport = InferenceCall | (() => InferenceCall | undefined);
+
+function reportInference(scope: InferenceScope | undefined, report: InferenceReport): void {
+  try {
+    const call = typeof report === "function" ? report() : report;
+    if (call !== undefined) {
+      recordInference(scope, call);
+    }
+  } catch {
+    // Tracing must not affect rig execution, even when an engine payload is malformed.
+  }
+}
+
+/**
+ * Reports one model inference call to the trace (`RIG_DEBUG=inference`) and
+ * to the usage totals of the enclosing agent call and workflow run.  Engines
+ * call this for every model request they can observe; pass a thunk when
+ * extracting fields from an engine payload could throw.
+ */
+export function traceInference(report: InferenceReport): void {
+  reportInference(inferenceStore.getStore(), report);
+}
+
+/**
+ * Captures the current agent/workflow attribution and returns a reporter bound
+ * to it, for engines whose usage events arrive outside the caller's async
+ * context (for example SDK event callbacks).
+ */
+export function inferenceTracer(): (report: InferenceReport) => void {
+  const scope = inferenceStore.getStore();
+  return (report) => reportInference(scope, report);
+}
 
 export type AgentAddonContext = {
   spec: NormalizedAgentSpec<any, any>;
@@ -2194,8 +2317,9 @@ export function agent(spec: AgentSpec<any, any>): AgentFn<any, any> {
   const inputSchema = normalizedSpec.input ?? defaultStringSchema;
   const outputSchema = normalizedSpec.output ?? defaultStringSchema;
 
-  const invoke = async (input: unknown, options: CallOptions = {}) => {
+  const invoke = (input: unknown, options: CallOptions = {}) => runInferenceScope({ agent: normalizedSpec.name }, async (inference) => {
     const runtime = resolveCallRuntime(normalizedSpec, options);
+    inference.fields["model"] = runtime.model;
     const normalizedInput = normalizeInput(input, inputSchema);
     let prompt = renderPrompt(normalizedSpec, normalizedInput);
     let lastResponse = "";
@@ -2215,6 +2339,7 @@ export function agent(spec: AgentSpec<any, any>): AgentFn<any, any> {
     try {
       for (let turn = 1; turn <= runtime.maxTurns; turn += 1) {
         throwIfAborted(runtime.signal);
+        inference.fields["turn"] = turn;
         debugAgentTurn({ agent: normalizedSpec.name, turn, prompt });
         const context: AgentAddonContext = {
           spec: normalizedSpec,
@@ -2245,7 +2370,7 @@ export function agent(spec: AgentSpec<any, any>): AgentFn<any, any> {
           throw context.error;
         }
         if (context.completed) {
-          debugAgentComplete({ agent: normalizedSpec.name, turn, output: context.output });
+          debugAgentComplete({ agent: normalizedSpec.name, turn, output: context.output, ...usageFields(inference.usage) });
           return context.output;
         }
         if (context.nextPrompt !== undefined) {
@@ -2256,7 +2381,7 @@ export function agent(spec: AgentSpec<any, any>): AgentFn<any, any> {
         if (context.response !== undefined) {
           const analysis = analyzeResponse(context.response, context.outputSchema, context.spec.name, context.turn);
           if (analysis.ok) {
-            debugAgentComplete({ agent: normalizedSpec.name, turn, output: analysis.output });
+            debugAgentComplete({ agent: normalizedSpec.name, turn, output: analysis.output, ...usageFields(inference.usage) });
             return analysis.output;
           }
           debugAgentError({ agent: normalizedSpec.name, turn, error: analysis.error });
@@ -2268,7 +2393,7 @@ export function agent(spec: AgentSpec<any, any>): AgentFn<any, any> {
       }
     } catch (error) {
       failure = error;
-      debugAgentFailure({ agent: normalizedSpec.name, error });
+      debugAgentFailure({ agent: normalizedSpec.name, error, ...usageFields(inference.usage) });
       throw error;
     } finally {
       try {
@@ -2289,7 +2414,7 @@ export function agent(spec: AgentSpec<any, any>): AgentFn<any, any> {
     }
 
     throw new Error(`Agent ${normalizedSpec.name} failed after ${runtime.maxTurns} turns. Last response:\n${lastResponse}`);
-  };
+  });
 
   const fn = (async (input: unknown, options: CallOptions = {}) => invoke(input, options)) as AgentFn<any, any>;
 
@@ -2346,12 +2471,12 @@ export type WorkflowEvent =
   | { type: "run_start"; meta: WorkflowMeta; ts: number }
   | { type: "phase_start"; phase: string; ts: number }
   | { type: "agent_start"; id: number; agent: string; phase?: string; label?: string; ts: number }
-  | { type: "agent_done"; id: number; agent: string; phase?: string; label?: string; ms: number; ts: number }
-  | { type: "agent_failed"; id: number; agent: string; phase?: string; label?: string; error: string; ms: number; ts: number }
+  | { type: "agent_done"; id: number; agent: string; phase?: string; label?: string; ms: number; usage?: InferenceUsage; ts: number }
+  | { type: "agent_failed"; id: number; agent: string; phase?: string; label?: string; error: string; ms: number; usage?: InferenceUsage; ts: number }
   | { type: "log"; message: string; phase?: string; ts: number }
   | { type: "warning"; message: string; ts: number }
-  | { type: "run_done"; status: "completed" | "aborted"; ms: number; ts: number }
-  | { type: "run_failed"; error: string; ms: number; ts: number };
+  | { type: "run_done"; status: "completed" | "aborted"; ms: number; usage?: InferenceUsage; ts: number }
+  | { type: "run_failed"; error: string; ms: number; usage?: InferenceUsage; ts: number };
 
 export type UntilOptions = {
   max: number;
@@ -2679,13 +2804,14 @@ export async function runWorkflow<Input, Output>(
     const fields = eventFields(phase, label);
     const callStarted = Date.now();
     emit({ type: "agent_start", id, agent: agentName, ...fields, ts: callStarted });
+    const callUsage = emptyInferenceUsage();
 
     try {
-      const output = await limiter.run(() => worker(input, {
+      const output = await limiter.run(() => runInferenceScope({ call: id, ...fields }, () => worker(input, {
         ...agentOptions,
         signal: combinedSignal(signal, callSignal),
-      }));
-      emit({ type: "agent_done", id, agent: agentName, ...fields, ms: Date.now() - callStarted, ts: Date.now() });
+      }), callUsage));
+      emit({ type: "agent_done", id, agent: agentName, ...fields, ms: Date.now() - callStarted, ...usageFields(callUsage), ts: Date.now() });
       return output;
     } catch (error) {
       emit({
@@ -2695,6 +2821,7 @@ export async function runWorkflow<Input, Output>(
         ...fields,
         error: errorMessage(error),
         ms: Date.now() - callStarted,
+        ...usageFields(callUsage),
         ts: Date.now(),
       });
       return null;
@@ -2778,22 +2905,26 @@ export async function runWorkflow<Input, Output>(
   }) as WorkflowCall["workflow"];
 
   const context = makeContext(options.args as Input);
+  const runUsage = emptyInferenceUsage();
 
   try {
-    const body = Promise.resolve(
-      workflowStore.run(context as WorkflowContext<unknown>, () => definition.body(context)),
-    );
+    const body = Promise.resolve(runInferenceScope(
+      { workflow: definition.meta.name },
+      () => workflowStore.run(context as WorkflowContext<unknown>, () => definition.body(context)),
+      runUsage,
+    ));
     const output = await (wallLimit === undefined ? body : Promise.race([body, wallLimit]));
     emit({
       type: "run_done",
       status: signal.aborted ? "aborted" : "completed",
       ms: Date.now() - started,
+      ...usageFields(runUsage),
       ts: Date.now(),
     });
     return output;
   } catch (error) {
     if (!controller.signal.aborted) controller.abort(error);
-    emit({ type: "run_failed", error: errorMessage(error), ms: Date.now() - started, ts: Date.now() });
+    emit({ type: "run_failed", error: errorMessage(error), ms: Date.now() - started, ...usageFields(runUsage), ts: Date.now() });
     throw error;
   } finally {
     if (timer !== undefined) clearTimeout(timer);
