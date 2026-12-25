@@ -555,26 +555,11 @@ describe("agent invocation", () => {
       model: "small",
       turn: 1,
       engine: "copilot",
-      id: "call-1",
       inputTokens: 10,
       outputTokens: 5,
-      cacheReadTokens: 2,
-      cost: 1,
-      durationMs: 30,
-      stopReason: "stop",
-      details: { initiator: "user" },
+      cachedTokens: 2,
     });
-    expect(logs[2].data.usage).toEqual({
-      calls: 2,
-      requests: 2,
-      inputTokens: 30,
-      outputTokens: 10,
-      cacheReadTokens: 4,
-      cacheWriteTokens: 0,
-      reasoningTokens: 0,
-      cost: 2,
-      durationMs: 60,
-    });
+    expect(logs[2].data.usage).toEqual({ calls: 2, inputTokens: 30, outputTokens: 10, cachedTokens: 4 });
   });
 
   it("attributes inference calls to workflow calls and ignores malformed engine payloads", async () => {
@@ -602,7 +587,7 @@ describe("agent invocation", () => {
     ]);
     const done = events.filter((event) => event.type === "agent_done");
     expect(done.map((event) => event.usage?.inputTokens)).toEqual([3, 3]);
-    expect(events.at(-1)).toMatchObject({ type: "run_done", usage: { calls: 2, requests: 2, inputTokens: 6, outputTokens: 2 } });
+    expect(events.at(-1)).toMatchObject({ type: "run_done", usage: { calls: 2, inputTokens: 6, outputTokens: 2, cachedTokens: 0 } });
   });
 
   it("exposes the SDK-neutral agent through an addon", async () => {

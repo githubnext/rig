@@ -127,20 +127,14 @@ function supportsStructuredSchema(value: unknown): boolean {
 
 function traceAnthropicMessage(message: BetaMessage): void {
   traceInference(() => {
-    const usage = message.usage;
-    const cacheRead = usage.cache_read_input_tokens ?? 0;
-    const cacheWrite = usage.cache_creation_input_tokens ?? 0;
+    const { usage } = message;
+    const cached = usage.cache_read_input_tokens ?? 0;
     return {
       engine: "anthropic",
-      provider: "anthropic",
       model: message.model,
-      id: message.id,
-      inputTokens: usage.input_tokens + cacheRead + cacheWrite,
+      inputTokens: usage.input_tokens + cached + (usage.cache_creation_input_tokens ?? 0),
       outputTokens: usage.output_tokens,
-      cacheReadTokens: cacheRead,
-      cacheWriteTokens: cacheWrite,
-      stopReason: message.stop_reason ?? undefined,
-      ...(usage.service_tier && { details: { serviceTier: usage.service_tier } }),
+      cachedTokens: cached,
     };
   });
 }

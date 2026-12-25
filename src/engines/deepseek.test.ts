@@ -305,7 +305,7 @@ it("traces usage for each assistant message step and tolerates malformed events"
   const runtimeAgent = await deepseekEngine()({ model: "small" });
 
   await expect(inferenceUsage(() => runtimeAgent.ask("hello"))).resolves.toEqual({
-    calls: 2, requests: 2, inputTokens: 10, outputTokens: 3, cacheReadTokens: 6, cacheWriteTokens: 0, reasoningTokens: 1,
+    calls: 2, inputTokens: 10, outputTokens: 3, cachedTokens: 6,
   });
   await runtimeAgent.close();
 });

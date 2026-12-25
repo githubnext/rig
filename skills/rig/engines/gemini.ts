@@ -70,7 +70,7 @@ export function geminiEngine(options: GeminiEngineOptions = {}): AgentFactory {
             signal,
           });
           signal.throwIfAborted();
-          traceGeminiStats(output, sessionId ?? nextSessionId);
+          traceGeminiStats(output);
           if (!isGeminiOutput(output)) {
             throw new Error("Gemini CLI returned an invalid response envelope");
           }
@@ -116,28 +116,19 @@ export function geminiEngine(options: GeminiEngineOptions = {}): AgentFactory {
   return Object.assign(createAgent, { generateImages: generate });
 }
 
-function traceGeminiStats(output: unknown, session: string): void {
+function traceGeminiStats(output: unknown): void {
   const models = imageObject(imageObject(imageObject(output)?.["stats"])?.["models"]);
   for (const [model, value] of Object.entries(models ?? {})) {
-    const stats = imageObject(value);
-    const api = imageObject(stats?.["api"]);
-    const tokens = imageObject(stats?.["tokens"]);
-    const count = (source: Record<string, unknown> | undefined, key: string) =>
-      typeof source?.[key] === "number" ? source[key] : undefined;
-    const candidates = count(tokens, "candidates");
-    const thoughts = count(tokens, "thoughts");
+    const tokens = imageObject(imageObject(value)?.["tokens"]);
+    const count = (key: string) => typeof tokens?.[key] === "number" ? tokens[key] : undefined;
+    const candidates = count("candidates");
+    const thoughts = count("thoughts");
     traceInference({
       engine: "gemini",
-      provider: "google",
       model,
-      inputTokens: count(tokens, "prompt") ?? count(tokens, "input"),
+      inputTokens: count("prompt") ?? count("input"),
       outputTokens: candidates === undefined && thoughts === undefined ? undefined : (candidates ?? 0) + (thoughts ?? 0),
-      cacheReadTokens: count(tokens, "cached"),
-      reasoningTokens: thoughts,
-      totalTokens: count(tokens, "total"),
-      durationMs: count(api, "totalLatencyMs"),
-      requests: count(api, "totalRequests"),
-      details: { session, ...(count(api, "totalErrors") && { errors: count(api, "totalErrors") }), ...(count(tokens, "tool") && { toolTokens: count(tokens, "tool") }) },
+      cachedTokens: count("cached"),
     });
   }
 }

@@ -320,6 +320,6 @@ it("traces per-model Gemini CLI stats", async () => {
   const runtimeAgent = await geminiEngine()({ model: "gemini-pro" });
 
   await expect(inferenceUsage(() => runtimeAgent.ask("hello"))).resolves.toEqual({
-    calls: 2, requests: 3, inputTokens: 110, outputTokens: 37, cacheReadTokens: 40, cacheWriteTokens: 0, reasoningTokens: 15, durationMs: 1000,
+    calls: 2, inputTokens: 110, outputTokens: 37, cachedTokens: 40,
   });
 });

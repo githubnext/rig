@@ -84,21 +84,13 @@ function traceDeepSeekEvents(result: RunResult): void {
     if (event.type !== "assistant/message") {
       continue;
     }
-    traceInference(() => {
-      const { message, usage, turn, step, interrupted } = event.data;
-      return {
-        engine: "deepseek",
-        provider: message.source.provider,
-        model: message.source.model,
-        inputTokens: usage?.inputTokens,
-        outputTokens: usage?.outputTokens,
-        totalTokens: usage?.totalTokens,
-        cacheReadTokens: usage?.cacheReadTokens,
-        cacheWriteTokens: usage?.cacheWriteTokens,
-        reasoningTokens: usage?.reasoningTokens,
-        details: { session: result.sessionId, turn, step, ...(interrupted && { interrupted }) },
-      };
-    });
+    traceInference(() => ({
+      engine: "deepseek",
+      model: event.data.message.source.model,
+      inputTokens: event.data.usage?.inputTokens,
+      outputTokens: event.data.usage?.outputTokens,
+      cachedTokens: event.data.usage?.cacheReadTokens,
+    }));
   }
 }
 

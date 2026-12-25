@@ -128,24 +128,13 @@ function tracePiMessages(messages: readonly AgentMessage[]): void {
     if (message.role !== "assistant") {
       continue;
     }
-    traceInference(() => {
-      const { usage } = message;
-      return {
-        engine: "pi",
-        provider: message.provider,
-        model: message.model,
-        id: message.responseId,
-        inputTokens: usage.input + usage.cacheRead + usage.cacheWrite,
-        outputTokens: usage.output,
-        cacheReadTokens: usage.cacheRead,
-        cacheWriteTokens: usage.cacheWrite,
-        reasoningTokens: usage.reasoning,
-        totalTokens: usage.totalTokens,
-        cost: usage.cost.total,
-        stopReason: message.stopReason,
-        ...(message.responseModel !== undefined && message.responseModel !== message.model && { details: { responseModel: message.responseModel } }),
-      };
-    });
+    traceInference(() => ({
+      engine: "pi",
+      model: message.model,
+      inputTokens: message.usage.input + message.usage.cacheRead + message.usage.cacheWrite,
+      outputTokens: message.usage.output,
+      cachedTokens: message.usage.cacheRead,
+    }));
   }
 }
 

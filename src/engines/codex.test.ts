@@ -230,6 +230,6 @@ it("traces Codex turn usage", async () => {
   const runtimeAgent = await codexEngine()({ model: "small" });
 
   await expect(inferenceUsage(() => runtimeAgent.ask("hello"))).resolves.toEqual({
-    calls: 1, requests: 1, inputTokens: 10, outputTokens: 6, cacheReadTokens: 4, cacheWriteTokens: 1, reasoningTokens: 2,
+    calls: 1, inputTokens: 10, outputTokens: 6, cachedTokens: 4,
   });
 });

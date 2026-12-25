@@ -291,6 +291,6 @@ it("traces every message yielded by the tool runner", async () => {
   const runtimeAgent = await anthropicEngine()({ model: "claude-test" });
 
   await expect(inferenceUsage(() => runtimeAgent.ask("hello"))).resolves.toEqual({
-    calls: 2, requests: 2, inputTokens: 50, outputTokens: 10, cacheReadTokens: 14, cacheWriteTokens: 6, reasoningTokens: 0,
+    calls: 2, inputTokens: 50, outputTokens: 10, cachedTokens: 14,
   });
 });

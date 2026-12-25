@@ -37,7 +37,7 @@
  * F:launchRigProgram(path,opts?) imports .ts program in-process inside root workflow; F:runLauncherCli(argv?,opts?,io?) flags --server,--typecheck,--connection-fd=<fd>
  * F:defineTool(name,config); F:analyzeResponse(resp,schema,name,turn) parse+validate; F:defaultRepairPrompt(spec,err) re-prompt text; F:toJsonSchema(schema)
  * F:debug(category) lazy JSONL stderr logger gated by RIG_DEBUG patterns (globs, -prefix excludes)
- * F:traceInference(call|thunk)/inferenceTracer() report engine model calls as rig.inference records; T:InferenceCall/InferenceUsage; usage totals on agent:complete/failure and workflow agent_done/failed, run_done/failed
+ * F:traceInference(call|thunk)/inferenceTracer() report engine model calls as rig.inference records; T:InferenceCall {engine,model?,inputTokens?,outputTokens?,cachedTokens?}/InferenceUsage; usage totals on agent:complete/failure and workflow agent_done/failed, run_done/failed
  * F:workflow(spec)/runWorkflow(wf,opts?)/currentWorkflow()/phase(name)/log(msg) workflow API via AsyncLocalStorage
  * F:parallel(thunks)/pipeline(items,...stages)/until(opts,step) concurrency and loop helpers; failed thunks yield null except WorkflowLimitError
  * addon:repair() opt-in; re-prompts on parse/validation failure up to maxTurns, then sets ctx.error (without it, failure throws AgentError)
@@ -691,7 +691,7 @@ export function copilotEngine(options: CopilotEngineOptions = {}): AgentFactory 
         debugCopilotEvent(() => event);
       }
       if (event.type === "assistant.usage") {
-        traceCall(() => copilotInference(event.data, event.agentId));
+        traceCall(() => copilotInference(event.data));
       }
     });
 
@@ -789,34 +789,13 @@ export function copilotEngine(options: CopilotEngineOptions = {}): AgentFactory 
   return Object.assign(async (agentOptions: AgentOptions) => (await createAgent(agentOptions)).agent, { generateImages: generate });
 }
 
-function copilotInference(data: SessionEventPayload<"assistant.usage">["data"], agentId: string | undefined): InferenceCall {
-  const details = definedFields({
-    agentId,
-    initiator: data.initiator,
-    interactionType: data.interactionType,
-    responseModel: data.responseModel,
-    providerCallId: data.providerCallId,
-    serviceRequestId: data.serviceRequestId,
-    reasoningEffort: data.reasoningEffort,
-    timeToFirstTokenMs: data.timeToFirstTokenMs,
-    isAuto: data.isAuto,
-    isByok: data.isByok,
-    contentFilterTriggered: data.contentFilterTriggered,
-  });
+function copilotInference(data: SessionEventPayload<"assistant.usage">["data"]): InferenceCall {
   return {
     engine: "copilot",
     model: data.model,
-    provider: data.modelProvider ?? data.provider?.id,
-    id: data.apiCallId,
     inputTokens: data.inputTokens,
     outputTokens: data.outputTokens,
-    cacheReadTokens: data.cacheReadTokens,
-    cacheWriteTokens: data.cacheWriteTokens,
-    reasoningTokens: data.reasoningTokens,
-    cost: data.cost,
-    durationMs: data.duration,
-    stopReason: data.finishReason,
-    ...(Object.keys(details).length > 0 && { details }),
+    cachedTokens: data.cacheReadTokens,
   };
 }
 
@@ -962,43 +941,25 @@ const debugWorkflowEvent = debug("workflow:event");
 const debugInference = debug("inference");
 
 /**
- * One model inference call reported by an engine.  Token counts follow one
- * convention across engines: `inputTokens` includes cache-read and cache-write
- * tokens, and `outputTokens` includes reasoning tokens.  Engines that report
- * only an aggregate over several API requests set `requests` to that count.
+ * One model inference call reported by an engine, normalized to the fields
+ * every engine exposes.  `inputTokens` includes `cachedTokens` (prompt tokens
+ * served from cache).  Engines that only report per-turn or per-process
+ * aggregates report one call per aggregate.
  */
 export type InferenceCall = {
   engine: string;
   model?: string | undefined;
-  provider?: string | undefined;
-  /** Provider-issued response or request identifier. */
-  id?: string | undefined;
   inputTokens?: number | undefined;
   outputTokens?: number | undefined;
-  cacheReadTokens?: number | undefined;
-  cacheWriteTokens?: number | undefined;
-  reasoningTokens?: number | undefined;
-  totalTokens?: number | undefined;
-  /** Engine-reported cost in the engine's own unit (for example Copilot premium-request multiplier or USD). */
-  cost?: number | undefined;
-  durationMs?: number | undefined;
-  stopReason?: string | undefined;
-  requests?: number | undefined;
-  /** Extra engine-specific fields worth keeping in the trace. */
-  details?: Record<string, unknown> | undefined;
+  cachedTokens?: number | undefined;
 };
 
 /** Running totals of the inference calls made within an agent call or workflow run. */
 export type InferenceUsage = {
   calls: number;
-  requests: number;
   inputTokens: number;
   outputTokens: number;
-  cacheReadTokens: number;
-  cacheWriteTokens: number;
-  reasoningTokens: number;
-  cost?: number;
-  durationMs?: number;
+  cachedTokens: number;
 };
 
 type InferenceScope = {
@@ -1010,7 +971,7 @@ type InferenceScope = {
 const inferenceStore = new AsyncLocalStorage<InferenceScope>();
 
 function emptyInferenceUsage(): InferenceUsage {
-  return { calls: 0, requests: 0, inputTokens: 0, outputTokens: 0, cacheReadTokens: 0, cacheWriteTokens: 0, reasoningTokens: 0 };
+  return { calls: 0, inputTokens: 0, outputTokens: 0, cachedTokens: 0 };
 }
 
 function runInferenceScope<T>(
@@ -1041,18 +1002,10 @@ function recordInference(scope: InferenceScope | undefined, call: InferenceCall)
   }
   debugInference(() => ({ ...context, ...definedFields(call) }));
   for (const current of scopes) {
-    const usage = current.usage;
-    usage.calls += 1;
-    usage.requests += finiteNumber(call.requests) ?? 1;
-    usage.inputTokens += finiteNumber(call.inputTokens) ?? 0;
-    usage.outputTokens += finiteNumber(call.outputTokens) ?? 0;
-    usage.cacheReadTokens += finiteNumber(call.cacheReadTokens) ?? 0;
-    usage.cacheWriteTokens += finiteNumber(call.cacheWriteTokens) ?? 0;
-    usage.reasoningTokens += finiteNumber(call.reasoningTokens) ?? 0;
-    const cost = finiteNumber(call.cost);
-    if (cost !== undefined) usage.cost = (usage.cost ?? 0) + cost;
-    const durationMs = finiteNumber(call.durationMs);
-    if (durationMs !== undefined) usage.durationMs = (usage.durationMs ?? 0) + durationMs;
+    current.usage.calls += 1;
+    current.usage.inputTokens += finiteNumber(call.inputTokens) ?? 0;
+    current.usage.outputTokens += finiteNumber(call.outputTokens) ?? 0;
+    current.usage.cachedTokens += finiteNumber(call.cachedTokens) ?? 0;
   }
 }
 

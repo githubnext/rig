@@ -102,28 +102,17 @@ export function antigravityEngine(options: AntigravityEngineOptions = {}): Agent
 }
 
 function traceUsage(model: string, output: unknown): void {
-  const result = imageObject(output);
-  const usage = imageObject(result?.["usage"]);
+  const usage = imageObject(imageObject(output)?.["usage"]);
   if (!usage) {
     return;
   }
-  const count = (source: Record<string, unknown> | undefined, key: string) =>
-    typeof source?.[key] === "number" ? source[key] : undefined;
-  const seconds = count(result, "duration_seconds");
-  const turns = count(result, "num_turns");
+  const count = (key: string) => typeof usage[key] === "number" ? usage[key] : undefined;
   traceInference({
     engine: "antigravity",
-    provider: "google",
     model,
-    id: typeof result?.["conversation_id"] === "string" && result["conversation_id"] ? result["conversation_id"] : undefined,
-    inputTokens: count(usage, "input_tokens"),
-    outputTokens: count(usage, "output_tokens"),
-    cacheReadTokens: count(usage, "cache_read_tokens"),
-    reasoningTokens: count(usage, "thinking_tokens"),
-    totalTokens: count(usage, "total_tokens"),
-    durationMs: seconds === undefined ? undefined : seconds * 1000,
-    stopReason: typeof result?.["status"] === "string" ? result["status"] : undefined,
-    ...(turns !== undefined && { details: { turns } }),
+    inputTokens: count("input_tokens"),
+    outputTokens: count("output_tokens"),
+    cachedTokens: count("cache_read_tokens"),
   });
 }
 

@@ -192,6 +192,6 @@ it("traces usage for every assistant message produced by a prompt", async () => 
   const runtimeAgent = await piEngine({ provider: "test", models: models as any })({ model: "test-model" });
 
   await expect(inferenceUsage(() => runtimeAgent.ask("hello"))).resolves.toEqual({
-    calls: 2, requests: 2, inputTokens: 36, outputTokens: 8, cacheReadTokens: 4, cacheWriteTokens: 2, reasoningTokens: 6, cost: 1,
+    calls: 2, inputTokens: 36, outputTokens: 8, cachedTokens: 4,
   });
 });

@@ -47,15 +47,10 @@ export function codexEngine(options: CodexEngineOptions = {}): AgentFactory {
           if (turn.usage) {
             traceInference({
               engine: "codex",
-              provider: "openai",
               model: agentOptions.model,
-              id: thread.id ?? undefined,
               inputTokens: turn.usage.input_tokens,
               outputTokens: turn.usage.output_tokens,
-              cacheReadTokens: turn.usage.cached_input_tokens,
-              cacheWriteTokens: turn.usage.cache_write_input_tokens,
-              reasoningTokens: turn.usage.reasoning_output_tokens,
-              details: { scope: "turn" },
+              cachedTokens: turn.usage.cached_input_tokens,
             });
           }
           const text = typeof turn.finalResponse === "string" ? turn.finalResponse : JSON.stringify(turn.finalResponse);

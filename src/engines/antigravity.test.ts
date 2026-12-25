@@ -80,7 +80,7 @@ it("traces agy headless usage", async () => {
   })({ model: "small" });
 
   await expect(inferenceUsage(() => runtime.ask("hello"))).resolves.toEqual({
-    calls: 1, requests: 1, inputTokens: 100, outputTokens: 30, cacheReadTokens: 60, cacheWriteTokens: 0, reasoningTokens: 20, durationMs: 1500,
+    calls: 1, inputTokens: 100, outputTokens: 30, cachedTokens: 60,
   });
   await runtime.close();
 });
