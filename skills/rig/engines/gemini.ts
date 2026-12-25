@@ -2,7 +2,7 @@ import { randomUUID } from "node:crypto";
 import { runJsonCli } from "./cli.ts";
 import { debug, traceInference } from "../rig.ts";
 import type { AgentFactory, GeneratedImage, ImageGenerator } from "../rig.ts";
-import { agentLifecycle, imageObject, requestImageJson } from "./utils.ts";
+import { agentLifecycle, imageObject, numberValue, requestImageJson } from "./utils.ts";
 
 const debugCreate = debug("engine:gemini:create");
 const debugAsk = debug("engine:gemini:ask");
@@ -120,7 +120,7 @@ function traceGeminiStats(output: unknown): void {
   const models = imageObject(imageObject(imageObject(output)?.["stats"])?.["models"]);
   for (const [model, value] of Object.entries(models ?? {})) {
     const tokens = imageObject(imageObject(value)?.["tokens"]);
-    const count = (key: string) => typeof tokens?.[key] === "number" ? tokens[key] : undefined;
+    const count = (key: string) => numberValue(tokens?.[key]);
     const candidates = count("candidates");
     const thoughts = count("thoughts");
     traceInference({

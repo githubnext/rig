@@ -80,6 +80,9 @@ export function deepseekEngine(options: DeepSeekEngineOptions = {}): AgentFactor
 }
 
 function traceDeepSeekEvents(result: RunResult): void {
+  if (!Array.isArray(result.events)) {
+    return;
+  }
   for (const event of result.events) {
     if (event.type !== "assistant/message") {
       continue;

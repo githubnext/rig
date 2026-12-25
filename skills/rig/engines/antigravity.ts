@@ -1,7 +1,7 @@
 import { isAbsolute } from "node:path";
 import { debug, traceInference, type AgentFactory, type ImageGenerator } from "../rig.ts";
 import { runJsonCli } from "./cli.ts";
-import { agentLifecycle, imageObject } from "./utils.ts";
+import { agentLifecycle, imageObject, numberValue } from "./utils.ts";
 
 const debugCreate = debug("engine:antigravity:create");
 const debugAsk = debug("engine:antigravity:ask");
@@ -106,7 +106,7 @@ function traceUsage(model: string, output: unknown): void {
   if (!usage) {
     return;
   }
-  const count = (key: string) => typeof usage[key] === "number" ? usage[key] : undefined;
+  const count = (key: string) => numberValue(usage[key]);
   traceInference({
     engine: "antigravity",
     model,
