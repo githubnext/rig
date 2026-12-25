@@ -1,6 +1,6 @@
 import { DeepSeekHarness } from "@deepseek-ai/dsh-sdk-client";
 import type { DeepSeekHarnessOptions, RunResult } from "@deepseek-ai/dsh-sdk-client";
-import { debug } from "../rig.ts";
+import { debug, traceInference } from "../rig.ts";
 import type { AgentFactory } from "../rig.ts";
 import { agentLifecycle } from "./utils.ts";
 
@@ -45,6 +45,7 @@ export function deepseekEngine(options: DeepSeekEngineOptions = {}): AgentFactor
             signal.throwIfAborted();
             run = session.run(fullPrompt);
             const result = await Promise.race([run, aborted]);
+            traceDeepSeekEvents(result);
             signal.throwIfAborted();
             firstTurn = false;
             assertCompleted(result);
@@ -76,6 +77,29 @@ export function deepseekEngine(options: DeepSeekEngineOptions = {}): AgentFactor
       },
     };
   };
+}
+
+function traceDeepSeekEvents(result: RunResult): void {
+  for (const event of result.events) {
+    if (event.type !== "assistant/message") {
+      continue;
+    }
+    traceInference(() => {
+      const { message, usage, turn, step, interrupted } = event.data;
+      return {
+        engine: "deepseek",
+        provider: message.source.provider,
+        model: message.source.model,
+        inputTokens: usage?.inputTokens,
+        outputTokens: usage?.outputTokens,
+        totalTokens: usage?.totalTokens,
+        cacheReadTokens: usage?.cacheReadTokens,
+        cacheWriteTokens: usage?.cacheWriteTokens,
+        reasoningTokens: usage?.reasoningTokens,
+        details: { session: result.sessionId, turn, step, ...(interrupted && { interrupted }) },
+      };
+    });
+  }
 }
 
 function assertCompleted(result: RunResult): void {

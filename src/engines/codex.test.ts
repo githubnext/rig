@@ -15,6 +15,7 @@ vi.mock("@openai/codex-sdk", () => ({ Codex: mocks.Codex }));
 
 import { configureAgent, defineTool, generateImages, s, toJsonSchema } from "rig";
 import { codexEngine } from "rig/engines/codex";
+import { inferenceUsage } from "./inference-usage.fixture.ts";
 
 beforeEach(() => {
   mocks.constructor.mockReset();
@@ -219,4 +220,16 @@ it("does not start a pre-aborted Codex turn", async () => {
 
   await expect(runtimeAgent.ask("hello", { signal: controller.signal })).rejects.toThrow("cancelled");
   expect(mocks.run).not.toHaveBeenCalled();
+});
+
+it("traces Codex turn usage", async () => {
+  mocks.run.mockResolvedValueOnce({
+    finalResponse: "codex response",
+    usage: { input_tokens: 10, cached_input_tokens: 4, cache_write_input_tokens: 1, output_tokens: 6, reasoning_output_tokens: 2 },
+  });
+  const runtimeAgent = await codexEngine()({ model: "small" });
+
+  await expect(inferenceUsage(() => runtimeAgent.ask("hello"))).resolves.toEqual({
+    calls: 1, requests: 1, inputTokens: 10, outputTokens: 6, cacheReadTokens: 4, cacheWriteTokens: 1, reasoningTokens: 2,
+  });
 });

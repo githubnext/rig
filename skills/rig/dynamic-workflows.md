@@ -181,7 +181,9 @@ await runWorkflow(job, {
 
 `onEvent` receives `run_start`, `phase_start`, `agent_start`, `agent_done`,
 `agent_failed`, `log`, `warning`, `run_done`, and `run_failed`. Event observer
-errors never affect the run.
+errors never affect the run. `agent_done`, `agent_failed`, `run_done`, and
+`run_failed` carry a `usage` token total when the engine reported inference
+calls; see [Debug logging](./debugging.md#inference-calls).
 
 ## Convergence
 

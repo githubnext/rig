@@ -1,5 +1,5 @@
 import { isAbsolute } from "node:path";
-import { debug, type AgentFactory, type ImageGenerator } from "../rig.ts";
+import { debug, traceInference, type AgentFactory, type ImageGenerator } from "../rig.ts";
 import { runJsonCli } from "./cli.ts";
 import { agentLifecycle, imageObject } from "./utils.ts";
 
@@ -50,6 +50,7 @@ export function antigravityEngine(options: AntigravityEngineOptions = {}): Agent
             "-p", !conversationId && systemMessage ? `${systemMessage}\n\n${prompt}` : prompt,
           ], turnSignal);
           turnSignal.throwIfAborted();
+          traceUsage(model, output);
           const { id, response } = parseResult(output);
           conversationId = id;
           debugResponse({ model, conversationId, response });
@@ -74,6 +75,7 @@ export function antigravityEngine(options: AntigravityEngineOptions = {}): Agent
     ], signal);
     if (!Array.isArray(events)) throw new Error("Antigravity CLI returned an invalid image stream");
     const result = imageObject(events.at(-1));
+    traceUsage(model, result?.["result"]);
     const { id, response } = parseResult(result?.["event"] === "result" ? result["result"] : undefined);
     const outputs: string[] = [];
     for (const event of events) {
@@ -97,6 +99,32 @@ export function antigravityEngine(options: AntigravityEngineOptions = {}): Agent
     });
   };
   return Object.assign(createAgent, { generateImages: generate });
+}
+
+function traceUsage(model: string, output: unknown): void {
+  const result = imageObject(output);
+  const usage = imageObject(result?.["usage"]);
+  if (!usage) {
+    return;
+  }
+  const count = (source: Record<string, unknown> | undefined, key: string) =>
+    typeof source?.[key] === "number" ? source[key] : undefined;
+  const seconds = count(result, "duration_seconds");
+  const turns = count(result, "num_turns");
+  traceInference({
+    engine: "antigravity",
+    provider: "google",
+    model,
+    id: typeof result?.["conversation_id"] === "string" && result["conversation_id"] ? result["conversation_id"] : undefined,
+    inputTokens: count(usage, "input_tokens"),
+    outputTokens: count(usage, "output_tokens"),
+    cacheReadTokens: count(usage, "cache_read_tokens"),
+    reasoningTokens: count(usage, "thinking_tokens"),
+    totalTokens: count(usage, "total_tokens"),
+    durationMs: seconds === undefined ? undefined : seconds * 1000,
+    stopReason: typeof result?.["status"] === "string" ? result["status"] : undefined,
+    ...(turns !== undefined && { details: { turns } }),
+  });
 }
 
 function reportsPath(output: string, path: string): boolean {

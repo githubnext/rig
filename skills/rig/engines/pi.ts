@@ -1,8 +1,8 @@
 import { Agent as PiAgent } from "@earendil-works/pi-agent-core";
-import type { AgentTool as PiAgentTool } from "@earendil-works/pi-agent-core";
+import type { AgentMessage, AgentTool as PiAgentTool } from "@earendil-works/pi-agent-core";
 import type { Models } from "@earendil-works/pi-ai";
 import { builtinModels } from "@earendil-works/pi-ai/providers/all";
-import { debug } from "../rig.ts";
+import { debug, traceInference } from "../rig.ts";
 import type { AgentFactory, ImageGenerator, Tool } from "../rig.ts";
 import { agentLifecycle, objectToolSchema, toolResultText } from "./utils.ts";
 
@@ -42,8 +42,10 @@ export function piEngine(options: PiEngineOptions): AgentFactory {
           debugAsk({ model: agentOptions.model, prompt });
           const abort = () => piAgent.abort();
           signal.addEventListener("abort", abort, { once: true });
+          const firstMessage = piAgent.state.messages.length;
           try {
             await piAgent.prompt(prompt);
+            tracePiMessages(piAgent.state.messages.slice(firstMessage));
             signal.throwIfAborted();
             if (piAgent.state.errorMessage) {
               throw new Error(piAgent.state.errorMessage);
@@ -119,6 +121,32 @@ function contentText(content: unknown): string {
       && typeof (block as { text?: unknown }).text === "string")
     .map((block) => block.text)
     .join("");
+}
+
+function tracePiMessages(messages: readonly AgentMessage[]): void {
+  for (const message of messages) {
+    if (message.role !== "assistant") {
+      continue;
+    }
+    traceInference(() => {
+      const { usage } = message;
+      return {
+        engine: "pi",
+        provider: message.provider,
+        model: message.model,
+        id: message.responseId,
+        inputTokens: usage.input + usage.cacheRead + usage.cacheWrite,
+        outputTokens: usage.output,
+        cacheReadTokens: usage.cacheRead,
+        cacheWriteTokens: usage.cacheWrite,
+        reasoningTokens: usage.reasoning,
+        totalTokens: usage.totalTokens,
+        cost: usage.cost.total,
+        stopReason: message.stopReason,
+        ...(message.responseModel !== undefined && message.responseModel !== message.model && { details: { responseModel: message.responseModel } }),
+      };
+    });
+  }
 }
 
 function piResponseText(messages: readonly unknown[]): string {

@@ -1,6 +1,6 @@
 import { Codex } from "@openai/codex-sdk";
 import type { CodexOptions, ThreadOptions } from "@openai/codex-sdk";
-import { debug, normalizeResponseSchema } from "../rig.ts";
+import { debug, normalizeResponseSchema, traceInference } from "../rig.ts";
 import type { AgentFactory, AgentOptions, ImageGenerator } from "../rig.ts";
 import { agentLifecycle, imageObject, requestImageJson } from "./utils.ts";
 
@@ -44,6 +44,20 @@ export function codexEngine(options: CodexEngineOptions = {}): AgentFactory {
             signal,
             ...(askOptions.outputSchema !== undefined && { outputSchema: normalizeResponseSchema(askOptions.outputSchema) }),
           });
+          if (turn.usage) {
+            traceInference({
+              engine: "codex",
+              provider: "openai",
+              model: agentOptions.model,
+              id: thread.id ?? undefined,
+              inputTokens: turn.usage.input_tokens,
+              outputTokens: turn.usage.output_tokens,
+              cacheReadTokens: turn.usage.cached_input_tokens,
+              cacheWriteTokens: turn.usage.cache_write_input_tokens,
+              reasoningTokens: turn.usage.reasoning_output_tokens,
+              details: { scope: "turn" },
+            });
+          }
           const text = typeof turn.finalResponse === "string" ? turn.finalResponse : JSON.stringify(turn.finalResponse);
           debugResponse({ model: agentOptions.model, response: text });
           return text;

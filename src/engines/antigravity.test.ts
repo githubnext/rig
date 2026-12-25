@@ -2,6 +2,7 @@ import { resolve } from "node:path";
 import { expect, it } from "vitest";
 import { configureAgent, generateImages } from "rig";
 import { antigravityEngine } from "rig/engines/antigravity";
+import { inferenceUsage } from "./inference-usage.fixture.ts";
 
 it("only returns image paths confirmed by the current conversation's generate_image tool", async () => {
   const path = resolve("paper airplane.png");
@@ -64,5 +65,22 @@ it.each([
     args: ["-e", `console.log(JSON.stringify(${JSON.stringify(output)})); process.exitCode = ${code}`, "--"],
   })({ model: "small" });
   await expect(runtime.ask("test")).rejects.toThrow(message);
+  await runtime.close();
+});
+
+it("traces agy headless usage", async () => {
+  const runtime = await antigravityEngine({
+    command: process.execPath,
+    args: ["-e", `
+      console.log(JSON.stringify({
+        status: "SUCCESS", conversation_id: "saved", response: "ok", duration_seconds: 1.5, num_turns: 2,
+        usage: { input_tokens: 100, output_tokens: 30, thinking_tokens: 20, cache_read_tokens: 60, total_tokens: 130 },
+      }));
+    `, "--"],
+  })({ model: "small" });
+
+  await expect(inferenceUsage(() => runtime.ask("hello"))).resolves.toEqual({
+    calls: 1, requests: 1, inputTokens: 100, outputTokens: 30, cacheReadTokens: 60, cacheWriteTokens: 0, reasoningTokens: 20, durationMs: 1500,
+  });
   await runtime.close();
 });

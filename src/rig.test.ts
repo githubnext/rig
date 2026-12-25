@@ -63,8 +63,8 @@ vi.mock("@microsoft/copilot-sdk", () => ({
   RuntimeConnection: { forTcp: mocks.forTcp, forSpawnedStdio: mocks.forSpawnedStdio },
 }));
 
-import { AgentError, PromptBuilder, agent, analyzeResponse, configureAgent, copilotEngine, debug, defineTool, generateImages, oncePerAgent, p, repair, s, steering, timeout, toJsonSchema } from "rig";
-import type { Tool } from "rig";
+import { AgentError, PromptBuilder, agent, analyzeResponse, configureAgent, copilotEngine, debug, defineTool, generateImages, oncePerAgent, p, repair, runWorkflow, s, steering, timeout, toJsonSchema, traceInference, workflow } from "rig";
+import type { Tool, WorkflowEvent } from "rig";
 
 beforeEach(() => {
   mocks.createSession.mockClear();
@@ -526,6 +526,83 @@ describe("agent invocation", () => {
       type: "rig.engine:copilot:ask",
       data: { prompt: expect.stringContaining("Hi") },
     });
+  });
+
+  it("traces every Copilot inference call with agent attribution and usage totals", async () => {
+    process.env["RIG_DEBUG"] = "inference,agent:complete";
+    let emit: (event: unknown) => void = () => {};
+    mocks.setOnImpl((handler) => {
+      emit = handler;
+    });
+    const usage = (apiCallId: string, inputTokens: number) => ({
+      type: "assistant.usage",
+      agentId: undefined,
+      data: { model: "small", apiCallId, inputTokens, outputTokens: 5, cacheReadTokens: 2, cost: 1, duration: 30, finishReason: "stop", initiator: "user" },
+    });
+    mocks.setSendAndWaitImpl(async () => {
+      emit(usage("call-1", 10));
+      emit(usage("call-2", 20));
+      emit({ type: "session.idle", data: {} });
+      return JSON.stringify("done");
+    });
+
+    await expect(agent({ name: "counter" })("go")).resolves.toBe("done");
+
+    const logs = fsMocks.writeSync.mock.calls.map(([, chunk]) => JSON.parse(String(chunk)));
+    expect(logs.map((entry) => entry.type)).toEqual(["rig.inference", "rig.inference", "rig.agent:complete"]);
+    expect(logs[0].data).toEqual({
+      agent: "counter",
+      model: "small",
+      turn: 1,
+      engine: "copilot",
+      id: "call-1",
+      inputTokens: 10,
+      outputTokens: 5,
+      cacheReadTokens: 2,
+      cost: 1,
+      durationMs: 30,
+      stopReason: "stop",
+      details: { initiator: "user" },
+    });
+    expect(logs[2].data.usage).toEqual({
+      calls: 2,
+      requests: 2,
+      inputTokens: 30,
+      outputTokens: 10,
+      cacheReadTokens: 4,
+      cacheWriteTokens: 0,
+      reasoningTokens: 0,
+      cost: 2,
+      durationMs: 60,
+    });
+  });
+
+  it("attributes inference calls to workflow calls and ignores malformed engine payloads", async () => {
+    process.env["RIG_DEBUG"] = "inference";
+    configureAgent(() => ({
+      async ask() {
+        traceInference({ engine: "test", model: "small", inputTokens: 3, outputTokens: 1 });
+        traceInference(() => ({ engine: "test", inputTokens: (undefined as unknown as { n: number }).n }));
+        return JSON.stringify("ok");
+      },
+      async close() {},
+    }));
+    const events: WorkflowEvent[] = [];
+    const worker = agent({ name: "worker" });
+
+    await runWorkflow(workflow({
+      meta: { name: "usage-flow", description: "usage" },
+      body: async ({ call }) => [await call(worker, "a", { label: "first", phase: "build" }), await call(worker, "b")],
+    }), { onEvent: (event) => events.push(event) });
+
+    const records = fsMocks.writeSync.mock.calls.map(([, chunk]) => JSON.parse(String(chunk)).data);
+    expect(records).toEqual([
+      { workflow: "usage-flow", call: 1, phase: "build", label: "first", agent: "worker", model: "small", turn: 1, engine: "test", inputTokens: 3, outputTokens: 1 },
+      { workflow: "usage-flow", call: 2, agent: "worker", model: "small", turn: 1, engine: "test", inputTokens: 3, outputTokens: 1 },
+    ]);
+    const done = events.filter((event) => event.type === "agent_done");
+    expect(done.map((event) => event.usage?.inputTokens)).toEqual([3, 3]);
+    expect(events.at(-1)).toMatchObject({ type: "run_done", usage: { calls: 2, requests: 2, inputTokens: 6, outputTokens: 2 } });
   });
 
   it("exposes the SDK-neutral agent through an addon", async () => {

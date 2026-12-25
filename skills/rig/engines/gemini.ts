@@ -1,6 +1,6 @@
 import { randomUUID } from "node:crypto";
 import { runJsonCli } from "./cli.ts";
-import { debug } from "../rig.ts";
+import { debug, traceInference } from "../rig.ts";
 import type { AgentFactory, GeneratedImage, ImageGenerator } from "../rig.ts";
 import { agentLifecycle, imageObject, requestImageJson } from "./utils.ts";
 
@@ -70,6 +70,7 @@ export function geminiEngine(options: GeminiEngineOptions = {}): AgentFactory {
             signal,
           });
           signal.throwIfAborted();
+          traceGeminiStats(output, sessionId ?? nextSessionId);
           if (!isGeminiOutput(output)) {
             throw new Error("Gemini CLI returned an invalid response envelope");
           }
@@ -113,6 +114,32 @@ export function geminiEngine(options: GeminiEngineOptions = {}): AgentFactory {
     return images;
   };
   return Object.assign(createAgent, { generateImages: generate });
+}
+
+function traceGeminiStats(output: unknown, session: string): void {
+  const models = imageObject(imageObject(imageObject(output)?.["stats"])?.["models"]);
+  for (const [model, value] of Object.entries(models ?? {})) {
+    const stats = imageObject(value);
+    const api = imageObject(stats?.["api"]);
+    const tokens = imageObject(stats?.["tokens"]);
+    const count = (source: Record<string, unknown> | undefined, key: string) =>
+      typeof source?.[key] === "number" ? source[key] : undefined;
+    const candidates = count(tokens, "candidates");
+    const thoughts = count(tokens, "thoughts");
+    traceInference({
+      engine: "gemini",
+      provider: "google",
+      model,
+      inputTokens: count(tokens, "prompt") ?? count(tokens, "input"),
+      outputTokens: candidates === undefined && thoughts === undefined ? undefined : (candidates ?? 0) + (thoughts ?? 0),
+      cacheReadTokens: count(tokens, "cached"),
+      reasoningTokens: thoughts,
+      totalTokens: count(tokens, "total"),
+      durationMs: count(api, "totalLatencyMs"),
+      requests: count(api, "totalRequests"),
+      details: { session, ...(count(api, "totalErrors") && { errors: count(api, "totalErrors") }), ...(count(tokens, "tool") && { toolTokens: count(tokens, "tool") }) },
+    });
+  }
 }
 
 function isGeminiOutput(value: unknown): value is GeminiOutput {

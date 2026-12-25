@@ -18,6 +18,7 @@ vi.mock("@earendil-works/pi-agent-core", () => ({ Agent: mocks.Agent }));
 import { agent, configureAgent, defineTool, generateImages, repair, s } from "rig";
 import type { Models } from "@earendil-works/pi-ai";
 import { piEngine } from "rig/engines/pi";
+import { inferenceUsage } from "./inference-usage.fixture.ts";
 
 beforeEach(() => {
   mocks.abort.mockReset();
@@ -173,4 +174,24 @@ it("aborts and waits for an active pi-agent prompt on close", async () => {
   await expect(result).rejects.toThrow("Agent closed");
   expect(mocks.abort).toHaveBeenCalledOnce();
   expect(mocks.waitForIdle).toHaveBeenCalledOnce();
+});
+
+it("traces usage for every assistant message produced by a prompt", async () => {
+  const assistant = (input: number) => ({
+    role: "assistant",
+    provider: "test",
+    model: "test-model",
+    content: [{ type: "text", text: "pi response" }],
+    usage: { input, output: 4, cacheRead: 2, cacheWrite: 1, reasoning: 3, totalTokens: input + 7, cost: { total: 0.5 } },
+    stopReason: "stop",
+  });
+  mocks.prompt.mockImplementation(async () => {
+    mocks.state.messages.push(assistant(10), { role: "toolResult", content: [] }, assistant(20));
+  });
+  const models = { getModel: vi.fn(() => ({ id: "test-model" })), streamSimple: vi.fn() };
+  const runtimeAgent = await piEngine({ provider: "test", models: models as any })({ model: "test-model" });
+
+  await expect(inferenceUsage(() => runtimeAgent.ask("hello"))).resolves.toEqual({
+    calls: 2, requests: 2, inputTokens: 36, outputTokens: 8, cacheReadTokens: 4, cacheWriteTokens: 2, reasoningTokens: 6, cost: 1,
+  });
 });

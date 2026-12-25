@@ -147,5 +147,5 @@ Read only when the task needs the listed detail:
 - [Agentic Workflows](./agentic-workflows.md) — workflow imports, permissions, prerequisites, SDK handoff, and integration testing.
 - [Engines](./engines.md) — adapter selection, provider configuration, tools, output enforcement, and lifecycle.
 - [Image generation](./image-generation.md) — generate images across engines, choose a model, and handle bytes or saved files.
-- [Debug logging](./debugging.md) — `RIG_DEBUG` categories for launch, agent, workflow, and engine diagnosis.
+- [Debug logging](./debugging.md) — `RIG_DEBUG` categories for launch, agent, workflow, and engine diagnosis, and per-inference token usage.
 - [Linting](./linting.md) — linter usage, autofixes, rules, and rule development.

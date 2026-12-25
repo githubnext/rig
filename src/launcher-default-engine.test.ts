@@ -22,7 +22,16 @@ const mocks = vi.hoisted(() => {
   }));
   const Anthropic = function (this: unknown, options: unknown) {
     anthropicConstructor(options);
-    return { beta: { messages: { toolRunner: anthropicToolRunner } } };
+    return {
+      beta: {
+        messages: {
+          toolRunner: () => {
+            const runner = anthropicToolRunner();
+            return { ...runner, async *[Symbol.asyncIterator]() { yield await runner.runUntilDone(); } };
+          },
+        },
+      },
+    };
   };
   const betaTool = vi.fn((tool) => tool);
 

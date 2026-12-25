@@ -12,6 +12,7 @@ vi.mock("node:crypto", () => ({ randomUUID: mocks.randomUUID }));
 
 import { agent, configureAgent, defineTool, generateImages, repair, s } from "rig";
 import { geminiEngine } from "rig/engines/gemini";
+import { inferenceUsage } from "./inference-usage.fixture.ts";
 
 type MockChild = EventEmitter & {
   stdin: PassThrough;
@@ -301,4 +302,24 @@ it("does not resume a session returned by a failed Gemini request", async () => 
   await expect(runtimeAgent.ask("retry")).resolves.toBe("ok");
   expect(mocks.spawn.mock.calls[1]![1]).toContain("--session-id");
   expect(mocks.spawn.mock.calls[1]![1]).not.toContain("--resume");
+});
+
+it("traces per-model Gemini CLI stats", async () => {
+  mocks.spawn.mockImplementationOnce(() => {
+    const child = childProcess();
+    respond(child, {
+      session_id: "saved-session",
+      response: "ok",
+      stats: { models: {
+        "gemini-pro": { api: { totalRequests: 2, totalErrors: 0, totalLatencyMs: 900 }, tokens: { prompt: 100, candidates: 20, total: 135, cached: 40, thoughts: 15, tool: 0 } },
+        "gemini-flash": { api: { totalRequests: 1, totalLatencyMs: 100 }, tokens: { prompt: 10, candidates: 2 } },
+      } },
+    });
+    return child;
+  });
+  const runtimeAgent = await geminiEngine()({ model: "gemini-pro" });
+
+  await expect(inferenceUsage(() => runtimeAgent.ask("hello"))).resolves.toEqual({
+    calls: 2, requests: 3, inputTokens: 110, outputTokens: 37, cacheReadTokens: 40, cacheWriteTokens: 0, reasoningTokens: 15, durationMs: 1000,
+  });
 });

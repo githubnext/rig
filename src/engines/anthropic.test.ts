@@ -3,9 +3,16 @@ import { beforeEach, expect, it, vi } from "vitest";
 const mocks = vi.hoisted(() => {
   const toolRunner = vi.fn();
   const constructor = vi.fn();
+  // The SDK runner yields each API response before runUntilDone settles.
+  const iterableRunner = (runner: { runUntilDone(): Promise<unknown>; [Symbol.asyncIterator]?: unknown }) => ({
+    async *[Symbol.asyncIterator]() {
+      yield await runner.runUntilDone();
+    },
+    ...runner,
+  });
   const Anthropic = function (this: unknown, options: unknown) {
     constructor(options);
-    return { beta: { messages: { toolRunner } } };
+    return { beta: { messages: { toolRunner: (...args: unknown[]) => iterableRunner(toolRunner(...args)) } } };
   };
   const betaTool = vi.fn((tool) => tool);
   return { toolRunner, constructor, Anthropic, betaTool };
@@ -19,6 +26,7 @@ vi.mock("@anthropic-ai/sdk/helpers/beta/json-schema", async (importOriginal) => 
 
 import { defineTool, s } from "rig";
 import { anthropicEngine } from "rig/engines/anthropic";
+import { inferenceUsage } from "./inference-usage.fixture.ts";
 
 beforeEach(() => {
   mocks.constructor.mockReset();
@@ -262,4 +270,27 @@ it("does not start a pre-aborted Anthropic turn", async () => {
 
   await expect(runtimeAgent.ask("hello", { signal: controller.signal })).rejects.toThrow("cancelled");
   expect(mocks.toolRunner).not.toHaveBeenCalled();
+});
+
+it("traces every message yielded by the tool runner", async () => {
+  const message = (id: string, input_tokens: number) => ({
+    id,
+    model: "claude-test",
+    stop_reason: "end_turn",
+    content: [{ type: "text", text: id }],
+    usage: { input_tokens, output_tokens: 5, cache_read_input_tokens: 7, cache_creation_input_tokens: 3 },
+  });
+  mocks.toolRunner.mockImplementationOnce((params) => ({
+    async *[Symbol.asyncIterator]() {
+      yield message("msg-1", 10);
+      yield message("msg-2", 20);
+    },
+    runUntilDone: async () => message("msg-2", 20),
+    params,
+  }));
+  const runtimeAgent = await anthropicEngine()({ model: "claude-test" });
+
+  await expect(inferenceUsage(() => runtimeAgent.ask("hello"))).resolves.toEqual({
+    calls: 2, requests: 2, inputTokens: 50, outputTokens: 10, cacheReadTokens: 14, cacheWriteTokens: 6, reasoningTokens: 0,
+  });
 });
