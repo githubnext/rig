@@ -92,7 +92,7 @@ export function antigravityEngine(options: AntigravityEngineOptions = {}): Agent
     const paths = imageObject(JSON.parse(response))?.["paths"];
     if (!Array.isArray(paths)) throw new Error("Antigravity returned invalid image paths");
     return paths.map((path: unknown) => {
-      if (typeof path !== "string" || !isAbsolute(path) || !outputs.some(output => reportsPath(output, path))) {
+      if (typeof path !== "string" || !isAbsolute(path) || !outputs.some((output: string) => reportsPath(output, path))) {
         throw new Error("Antigravity returned an unconfirmed image path");
       }
       return { type: "file", path };
