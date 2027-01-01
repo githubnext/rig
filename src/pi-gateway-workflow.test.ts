@@ -96,9 +96,9 @@ it.each(["success", "bad-json", "empty-reason", "provider-error"].flatMap((scena
         authorization: request.headers.authorization,
         body,
       });
-      if (api === "openai-responses" && configuredModel === "gpt-5.3-codex" && body.reasoning?.effort === "none") {
+      if (api === "openai-responses" && body.reasoning?.effort === "none") {
         response.writeHead(400, { "content-type": "application/json" });
-        response.end(JSON.stringify({ error: { message: 'gpt-5.3-codex does not support reasoning.effort "none"' } }));
+        response.end(JSON.stringify({ error: { message: `${configuredModel} does not support reasoning.effort "none"` } }));
         return;
       }
       if (scenario === "provider-error") {
@@ -164,7 +164,7 @@ it.each(["success", "bad-json", "empty-reason", "provider-error"].flatMap((scena
       expect(requests).toHaveLength(3);
       for (const [index, request] of requests.entries()) {
         expect(request.body["model"]).toBe(configuredModel);
-        if (api === "openai-responses" && configuredModel === "gpt-5.3-codex") {
+        if (api === "openai-responses") {
           expect(request.body["reasoning"]).toEqual({ effort: "low" });
         } else {
           expect(request.body).not.toHaveProperty("reasoning_effort");
